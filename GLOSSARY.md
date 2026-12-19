@@ -1,0 +1,22 @@
+# Glossary
+
+**Runtime**: An agent application: Claude Code, Codex or OpenCode. Harnessy knows a fixed set of runtimes.
+
+**Harness**: One isolated instance of a runtime, bound to its own config dir (e.g. claude-personal, enmass, codex). It is declared by a harness file, and the file's presence on a machine creates the harness. Removing the file tears the harness down.
+
+**Agent**: A subagent definition (e.g. david, steve) that a harness can reference. It never means a harness or a runtime.
+
+**Catalog**: The declared set of resources that harnesses can reference: skills, agents and MCP servers.
+
+**Source**: An upstream repository, pinned to a ref, that provides skills or agents to the catalog.
+
+**Bundle**: A named group of catalog resources, referenced by a harness as one unit.
+
+**Import**: Turning a plugin from a marketplace into ordinary catalog entries. After import, the plugin is gone as a unit; the catalog knows no plugins.
+_Avoid_: install (plugins are never installed)
+
+**Config dir**: The directory on one machine holding the catalog and that machine's harness files. It is separate from the Harnessy code.
+
+**Rollout**: Bringing every harness on the machine in line with its declaration: installing what is declared and removing what no longer is.
+
+**Rollout record**: What Harnessy last rolled out to a harness. It is the only basis for removing things from a harness.
