@@ -1,0 +1,2 @@
+$ harnessy check
+error: sources file $CONFIG/catalog/sources.yaml: source https://example.com/skills.git: ref: "v1~1" must be a full commit SHA or a tag name

@@ -1,0 +1,2 @@
+$ harnessy check
+error: sources file $CONFIG/catalog/sources.yaml: sources[0]: repo: "--config=x" must not start with -

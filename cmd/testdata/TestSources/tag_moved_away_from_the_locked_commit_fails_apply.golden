@@ -1,0 +1,7 @@
+$ harnessy apply
+error: source file://$REPO: ref v1 is at commit $COMMIT1, but harnessy.lock pins commit $COMMIT0; run harnessy update to review the change
+--- home
+.cache/ 0755
+.cache/harnessy/ 0755
+.cache/harnessy/sources/ 0755
+.cache/harnessy/sources/$KEY/ 0755

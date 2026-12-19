@@ -26,10 +26,10 @@ func newCheckCommand() *cobra.Command {
 	return cmd
 }
 
-// Check loads the config dir, which validates its catalog and harness
-// files, and lists each valid harness.
+// Check loads the config dir, which validates its catalog, lock and harness
+// files without fetching sources, and lists each valid harness.
 func (o *ValidatedOptions) Check(out io.Writer) error {
-	cfg, err := config.Load(o.ConfigDir, o.Home)
+	cfg, err := config.Load(o.ConfigDir, o.Home, o.Store)
 	if err != nil {
 		return err
 	}

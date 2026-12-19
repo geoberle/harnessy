@@ -3,10 +3,13 @@ package cmd_test
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"flag"
 	"fmt"
 	"io/fs"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -20,7 +23,8 @@ var update = flag.Bool("update", false, "regenerate golden fixtures")
 // home (harness dirs, state and cache live below it), a temp config dir
 // whose files may refer to both as $HOME and $CONFIG, and injected stdin,
 // stdout and stderr. HOME and HARNESSY_CONFIG point at them, so nothing
-// reaches the real user dirs.
+// reaches the real user dirs. Git reads no global or system config. An
+// optional upstream repo serves as a source over file://.
 type sandbox struct {
 	t      *testing.T
 	home   string
@@ -31,6 +35,9 @@ type sandbox struct {
 	// stdinFile delivers stdin through a regular file, as a redirect from a
 	// file or a pipe from automation would, instead of an in-memory reader.
 	stdinFile bool
+	// repo is the upstream repo dir, and commits its commit SHAs in order.
+	repo    string
+	commits []string
 }
 
 func newSandbox(t *testing.T, config map[string]string) *sandbox {
@@ -38,11 +45,105 @@ func newSandbox(t *testing.T, config map[string]string) *sandbox {
 	s := &sandbox{t: t, home: t.TempDir(), config: t.TempDir()}
 	t.Setenv("HOME", s.home)
 	t.Setenv("HARNESSY_CONFIG", s.config)
-	expand := strings.NewReplacer("$HOME", s.home, "$CONFIG", s.config)
-	for path, content := range config {
-		s.write(filepath.Join(s.config, path), expand.Replace(content))
-	}
+	t.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
+	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
+	s.configure(config)
 	return s
+}
+
+// configure writes files below the config dir, expanding $HOME, $CONFIG,
+// $REPO, $KEY and $COMMIT<n>.
+func (s *sandbox) configure(config map[string]string) {
+	s.t.Helper()
+	for path, content := range config {
+		s.write(filepath.Join(s.config, path), s.expand(content))
+	}
+}
+
+// upstream creates a git repo with one commit per entry, each holding
+// exactly the given files and links (values starting with "-> "), with a
+// fixed author, committer and date so that commit SHAs are stable. tags
+// maps an annotated tag's name to a commit index.
+func (s *sandbox) upstream(commits []map[string]string, tags map[string]int) {
+	s.t.Helper()
+	s.repo = s.t.TempDir()
+	s.git("init", "-q", "-b", "main")
+	s.git("config", "uploadpack.allowFilter", "true")
+	for i, files := range commits {
+		entries, err := os.ReadDir(s.repo)
+		if err != nil {
+			s.t.Fatal(err)
+		}
+		for _, entry := range entries {
+			if entry.Name() != ".git" {
+				if err := os.RemoveAll(filepath.Join(s.repo, entry.Name())); err != nil {
+					s.t.Fatal(err)
+				}
+			}
+		}
+		for path, content := range files {
+			path = filepath.Join(s.repo, path)
+			target, ok := strings.CutPrefix(content, "-> ")
+			if !ok {
+				s.write(path, content)
+				continue
+			}
+			if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
+				s.t.Fatal(err)
+			}
+			if err := os.Symlink(target, path); err != nil {
+				s.t.Fatal(err)
+			}
+		}
+		s.git("add", "-A")
+		s.git("commit", "-q", "--allow-empty", "-m", fmt.Sprintf("commit %d", i))
+		s.commits = append(s.commits, strings.TrimSpace(s.git("rev-parse", "HEAD")))
+	}
+	for tag, i := range tags {
+		s.git("tag", "-a", "-m", tag, tag, s.commits[i])
+	}
+}
+
+func (s *sandbox) git(args ...string) string {
+	s.t.Helper()
+	command := exec.Command("git", args...)
+	command.Dir = s.repo
+	command.Env = append(os.Environ(),
+		"GIT_AUTHOR_NAME=test", "GIT_AUTHOR_EMAIL=test@example.com", "GIT_AUTHOR_DATE=2026-01-01T00:00:00Z",
+		"GIT_COMMITTER_NAME=test", "GIT_COMMITTER_EMAIL=test@example.com", "GIT_COMMITTER_DATE=2026-01-01T00:00:00Z",
+	)
+	out, err := command.CombinedOutput()
+	if err != nil {
+		s.t.Fatalf("git %s: %v\n%s", strings.Join(args, " "), err, out)
+	}
+	return string(out)
+}
+
+// key is the cache key of the upstream repo: the first 16 hex digits of
+// the SHA-256 of its URL.
+func (s *sandbox) key() string {
+	sum := sha256.Sum256([]byte("file://" + s.repo))
+	return hex.EncodeToString(sum[:])[:16]
+}
+
+// variables pairs each sandbox value with its placeholder.
+func (s *sandbox) variables() []string {
+	pairs := []string{s.config, "$CONFIG", s.home, "$HOME"}
+	if len(s.repo) > 0 {
+		pairs = append(pairs, s.repo, "$REPO", s.key(), "$KEY")
+	}
+	for i, commit := range s.commits {
+		pairs = append(pairs, commit, fmt.Sprintf("$COMMIT%d", i))
+	}
+	return pairs
+}
+
+func (s *sandbox) expand(text string) string {
+	pairs := s.variables()
+	for i := 0; i < len(pairs); i += 2 {
+		pairs[i], pairs[i+1] = pairs[i+1], pairs[i]
+	}
+	return strings.NewReplacer(pairs...).Replace(text)
 }
 
 func (s *sandbox) write(path, content string) {
@@ -56,13 +157,13 @@ func (s *sandbox) write(path, content string) {
 }
 
 // populate creates files and links (values starting with "-> ") below the
-// home dir, expanding $HOME and $CONFIG.
+// home dir, expanding $HOME, $CONFIG, $REPO, $KEY and $COMMIT<n> in paths
+// and content.
 func (s *sandbox) populate(entries map[string]string) {
 	s.t.Helper()
-	expand := strings.NewReplacer("$HOME", s.home, "$CONFIG", s.config)
 	for path, content := range entries {
-		path = filepath.Join(s.home, path)
-		content = expand.Replace(content)
+		path = filepath.Join(s.home, s.expand(path))
+		content = s.expand(content)
 		target, ok := strings.CutPrefix(content, "-> ")
 		if !ok {
 			s.write(path, content)
@@ -78,7 +179,7 @@ func (s *sandbox) populate(entries map[string]string) {
 }
 
 // run executes one harnessy command and returns its stdout, stderr and
-// error, with sandbox paths replaced by $HOME and $CONFIG.
+// error, with sandbox values replaced by their placeholders.
 func (s *sandbox) run(args ...string) string {
 	s.t.Helper()
 	command := cmd.NewCommand()
@@ -113,11 +214,12 @@ func (s *sandbox) run(args ...string) string {
 }
 
 func (s *sandbox) normalize(text string) string {
-	return strings.NewReplacer(s.config, "$CONFIG", s.home, "$HOME").Replace(text)
+	return strings.NewReplacer(s.variables()...).Replace(text)
 }
 
 // tree lists every entry below the home dir: dirs and files with their
-// mode, symlinks with their target, and the content of each file.
+// mode, symlinks with their target, and the content of each file. A .git
+// dir is listed without its content.
 func (s *sandbox) tree() string {
 	s.t.Helper()
 	var out strings.Builder
@@ -140,6 +242,9 @@ func (s *sandbox) tree() string {
 				return err
 			}
 			fmt.Fprintf(&out, "%s -> %s\n", rel, target)
+		case entry.IsDir() && entry.Name() == ".git":
+			fmt.Fprintf(&out, "%s/\n", rel)
+			return filepath.SkipDir
 		case entry.IsDir():
 			fmt.Fprintf(&out, "%s/ %04o\n", rel, info.Mode().Perm())
 		default:
