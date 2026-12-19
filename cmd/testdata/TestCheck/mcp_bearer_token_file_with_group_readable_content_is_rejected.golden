@@ -1,0 +1,2 @@
+$ harnessy check
+error: mcp file $CONFIG/catalog/mcp.yaml: mcp server "github": bearerTokenFile: $HOME/token has mode 0640 and is open to group or others, want 0600 or stricter

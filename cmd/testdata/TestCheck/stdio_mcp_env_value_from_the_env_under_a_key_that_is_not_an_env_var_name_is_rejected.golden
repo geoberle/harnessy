@@ -1,2 +1,0 @@
-$ harnessy check
-error: mcp file $CONFIG/catalog/mcp.yaml: mcp server "local": env "GITHUB}TOKEN": fromEnv needs an env var name

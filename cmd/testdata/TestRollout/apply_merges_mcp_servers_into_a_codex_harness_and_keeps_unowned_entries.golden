@@ -16,7 +16,6 @@ harness codex-test: runtime codex, dir $HOME/.codex-test
   | 
   | [mcp_servers]
   | [mcp_servers.github]
-  | bearer_token_env_var = 'GITHUB_TOKEN'
   | url = 'https://api.example.com/mcp'
   | 
   | [mcp_servers.hand-made]
@@ -51,7 +50,7 @@ harness codex-test: runtime codex, dir $HOME/.codex-test
   |         "mcp_servers",
   |         "github"
   |       ],
-  |       "hash": "sha256:468fbe43742fa94c6cdbfa53db7ee7ee002a7ff65f266bd96d103e83fe62659c"
+  |       "hash": "sha256:ad58120b6a081b912d30d455fff8c7923c97249a104d6d5d43da9761ec1ec5af"
   |     },
   |     {
   |       "path": "config.toml",

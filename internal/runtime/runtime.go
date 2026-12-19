@@ -21,22 +21,10 @@
 //
 // MCP servers are entries in a native file each runtime shares with its own
 // state, keyed by server name:
-//   - Claude 2.1.340 (with CLAUDE_CONFIG_DIR at the harness dir) reads
-//     mcpServers in <dir>/.claude.json, and expands ${VAR} in header values
-//     (checked by test: the server received the expanded header) and in a
-//     stdio server's env values (code.claude.com/docs/en/mcp).
-//   - Codex 0.177.3 reads [mcp_servers.<name>] in <dir>/config.toml, reads
-//     an http server's bearer token from the env var that
-//     bearer_token_env_var names, and passes the variables that env_vars
-//     names on to a stdio server under their own names
-//     (codex-rs/config/src/mcp_types.rs).
-//   - OpenCode v2.0.32 reads mcp.servers in
-//     <dir>/config/opencode/opencode.json (packages/schema/src/config/mcp.ts),
-//     and substitutes {env:VAR} anywhere in it
+//   - Claude and Codex run a header helper for http and a shell wrapper
+//     for stdio when a server needs a secret from a file.
+//   - OpenCode v2.0.32 expands {file:path} in both headers and environment
 //     (packages/core/src/config/variable.ts).
-//
-// An http server's bearer token, and a stdio server's env value from the
-// launch env, are passed only as such env references.
 //
 // A source skill that uses ${CLAUDE_PLUGIN_ROOT} is copied into the skills
 // dir with the variable rewritten, instead of linked.
@@ -345,56 +333,51 @@ func convertAgent(rt config.Runtime, name string, agent config.Agent) (File, err
 }
 
 func claudeMCPEntry(name string, server config.MCPServer) Entry {
-	value := map[string]any{"type": string(server.Type)}
-	switch server.Type {
-	case config.MCPHTTP:
-		value["url"] = server.URL
-		if len(server.BearerTokenEnv) > 0 {
-			value["headers"] = map[string]any{"Authorization": "Bearer ${" + server.BearerTokenEnv + "}"}
-		}
-	case config.MCPStdio:
-		value["command"] = server.Command
-		if len(server.Args) > 0 {
-			value["args"] = server.Args
-		}
-		if len(server.Env) > 0 {
-			value["env"] = nativeEnv(server.Env, func(name string) string { return "${" + name + "}" })
-		}
-	}
+	value := shellMCPServer(server, "headersHelper")
+	value["type"] = string(server.Type)
 	return Entry{Path: ".claude.json", Key: []string{"mcpServers", name}, Value: value}
 }
 
 func codexMCPEntry(name string, server config.MCPServer) Entry {
+	value := shellMCPServer(server, "http_headers_helper")
+	return Entry{Path: "config.toml", Key: []string{"mcp_servers", name}, Value: value}
+}
+
+// shellMCPServer keeps the command and its arguments out of the shell
+// script. The shell receives them as $0 and "$@".
+func shellMCPServer(server config.MCPServer, helperKey string) map[string]any {
 	value := map[string]any{}
 	switch server.Type {
 	case config.MCPHTTP:
 		value["url"] = server.URL
-		if len(server.BearerTokenEnv) > 0 {
-			value["bearer_token_env_var"] = server.BearerTokenEnv
+		if len(server.BearerTokenFile) > 0 {
+			value[helperKey] = "token=$(cat " + shellQuote(server.BearerTokenFile) + `) && printf '{"Authorization":"Bearer %s"}\n' "$token"`
 		}
 	case config.MCPStdio:
-		value["command"] = server.Command
-		if len(server.Args) > 0 {
-			value["args"] = server.Args
-		}
 		env := map[string]string{}
-		var envVars []string
+		var script strings.Builder
 		for _, name := range slices.Sorted(maps.Keys(server.Env)) {
-			value := server.Env[name]
-			if len(value.FromEnv) > 0 {
-				envVars = append(envVars, value.FromEnv)
-			} else {
-				env[name] = value.Literal
+			v := server.Env[name]
+			if len(v.FromFile) == 0 {
+				env[name] = v.Literal
+				continue
 			}
+			fmt.Fprintf(&script, "%s=$(cat %s) || exit 1; export %s; ", name, shellQuote(v.FromFile), name)
 		}
 		if len(env) > 0 {
 			value["env"] = env
 		}
-		if len(envVars) > 0 {
-			value["env_vars"] = envVars
+		if script.Len() > 0 {
+			script.WriteString(`exec "$0" "$@"`)
+			server.Args = append([]string{"-c", script.String(), server.Command}, server.Args...)
+			server.Command = "/bin/sh"
+		}
+		value["command"] = server.Command
+		if len(server.Args) > 0 {
+			value["args"] = server.Args
 		}
 	}
-	return Entry{Path: "config.toml", Key: []string{"mcp_servers", name}, Value: value}
+	return value
 }
 
 func openCodeMCPEntry(name string, server config.MCPServer) Entry {
@@ -402,31 +385,24 @@ func openCodeMCPEntry(name string, server config.MCPServer) Entry {
 	switch server.Type {
 	case config.MCPHTTP:
 		value = map[string]any{"type": "remote", "url": server.URL}
-		if len(server.BearerTokenEnv) > 0 {
-			value["headers"] = map[string]any{"Authorization": "Bearer {env:" + server.BearerTokenEnv + "}"}
+		if len(server.BearerTokenFile) > 0 {
+			value["headers"] = map[string]any{"Authorization": "Bearer {file:" + server.BearerTokenFile + "}"}
 		}
 	case config.MCPStdio:
 		value = map[string]any{"type": "local", "command": append([]string{server.Command}, server.Args...)}
 		if len(server.Env) > 0 {
-			value["environment"] = nativeEnv(server.Env, func(name string) string { return "{env:" + name + "}" })
+			env := map[string]string{}
+			for key, v := range server.Env {
+				if len(v.FromFile) > 0 {
+					env[key] = "{file:" + v.FromFile + "}"
+				} else {
+					env[key] = v.Literal
+				}
+			}
+			value["environment"] = env
 		}
 	}
 	return Entry{Path: filepath.Join(openCodeConfigDir, "opencode", "opencode.json"), Key: []string{"mcp", "servers", name}, Value: value}
-}
-
-// nativeEnv renders a stdio server's env for a runtime that expands env
-// references in env values, with ref giving the reference to a variable.
-// Codex expands none, and lists the variables it passes on apart.
-func nativeEnv(env map[string]config.MCPEnvValue, ref func(name string) string) map[string]string {
-	native := map[string]string{}
-	for name, value := range env {
-		if len(value.FromEnv) > 0 {
-			native[name] = ref(value.FromEnv)
-		} else {
-			native[name] = value.Literal
-		}
-	}
-	return native
 }
 
 // appendSettings appends an entry for each value below key in settings that

@@ -1,2 +1,0 @@
-$ harnessy check
-error: mcp file $CONFIG/catalog/mcp.yaml: mcp server "local": env "GH_TOKEN": fromEnv GITHUB_TOKEN must be GH_TOKEN, as a variable is passed on under its own name; set GH_TOKEN in the harness env instead

@@ -1,0 +1,2 @@
+$ harnessy check
+error: mcp file $CONFIG/catalog/mcp.yaml: mcp server "local": env "GITHUB_TOKEN": must be a string or {fromFile: path}; quote a number or bool to make it a string

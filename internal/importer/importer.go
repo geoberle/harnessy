@@ -16,7 +16,6 @@ import (
 	"os"
 	"path"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"sort"
 	"strings"
@@ -102,10 +101,6 @@ type mcpEntry struct {
 	Args          []string          `json:"args"`
 	Env           map[string]string `json:"env"`
 }
-
-// bearer matches an Authorization header that takes its token from an env
-// var.
-var bearer = regexp.MustCompile(`^Bearer \$\{([A-Za-z_][A-Za-z0-9_]*)\}$`)
 
 // ignoredAgentFields are the frontmatter fields Claude ignores in a
 // plugin's agents. An own agent would honour them, so an agent that sets
@@ -749,15 +744,10 @@ func convert(raw json.RawMessage) (config.MCPServer, string) {
 		if len(e.HeadersHelper) > 0 {
 			return config.MCPServer{}, "headersHelper is not supported"
 		}
-		server := config.MCPServer{Type: config.MCPHTTP, URL: e.URL}
-		for _, name := range sortedKeys(e.Headers) {
-			match := bearer.FindStringSubmatch(e.Headers[name])
-			if !strings.EqualFold(name, "Authorization") || match == nil {
-				return config.MCPServer{}, fmt.Sprintf("header %s is not supported; only Authorization: Bearer ${VAR} is", name)
-			}
-			server.BearerTokenEnv = match[1]
+		if len(e.Headers) > 0 {
+			return config.MCPServer{}, "headers are not supported"
 		}
-		return server, ""
+		return config.MCPServer{Type: config.MCPHTTP, URL: e.URL}, ""
 	case len(e.Type) == 0:
 		return config.MCPServer{}, "neither a command nor a type"
 	default:

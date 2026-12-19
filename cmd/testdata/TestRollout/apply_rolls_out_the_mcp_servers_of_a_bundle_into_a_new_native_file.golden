@@ -9,9 +9,6 @@ harness claude-test: runtime claude, dir $HOME/.claude-test
   | {
   |   "mcpServers": {
   |     "github": {
-  |       "headers": {
-  |         "Authorization": "Bearer ${GITHUB_TOKEN}"
-  |       },
   |       "type": "http",
   |       "url": "https://api.example.com/mcp"
   |     },
@@ -42,7 +39,7 @@ harness claude-test: runtime claude, dir $HOME/.claude-test
   |         "mcpServers",
   |         "github"
   |       ],
-  |       "hash": "sha256:487a0c1c0ff9373609beeee0bb220332b72e75a2ee9c0ce0e14235444c2644f6"
+  |       "hash": "sha256:5f3766181052210db0702b2340284279768ebac9463a16580f13cdfce496199a"
   |     },
   |     {
   |       "path": ".claude.json",

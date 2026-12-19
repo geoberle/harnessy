@@ -40,7 +40,7 @@ harness opencode-test: runtime opencode, dir $HOME/.opencode-test
   |         "servers",
   |         "github"
   |       ],
-  |       "hash": "sha256:1f1f66cecb0b612fe39178d60fb9450a83e6b95c9e9c53be35c19bb4b393931d"
+  |       "hash": "sha256:15f5abd838b6b5a10b884ac5028fe5e65a2ef94126b48f865de34051b1f7cf62"
   |     },
   |     {
   |       "path": "config/opencode/opencode.json",
@@ -62,9 +62,6 @@ harness opencode-test: runtime opencode, dir $HOME/.opencode-test
   |   "mcp": {
   |     "servers": {
   |       "github": {
-  |         "headers": {
-  |           "Authorization": "Bearer {env:GITHUB_TOKEN}"
-  |         },
   |         "type": "remote",
   |         "url": "https://api.example.com/mcp"
   |       },

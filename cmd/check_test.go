@@ -273,7 +273,7 @@ func TestCheck(t *testing.T) {
 			config: map[string]string{
 				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nbundles: [base]\nmcp: [github]\n",
 				"catalog/bundles.yaml":       "base:\n  mcp: [github, local]\n",
-				"catalog/mcp.yaml":           "github:\n  type: http\n  url: https://api.example.com/mcp\n  bearerTokenEnv: GITHUB_TOKEN\nlocal:\n  type: stdio\n  command: local-mcp\n  args: [--verbose]\n  env:\n    LOG_LEVEL: debug\n",
+				"catalog/mcp.yaml":           "github:\n  type: http\n  url: https://api.example.com/mcp\nlocal:\n  type: stdio\n  command: local-mcp\n  args: [--verbose]\n  env:\n    LOG_LEVEL: debug\n",
 			},
 		},
 		{
@@ -314,9 +314,9 @@ func TestCheck(t *testing.T) {
 			},
 		},
 		{
-			name: "http mcp server with a bearer token env that is not an env var name is rejected",
+			name: "http mcp server with removed bearerTokenEnv is rejected",
 			config: map[string]string{
-				"catalog/mcp.yaml": "github:\n  type: http\n  url: https://api.example.com/mcp\n  bearerTokenEnv: \"TOKEN}\"\n",
+				"catalog/mcp.yaml": "github:\n  type: http\n  url: https://api.example.com/mcp\n  bearerTokenEnv: TOKEN\n",
 			},
 		},
 		{
@@ -332,28 +332,84 @@ func TestCheck(t *testing.T) {
 			},
 		},
 		{
-			name: "stdio mcp env value from an env var of another name is rejected",
+			name: "stdio mcp env value with removed fromEnv is rejected",
 			config: map[string]string{
-				"catalog/mcp.yaml": "local:\n  type: stdio\n  command: local-mcp\n  env:\n    GH_TOKEN: {fromEnv: GITHUB_TOKEN}\n",
+				"catalog/mcp.yaml": "local:\n  type: stdio\n  command: local-mcp\n  env:\n    GH_TOKEN: {fromEnv: GH_TOKEN}\n",
 			},
 		},
 		{
-			name: "stdio mcp env value from an empty env var name is rejected",
+			name: "stdio mcp env value from an empty file path is rejected",
 			config: map[string]string{
-				"catalog/mcp.yaml": "local:\n  type: stdio\n  command: local-mcp\n  env:\n    GITHUB_TOKEN: {fromEnv: \"\"}\n",
+				"catalog/mcp.yaml": "local:\n  type: stdio\n  command: local-mcp\n  env:\n    GITHUB_TOKEN: {fromFile: \"\"}\n",
 			},
 		},
 		{
-			name: "stdio mcp env value from the env under a key that is not an env var name is rejected",
+			name: "stdio mcp env value from a file under an invalid shell name is rejected",
 			config: map[string]string{
-				"catalog/mcp.yaml": "local:\n  type: stdio\n  command: local-mcp\n  env:\n    \"GITHUB}TOKEN\": {fromEnv: \"GITHUB}TOKEN\"}\n",
+				"catalog/mcp.yaml": "local:\n  type: stdio\n  command: local-mcp\n  env:\n    \"GITHUB}TOKEN\": {fromFile: ~/token}\n",
 			},
 		},
 		{
-			name: "stdio mcp env value that is neither a string nor fromEnv is rejected",
+			name: "stdio mcp env value from a missing file is rejected",
 			config: map[string]string{
 				"catalog/mcp.yaml": "local:\n  type: stdio\n  command: local-mcp\n  env:\n    GITHUB_TOKEN: {fromFile: ~/.secrets/github}\n",
 			},
+		},
+		{
+			name: "mcp bearer token file with newline only content is rejected",
+			config: map[string]string{
+				"catalog/mcp.yaml": "github:\n  type: http\n  url: https://api.example.com/mcp\n  bearerTokenFile: ~/token\n",
+			},
+			home:  map[string]string{"token": "\n"},
+			modes: map[string]os.FileMode{"token": 0600},
+		},
+		{
+			name: "mcp bearer token file with two trailing newlines content is rejected",
+			config: map[string]string{
+				"catalog/mcp.yaml": "github:\n  type: http\n  url: https://api.example.com/mcp\n  bearerTokenFile: ~/token\n",
+			},
+			home:  map[string]string{"token": "token\n\n"},
+			modes: map[string]os.FileMode{"token": 0600},
+		},
+		{
+			name: "mcp bearer token file with control character content is rejected",
+			config: map[string]string{
+				"catalog/mcp.yaml": "github:\n  type: http\n  url: https://api.example.com/mcp\n  bearerTokenFile: ~/token\n",
+			},
+			home:  map[string]string{"token": "one\ttwo"},
+			modes: map[string]os.FileMode{"token": 0600},
+		},
+		{
+			name: "mcp bearer token file with backslash content is rejected",
+			config: map[string]string{
+				"catalog/mcp.yaml": "github:\n  type: http\n  url: https://api.example.com/mcp\n  bearerTokenFile: ~/token\n",
+			},
+			home:  map[string]string{"token": "one\\two"},
+			modes: map[string]os.FileMode{"token": 0600},
+		},
+		{
+			name: "mcp bearer token file with double quoted content is rejected",
+			config: map[string]string{
+				"catalog/mcp.yaml": "github:\n  type: http\n  url: https://api.example.com/mcp\n  bearerTokenFile: ~/token\n",
+			},
+			home:  map[string]string{"token": "\"token\""},
+			modes: map[string]os.FileMode{"token": 0600},
+		},
+		{
+			name: "mcp bearer token file with multiline content is rejected",
+			config: map[string]string{
+				"catalog/mcp.yaml": "github:\n  type: http\n  url: https://api.example.com/mcp\n  bearerTokenFile: ~/token\n",
+			},
+			home:  map[string]string{"token": "one\ntwo"},
+			modes: map[string]os.FileMode{"token": 0600},
+		},
+		{
+			name: "mcp bearer token file with group readable content is rejected",
+			config: map[string]string{
+				"catalog/mcp.yaml": "github:\n  type: http\n  url: https://api.example.com/mcp\n  bearerTokenFile: ~/token\n",
+			},
+			home:  map[string]string{"token": "token"},
+			modes: map[string]os.FileMode{"token": 0640},
 		},
 		{
 			name: "stdio mcp env value that is a number is rejected",

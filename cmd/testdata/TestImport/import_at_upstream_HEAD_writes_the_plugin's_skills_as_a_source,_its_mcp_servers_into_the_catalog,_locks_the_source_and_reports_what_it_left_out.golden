@@ -3,8 +3,8 @@ imported plugin ci from file://$REPO at ref $COMMIT1, commit $COMMIT1
 skill ci-fix: path plugins/ci/skills/ci-fix
 skill ci-status: path plugins/ci/skills/ci-status
 agent ci-reviewer
-mcp server ci-api: http https://ci.example.com/mcp
 mcp server ci-local: stdio ci-mcp --stdio
+not imported: mcp server ci-api (headers are not supported)
 not imported: commands (commands)
 not imported: hooks (hooks/hooks.json)
 not imported: lsp servers (.lsp.json)
@@ -20,10 +20,6 @@ catalog/agents/ci-reviewer.md 0644
   | ---
   | Review.
 catalog/mcp.yaml 0644
-  | ci-api:
-  |   type: http
-  |   url: https://ci.example.com/mcp
-  |   bearerTokenEnv: CI_TOKEN
   | ci-local:
   |   type: stdio
   |   command: ci-mcp
