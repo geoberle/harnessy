@@ -1,0 +1,28 @@
+$ harnessy apply
+harness codex-test: runtime codex, dir $HOME/.codex-test
+  create dir
+  create link skills/bar -> $CONFIG/catalog/skills/bar
+  create link skills/foo -> $CONFIG/catalog/skills/foo
+--- home
+.codex-test/ 0755
+.codex-test/skills/ 0755
+.codex-test/skills/bar -> $CONFIG/catalog/skills/bar
+.codex-test/skills/foo -> $CONFIG/catalog/skills/foo
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
+.local/state/harnessy/records/ 0755
+.local/state/harnessy/records/codex-test.json 0600
+  | {
+  |   "dir": "$HOME/.codex-test",
+  |   "links": [
+  |     {
+  |       "path": "skills/bar",
+  |       "target": "$CONFIG/catalog/skills/bar"
+  |     },
+  |     {
+  |       "path": "skills/foo",
+  |       "target": "$CONFIG/catalog/skills/foo"
+  |     }
+  |   ]
+  | }

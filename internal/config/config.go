@@ -17,8 +17,14 @@ import (
 // Runtime is the agent application a harness is an instance of.
 type Runtime string
 
-// Claude is the Claude Code runtime.
-const Claude Runtime = "claude"
+const (
+	// Claude is the Claude Code runtime.
+	Claude Runtime = "claude"
+	// Codex is the Codex runtime.
+	Codex Runtime = "codex"
+	// OpenCode is the OpenCode runtime.
+	OpenCode Runtime = "opencode"
+)
 
 // Config is the content of one config dir.
 type Config struct {
@@ -119,7 +125,7 @@ func loadHarness(file, home string, catalog Catalog) (Harness, error) {
 		return Harness{}, err
 	}
 	switch raw.Runtime {
-	case Claude:
+	case Claude, Codex, OpenCode:
 	case "":
 		return Harness{}, fmt.Errorf("runtime: required")
 	default:
