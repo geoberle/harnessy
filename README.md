@@ -107,4 +107,4 @@ A manual checklist, once per machine. Keep agent-config and Skillshare from runn
 
 Unowned hand-made items, such as the agents in `~/.codex/agents`, stay as they are.
 
-**Known leak:** Codex and OpenCode always read `~/.agents/skills` as well, and it can't be turned off. Anything written there reaches every Codex and OpenCode harness, so keep it empty. An OpenCode harness without a `t3` block isn't isolated at all, since its isolation env is set only by T3.
+**Known leak:** Codex and OpenCode always read `~/.agents/skills` as well, and it can't be turned off. Anything written there reaches every Codex and OpenCode harness, so keep it empty. Use `harnessy start <name>` or the registered T3 instance to launch OpenCode with the harness’s isolation variables.
