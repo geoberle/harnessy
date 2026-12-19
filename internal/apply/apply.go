@@ -143,6 +143,11 @@ func runLink(logger logr.Logger, harness plan.Harness, op plan.Op) error {
 		if target != op.Link.Target {
 			return fmt.Errorf("%s changed since the plan", path)
 		}
+		if len(op.Hash) > 0 {
+			if hash, err := plan.ResolvedHash(path); err != nil || hash != op.Hash {
+				return fmt.Errorf("the content %s links to changed since the plan", path)
+			}
+		}
 		logger.V(1).Info("adopted link", "path", path, "target", op.Link.Target)
 	case plan.Remove:
 		if err := plan.RefuseSymlinkedParent(harness.RemoveDir(), op.Link.Path); err != nil {

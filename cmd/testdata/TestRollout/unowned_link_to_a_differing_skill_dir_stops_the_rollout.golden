@@ -1,0 +1,12 @@
+$ harnessy plan
+error: harness claude-test: $HOME/.claude-test/skills/foo exists and differs from the link to $CONFIG/catalog/skills/foo
+$ harnessy apply
+error: harness claude-test: $HOME/.claude-test/skills/foo exists and differs from the link to $CONFIG/catalog/skills/foo
+--- home
+.claude-test/ 0755
+.claude-test/skills/ 0755
+.claude-test/skills/foo -> $HOME/skillshare/foo
+skillshare/ 0755
+skillshare/foo/ 0755
+skillshare/foo/SKILL.md 0644
+  | foo, edited

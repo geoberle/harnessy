@@ -1,0 +1,34 @@
+$ harnessy plan
+harness codex-test: runtime codex, dir $HOME/.codex-test
+  adopt link skills/foo -> $HOME/skillshare/foo
+  update link skills/foo -> $CONFIG/catalog/skills/foo
+$ harnessy apply
+harness codex-test: runtime codex, dir $HOME/.codex-test
+  adopt link skills/foo -> $HOME/skillshare/foo
+  update link skills/foo -> $CONFIG/catalog/skills/foo
+$ harnessy plan
+harness codex-test: runtime codex, dir $HOME/.codex-test
+  no changes
+--- home
+.codex-test/ 0755
+.codex-test/skills/ 0755
+.codex-test/skills/foo -> $CONFIG/catalog/skills/foo
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
+.local/state/harnessy/records/ 0755
+.local/state/harnessy/records/codex-test.json 0600
+  | {
+  |   "configDir": "$CONFIG",
+  |   "dir": "$HOME/.codex-test",
+  |   "links": [
+  |     {
+  |       "path": "skills/foo",
+  |       "target": "$CONFIG/catalog/skills/foo"
+  |     }
+  |   ]
+  | }
+skillshare/ 0755
+skillshare/foo/ 0755
+skillshare/foo/SKILL.md 0644
+  | foo

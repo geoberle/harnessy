@@ -1492,6 +1492,105 @@ func TestRollout(t *testing.T) {
 			commands: [][]string{{"apply"}},
 		},
 		{
+			name: "unowned link to an identical skill dir elsewhere is adopted and repointed in a claude harness",
+			config: map[string]string{
+				"harnesses/claude-test.yaml":  "runtime: claude\ndir: ~/.claude-test\nskills: [foo]\n",
+				"catalog/skills/foo/SKILL.md": "foo\n",
+			},
+			home: map[string]string{
+				".claude-test/skills/foo": "-> $HOME/skillshare/foo",
+				"skillshare/foo/SKILL.md": "foo\n",
+			},
+			commands: [][]string{{"plan"}, {"apply"}, {"plan"}},
+		},
+		{
+			name: "unowned link to an identical skill dir elsewhere is adopted and repointed in a codex harness",
+			config: map[string]string{
+				"harnesses/codex-test.yaml":   "runtime: codex\ndir: ~/.codex-test\nskills: [foo]\n",
+				"catalog/skills/foo/SKILL.md": "foo\n",
+			},
+			home: map[string]string{
+				".codex-test/skills/foo":  "-> $HOME/skillshare/foo",
+				"skillshare/foo/SKILL.md": "foo\n",
+			},
+			commands: [][]string{{"plan"}, {"apply"}, {"plan"}},
+		},
+		{
+			name: "unowned link to an identical skill dir elsewhere is adopted and repointed in an opencode harness",
+			config: map[string]string{
+				"harnesses/opencode-test.yaml": "runtime: opencode\ndir: ~/.opencode-test\nskills: [foo]\n",
+				"catalog/skills/foo/SKILL.md":  "foo\n",
+			},
+			home: map[string]string{
+				".opencode-test/config/opencode/skills/foo": "-> $HOME/skillshare/foo",
+				"skillshare/foo/SKILL.md":                   "foo\n",
+			},
+			commands: [][]string{{"plan"}, {"apply"}, {"plan"}},
+		},
+		{
+			name: "unowned relative link to an identical agent file is adopted and repointed in a claude harness",
+			config: map[string]string{
+				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nagents: [plain]\n",
+				"catalog/agents/plain.md":    "---\nname: plain\ndescription: Plain\n---\nDo it.\n",
+			},
+			home: map[string]string{
+				".claude-test/agents/plain.md": "-> ../../skillshare/plain.md",
+				"skillshare/plain.md":          "---\nname: plain\ndescription: Plain\n---\nDo it.\n",
+			},
+			commands: [][]string{{"plan"}, {"apply"}, {"plan"}},
+		},
+		{
+			name: "unowned link to a differing skill dir stops the rollout",
+			config: map[string]string{
+				"harnesses/claude-test.yaml":  "runtime: claude\ndir: ~/.claude-test\nskills: [foo]\n",
+				"catalog/skills/foo/SKILL.md": "foo\n",
+			},
+			home: map[string]string{
+				".claude-test/skills/foo": "-> $HOME/skillshare/foo",
+				"skillshare/foo/SKILL.md": "foo, edited\n",
+			},
+			commands: [][]string{{"plan"}, {"apply"}},
+		},
+		{
+			name: "unowned link to an agent file with the same content but another mode stops the rollout",
+			config: map[string]string{
+				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nagents: [plain]\n",
+				"catalog/agents/plain.md":    "---\nname: plain\ndescription: Plain\n---\nDo it.\n",
+			},
+			home: map[string]string{
+				".claude-test/agents/plain.md": "-> $HOME/skillshare/plain.md",
+				"skillshare/plain.md":          "---\nname: plain\ndescription: Plain\n---\nDo it.\n",
+			},
+			modes:    map[string]os.FileMode{"skillshare/plain.md": 0600},
+			commands: [][]string{{"apply"}},
+		},
+		{
+			name: "dangling unowned link at a skill path stops the rollout",
+			config: map[string]string{
+				"harnesses/claude-test.yaml":  "runtime: claude\ndir: ~/.claude-test\nskills: [foo]\n",
+				"catalog/skills/foo/SKILL.md": "foo\n",
+			},
+			home: map[string]string{
+				".claude-test/skills/foo": "-> $HOME/gone",
+			},
+			commands: [][]string{{"apply"}},
+		},
+		{
+			name: "skill dir behind an identical unowned link edited after planning is not adopted",
+			config: map[string]string{
+				"harnesses/claude-test.yaml":  "runtime: claude\ndir: ~/.claude-test\nskills: [foo]\n",
+				"catalog/skills/foo/SKILL.md": "foo\n",
+			},
+			home: map[string]string{
+				".claude-test/skills/foo": "-> $HOME/skillshare/foo",
+				"skillshare/foo/SKILL.md": "foo\n",
+			},
+			changedAfterPlan: map[string]string{
+				"skillshare/foo/SKILL.md": "foo, edited\n",
+			},
+			commands: [][]string{{"apply"}},
+		},
+		{
 			name: "owned mcp entry edited after planning stops the apply",
 			config: map[string]string{
 				"harnesses/codex-test.yaml": "runtime: codex\ndir: ~/.codex-test\nmcp: [github]\n",
