@@ -1,6 +1,8 @@
 $ harnessy apply
-harness codex-test: runtime codex, dir $HOME/.codex-test
-  update file agents/plain.toml
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+codex-test · ~/.codex-test
+  ~ file agents/plain.toml
 error: harness codex-test: $HOME/.codex-test/agents/plain.toml changed since the plan
 --- home
 .codex-test/ 0755

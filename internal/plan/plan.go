@@ -6,10 +6,10 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
+
 	"errors"
 	"fmt"
-	"io"
+
 	"io/fs"
 	"maps"
 	"os"
@@ -187,7 +187,7 @@ func checkForeignOwnership(harness config.Harness, recordPaths []string, configD
 		}
 		if harness.T3 != nil {
 			for _, entry := range record.T3Entries {
-				if t3ProviderID(entry) == *harness.T3.ID {
+				if entry.T3ProviderID() == *harness.T3.ID {
 					return fmt.Errorf("T3 provider %s belongs to harness %s, owned by config dir %s", *harness.T3.ID, name, record.ConfigDir)
 				}
 			}
@@ -385,8 +385,9 @@ func makeHarness(harness config.Harness, catalog config.Catalog, configDir, stat
 	return planned, nil
 }
 
+// T3ProviderID identifies the provider this T3 entry belongs to.
 // Favorites match on provider. Instance and preference keys contain the ID.
-func t3ProviderID(entry EntryRecord) string {
+func (entry EntryRecord) T3ProviderID() string {
 	if len(entry.Key) > 1 {
 		return entry.Key[1]
 	}
@@ -398,7 +399,7 @@ func t3ProviderID(entry EntryRecord) string {
 func planT3(planned *Harness, desired runtime.State, record *Record) error {
 	var owned []EntryRecord
 	for _, entry := range record.T3Entries {
-		if planned.T3 == nil || t3ProviderID(entry) != *planned.T3.ID {
+		if planned.T3 == nil || entry.T3ProviderID() != *planned.T3.ID {
 			planned.T3EntryOps = append(planned.T3EntryOps, EntryOp{Kind: Forget, Entry: entry})
 			continue
 		}
@@ -700,7 +701,7 @@ func entryRemovals(docs nativeDocs, dir string, owned []EntryRecord) ([]EntryOp,
 			continue
 		}
 		path := filepath.Join(dir, entry.Path)
-		_, current, ok, err := docs.at(dir, entry.Path, entry.Key, entry.Match)
+		value, current, ok, err := docs.at(dir, entry.Path, entry.Key, entry.Match)
 		if err != nil {
 			return nil, err
 		}
@@ -708,7 +709,7 @@ func entryRemovals(docs nativeDocs, dir string, owned []EntryRecord) ([]EntryOp,
 		case !ok:
 			ops = append(ops, EntryOp{Kind: Forget, Entry: entry})
 		case current == entry.Hash:
-			ops = append(ops, EntryOp{Kind: Remove, Entry: entry})
+			ops = append(ops, EntryOp{Kind: Remove, Entry: entry, Current: value})
 		default:
 			return nil, fmt.Errorf("%s: entry %s changed since the last rollout", path, native.MatchPath(entry.Key, entry.Match))
 		}
@@ -833,93 +834,6 @@ func (h Harness) RemoveDir() string {
 	return h.Dir
 }
 
-// Print writes the plan in the form plan and apply show it.
-func (p Plan) Print(out io.Writer) error {
-	if len(p.Harnesses) == 0 {
-		_, err := fmt.Fprintln(out, "no harnesses")
-		return err
-	}
-	for _, harness := range p.Harnesses {
-		if _, err := fmt.Fprintf(out, "harness %s: runtime %s, dir %s\n", harness.Name, harness.Runtime, harness.Dir); err != nil {
-			return err
-		}
-		if !harness.CreateDir && len(harness.Ops) == 0 && len(harness.FileOps) == 0 && len(harness.EntryOps) == 0 && len(harness.DirOps) == 0 && len(harness.Pending) == 0 && len(harness.T3EntryOps) == 0 {
-			if _, err := fmt.Fprintln(out, "  no changes"); err != nil {
-				return err
-			}
-		}
-		if harness.CreateDir {
-			if _, err := fmt.Fprintln(out, "  create dir"); err != nil {
-				return err
-			}
-		}
-		for _, op := range harness.Ops {
-			path := op.Link.Path
-			if (op.Kind == Remove || op.Kind == Forget) && len(harness.PreviousDir) > 0 {
-				path = filepath.Join(harness.PreviousDir, path)
-			}
-			if _, err := fmt.Fprintf(out, "  %s link %s -> %s\n", op.Kind, path, op.Link.Target); err != nil {
-				return err
-			}
-		}
-		for _, op := range harness.FileOps {
-			path := op.Path
-			if (op.Kind == Remove || op.Kind == Forget) && len(harness.PreviousDir) > 0 {
-				path = filepath.Join(harness.PreviousDir, path)
-			}
-			if _, err := fmt.Fprintf(out, "  %s file %s\n", op.Kind, path); err != nil {
-				return err
-			}
-		}
-		for _, op := range harness.EntryOps {
-			path := op.Entry.Path
-			if harness.EntryDir(op) != harness.Dir {
-				path = filepath.Join(harness.EntryDir(op), path)
-			}
-			change, err := settingChange(op)
-			if err != nil {
-				return err
-			}
-			if _, err := fmt.Fprintf(out, "  %s %s %s in %s%s%s\n", op.Kind, entryNoun(op.Entry), native.MatchPath(op.Entry.Key, op.Entry.Match), path, change, resetNote(op)); err != nil {
-				return err
-			}
-		}
-		for _, op := range harness.T3EntryOps {
-			if _, err := fmt.Fprintf(out, "  %s t3 %s %s in %s%s\n", op.Kind, entryNoun(op.Entry), native.MatchPath(op.Entry.Key, op.Entry.Match), filepath.Join(harness.T3Dir, op.Entry.Path), resetNote(op)); err != nil {
-				return err
-			}
-		}
-		for _, op := range harness.DirOps {
-			path := op.Path
-			if len(harness.PreviousDir) > 0 {
-				path = filepath.Join(harness.PreviousDir, path)
-			}
-			if _, err := fmt.Fprintf(out, "  %s dir %s\n", op.Kind, path); err != nil {
-				return err
-			}
-		}
-		for _, path := range harness.Pending {
-			if _, err := fmt.Fprintf(out, "  pending fetch %s\n", path); err != nil {
-				return err
-			}
-		}
-		// Rewritten skills and dropped fields show on every run, not only
-		// when a file changes, so what a runtime gets differently stays
-		// visible.
-		for _, rewritten := range harness.Rewritten {
-			if _, err := fmt.Fprintf(out, "  skill %s is a copy with ${CLAUDE_PLUGIN_ROOT} rewritten to %s\n", rewritten.Skill, rewritten.PluginRoot); err != nil {
-				return err
-			}
-		}
-		for _, dropped := range harness.Dropped {
-			if _, err := fmt.Fprintf(out, "  agent %s drops %s\n", dropped.Agent, strings.Join(dropped.Fields, ", ")); err != nil {
-				return err
-			}
-		}
-	}
-	return nil
-}
-
 // entryNoun names what an entry is in messages: a setting, or an entry such
 // as an MCP server.
 func entryNoun(entry EntryRecord) string {
@@ -927,45 +841,4 @@ func entryNoun(entry EntryRecord) string {
 		return "setting"
 	}
 	return "entry"
-}
-
-// resetNote marks the update of an owned entry changed since the last
-// rollout, which overwrites someone else's edit.
-func resetNote(op EntryOp) string {
-	if !op.Reset {
-		return ""
-	}
-	return " (changed since the last rollout)"
-}
-
-// settingChange shows the values an operation on a setting acts on, as
-// compact JSON with sorted keys: the new one for create, the old and new
-// one for update, and the one in the file for adopt and remove. A change
-// then reads as a change of value, never of formatting.
-func settingChange(op EntryOp) (string, error) {
-	if !op.Entry.Setting {
-		return "", nil
-	}
-	var values []any
-	switch op.Kind {
-	case Create:
-		values = []any{op.Value}
-	case Update:
-		values = []any{op.Current, op.Value}
-	case Adopt, Remove:
-		values = []any{op.Current}
-	default:
-		return "", nil
-	}
-	var rendered []string
-	for _, value := range values {
-		var out bytes.Buffer
-		encoder := json.NewEncoder(&out)
-		encoder.SetEscapeHTML(false)
-		if err := encoder.Encode(value); err != nil {
-			return "", err
-		}
-		rendered = append(rendered, strings.TrimSuffix(out.String(), "\n"))
-	}
-	return ": " + strings.Join(rendered, " → "), nil
 }

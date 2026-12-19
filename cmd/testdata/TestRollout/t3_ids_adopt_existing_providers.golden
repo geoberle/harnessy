@@ -1,50 +1,68 @@
 $ harnessy plan
-harness claude-personal: runtime claude, dir $HOME/.claude-personal
-  create dir
-  adopt t3 entry favorites[model=opus,provider=claudeAgent_claude_personal] in $HOME/.t3/userdata/settings.json
-  adopt t3 entry providerInstances.claudeAgent_claude_personal.config.customModels in $HOME/.t3/userdata/settings.json
-  adopt t3 entry providerInstances.claudeAgent_claude_personal.config.homePath in $HOME/.t3/userdata/settings.json
-  adopt t3 entry providerInstances.claudeAgent_claude_personal.displayName in $HOME/.t3/userdata/settings.json
-  adopt t3 entry providerInstances.claudeAgent_claude_personal.driver in $HOME/.t3/userdata/settings.json
-  adopt t3 entry providerModelPreferences.claudeAgent_claude_personal.hiddenModels in $HOME/.t3/userdata/settings.json
-harness codex: runtime codex, dir $HOME/.codex
-  create dir
-  adopt t3 entry providerInstances.codex.config.homePath in $HOME/.t3/userdata/settings.json
-  adopt t3 entry providerInstances.codex.driver in $HOME/.t3/userdata/settings.json
-harness enmass: runtime claude, dir $HOME/.enmass
-  create dir
-  adopt t3 entry providerInstances.claudeAgent_enmass.config.homePath in $HOME/.t3/userdata/settings.json
-  adopt t3 entry providerInstances.claudeAgent_enmass.driver in $HOME/.t3/userdata/settings.json
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+claude-personal · ~/.claude-personal
+  + dir
+  T3 · ~/.t3/userdata/settings.json · claudeAgent_claude_personal
+  = customModels  custom
+  = homePath  ~/.claude-personal
+  = displayName  "Claude-Personal"
+  = driver  claudeAgent
+  = hiddenModels  haiku
+  = favorites  opus
+
+codex · ~/.codex
+  + dir
+  T3 · ~/.t3/userdata/settings.json
+  = homePath  ~/.codex
+  = driver  codex
+
+enmass · ~/.enmass
+  + dir
+  T3 · ~/.t3/userdata/settings.json · claudeAgent_enmass
+  = homePath  ~/.enmass
+  = driver  claudeAgent
 $ harnessy apply
-harness claude-personal: runtime claude, dir $HOME/.claude-personal
-  create dir
-  adopt t3 entry favorites[model=opus,provider=claudeAgent_claude_personal] in $HOME/.t3/userdata/settings.json
-  adopt t3 entry providerInstances.claudeAgent_claude_personal.config.customModels in $HOME/.t3/userdata/settings.json
-  adopt t3 entry providerInstances.claudeAgent_claude_personal.config.homePath in $HOME/.t3/userdata/settings.json
-  adopt t3 entry providerInstances.claudeAgent_claude_personal.displayName in $HOME/.t3/userdata/settings.json
-  adopt t3 entry providerInstances.claudeAgent_claude_personal.driver in $HOME/.t3/userdata/settings.json
-  adopt t3 entry providerModelPreferences.claudeAgent_claude_personal.hiddenModels in $HOME/.t3/userdata/settings.json
-harness codex: runtime codex, dir $HOME/.codex
-  create dir
-  adopt t3 entry providerInstances.codex.config.homePath in $HOME/.t3/userdata/settings.json
-  adopt t3 entry providerInstances.codex.driver in $HOME/.t3/userdata/settings.json
-harness enmass: runtime claude, dir $HOME/.enmass
-  create dir
-  adopt t3 entry providerInstances.claudeAgent_enmass.config.homePath in $HOME/.t3/userdata/settings.json
-  adopt t3 entry providerInstances.claudeAgent_enmass.driver in $HOME/.t3/userdata/settings.json
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+claude-personal · ~/.claude-personal
+  + dir
+  T3 · ~/.t3/userdata/settings.json · claudeAgent_claude_personal
+  = customModels  custom
+  = homePath  ~/.claude-personal
+  = displayName  "Claude-Personal"
+  = driver  claudeAgent
+  = hiddenModels  haiku
+  = favorites  opus
+
+codex · ~/.codex
+  + dir
+  T3 · ~/.t3/userdata/settings.json
+  = homePath  ~/.codex
+  = driver  codex
+
+enmass · ~/.enmass
+  + dir
+  T3 · ~/.t3/userdata/settings.json · claudeAgent_enmass
+  = homePath  ~/.enmass
+  = driver  claudeAgent
 $ harnessy plan
-harness claude-personal: runtime claude, dir $HOME/.claude-personal
+claude-personal · ~/.claude-personal
   no changes
-harness codex: runtime codex, dir $HOME/.codex
+
+codex · ~/.codex
   no changes
-harness enmass: runtime claude, dir $HOME/.enmass
+
+enmass · ~/.enmass
   no changes
 $ harnessy apply
-harness claude-personal: runtime claude, dir $HOME/.claude-personal
+claude-personal · ~/.claude-personal
   no changes
-harness codex: runtime codex, dir $HOME/.codex
+
+codex · ~/.codex
   no changes
-harness enmass: runtime claude, dir $HOME/.enmass
+
+enmass · ~/.enmass
   no changes
 --- home
 .claude-personal/ 0755

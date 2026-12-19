@@ -1,6 +1,9 @@
 $ harnessy apply
-harness opencode-test: runtime opencode, dir $HOME/.opencode-test
-  create entry mcp.servers.local in config/opencode/opencode.json
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+opencode-test · ~/.opencode-test
+  config/opencode/opencode.json
+  + mcp.servers.local  <redacted>
 error: harness opencode-test: $HOME/.opencode-test/config is a symlink, and Harnessy doesn't write through it
 --- home
 .local/ 0755

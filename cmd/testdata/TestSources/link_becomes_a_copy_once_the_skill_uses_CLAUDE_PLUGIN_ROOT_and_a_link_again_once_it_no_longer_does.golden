@@ -1,21 +1,27 @@
 $ harnessy apply
-harness claude-test: runtime claude, dir $HOME/.claude-test
-  create dir
-  create link skills/foo -> $HOME/.cache/harnessy/sources/$KEY/$COMMIT0/skills/foo
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+claude-test · ~/.claude-test
+  + dir
+  + link skills/foo → ~/.cache/harnessy/sources/$KEY/$COMMIT0/skills/foo
 $ reconfigure
 $ harnessy apply
-harness claude-test: runtime claude, dir $HOME/.claude-test
-  remove link skills/foo -> $HOME/.cache/harnessy/sources/$KEY/$COMMIT0/skills/foo
-  create file skills/foo/SKILL.md
-  create file skills/foo/ref/notes.md
-  skill foo is a copy with ${CLAUDE_PLUGIN_ROOT} rewritten to $HOME/.cache/harnessy/sources/$KEY/$COMMIT1
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+claude-test · ~/.claude-test
+  - link skills/foo → ~/.cache/harnessy/sources/$KEY/$COMMIT0/skills/foo
+  + file skills/foo/SKILL.md
+  + file skills/foo/ref/notes.md
+  ! skill foo is a copy with ${CLAUDE_PLUGIN_ROOT} rewritten to ~/.cache/harnessy/sources/$KEY/$COMMIT1
 $ reconfigure
 $ harnessy apply -v 1
-harness claude-test: runtime claude, dir $HOME/.claude-test
-  create link skills/foo -> $HOME/.cache/harnessy/sources/$KEY/$COMMIT0/skills/foo
-  remove file skills/foo/SKILL.md
-  remove file skills/foo/ref/notes.md
-  remove dir skills/foo
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+claude-test · ~/.claude-test
+  + link skills/foo → ~/.cache/harnessy/sources/$KEY/$COMMIT0/skills/foo
+  - file skills/foo/SKILL.md
+  - file skills/foo/ref/notes.md
+  - dir skills/foo
 "level"=1 "msg"="removed file" "harness"="claude-test" "path"="$HOME/.claude-test/skills/foo/SKILL.md"
 "level"=1 "msg"="removed file" "harness"="claude-test" "path"="$HOME/.claude-test/skills/foo/ref/notes.md"
 "level"=1 "msg"="removed dir" "harness"="claude-test" "path"="$HOME/.claude-test/skills/foo"

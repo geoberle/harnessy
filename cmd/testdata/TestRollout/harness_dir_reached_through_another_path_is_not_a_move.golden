@@ -1,8 +1,8 @@
 $ harnessy plan
-harness claude-test: runtime claude, dir $HOME/.claude-test
+claude-test · ~/.claude-test
   no changes
 $ harnessy apply
-harness claude-test: runtime claude, dir $HOME/.claude-test
+claude-test · ~/.claude-test
   no changes
 --- home
 .claude-test -> $HOME/real-claude

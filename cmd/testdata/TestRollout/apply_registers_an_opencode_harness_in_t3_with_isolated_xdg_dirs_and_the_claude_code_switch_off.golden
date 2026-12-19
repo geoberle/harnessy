@@ -1,25 +1,31 @@
 $ harnessy plan
-harness open: runtime opencode, dir $HOME/.opencode-test
-  create dir
-  create file config/opencode/service.json
-  create t3 entry providerInstances.opencode-test.driver in $HOME/.t3/userdata/settings.json
-  create t3 entry providerInstances.opencode-test.environment[name=OPENCODE_DISABLE_CLAUDE_CODE] in $HOME/.t3/userdata/settings.json
-  create t3 entry providerInstances.opencode-test.environment[name=XDG_CACHE_HOME] in $HOME/.t3/userdata/settings.json
-  create t3 entry providerInstances.opencode-test.environment[name=XDG_CONFIG_HOME] in $HOME/.t3/userdata/settings.json
-  create t3 entry providerInstances.opencode-test.environment[name=XDG_DATA_HOME] in $HOME/.t3/userdata/settings.json
-  create t3 entry providerInstances.opencode-test.environment[name=XDG_STATE_HOME] in $HOME/.t3/userdata/settings.json
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+open · ~/.opencode-test
+  + dir
+  + file config/opencode/service.json
+  T3 · ~/.t3/userdata/settings.json · opencode-test
+  + driver  opencode
+  + environment[name=OPENCODE_DISABLE_CLAUDE_CODE]  <redacted>
+  + environment[name=XDG_CACHE_HOME]  <redacted>
+  + environment[name=XDG_CONFIG_HOME]  <redacted>
+  + environment[name=XDG_DATA_HOME]  <redacted>
+  + environment[name=XDG_STATE_HOME]  <redacted>
 $ harnessy apply
-harness open: runtime opencode, dir $HOME/.opencode-test
-  create dir
-  create file config/opencode/service.json
-  create t3 entry providerInstances.opencode-test.driver in $HOME/.t3/userdata/settings.json
-  create t3 entry providerInstances.opencode-test.environment[name=OPENCODE_DISABLE_CLAUDE_CODE] in $HOME/.t3/userdata/settings.json
-  create t3 entry providerInstances.opencode-test.environment[name=XDG_CACHE_HOME] in $HOME/.t3/userdata/settings.json
-  create t3 entry providerInstances.opencode-test.environment[name=XDG_CONFIG_HOME] in $HOME/.t3/userdata/settings.json
-  create t3 entry providerInstances.opencode-test.environment[name=XDG_DATA_HOME] in $HOME/.t3/userdata/settings.json
-  create t3 entry providerInstances.opencode-test.environment[name=XDG_STATE_HOME] in $HOME/.t3/userdata/settings.json
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+open · ~/.opencode-test
+  + dir
+  + file config/opencode/service.json
+  T3 · ~/.t3/userdata/settings.json · opencode-test
+  + driver  opencode
+  + environment[name=OPENCODE_DISABLE_CLAUDE_CODE]  <redacted>
+  + environment[name=XDG_CACHE_HOME]  <redacted>
+  + environment[name=XDG_CONFIG_HOME]  <redacted>
+  + environment[name=XDG_DATA_HOME]  <redacted>
+  + environment[name=XDG_STATE_HOME]  <redacted>
 $ harnessy plan
-harness open: runtime opencode, dir $HOME/.opencode-test
+open · ~/.opencode-test
   no changes
 --- home
 .local/ 0755

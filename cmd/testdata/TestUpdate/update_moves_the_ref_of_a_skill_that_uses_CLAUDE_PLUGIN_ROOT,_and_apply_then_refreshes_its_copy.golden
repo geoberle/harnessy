@@ -1,9 +1,11 @@
 $ harnessy apply
-harness claude-test: runtime claude, dir $HOME/.claude-test
-  create dir
-  create file skills/foo/SKILL.md
-  create file skills/foo/notes.md
-  skill foo is a copy with ${CLAUDE_PLUGIN_ROOT} rewritten to $HOME/.cache/harnessy/sources/$KEY/$COMMIT0/plugins/ci
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+claude-test · ~/.claude-test
+  + dir
+  + file skills/foo/SKILL.md
+  + file skills/foo/notes.md
+  ! skill foo is a copy with ${CLAUDE_PLUGIN_ROOT} rewritten to ~/.cache/harnessy/sources/$KEY/$COMMIT0/plugins/ci
 $ harnessy update
 source file://$REPO: ref $COMMIT0 -> $COMMIT1
 diff --git a/plugins/ci/skills/foo/SKILL.md b/plugins/ci/skills/foo/SKILL.md
@@ -14,13 +16,17 @@ index b468db5..69090e5 100644
 -Read ${CLAUDE_PLUGIN_ROOT}/skills/foo/notes.md.
 +Read ${CLAUDE_PLUGIN_ROOT}/skills/foo/notes.md first.
 $ harnessy plan
-harness claude-test: runtime claude, dir $HOME/.claude-test
-  update file skills/foo/SKILL.md
-  skill foo is a copy with ${CLAUDE_PLUGIN_ROOT} rewritten to $HOME/.cache/harnessy/sources/$KEY/$COMMIT1/plugins/ci
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+claude-test · ~/.claude-test
+  ~ file skills/foo/SKILL.md
+  ! skill foo is a copy with ${CLAUDE_PLUGIN_ROOT} rewritten to ~/.cache/harnessy/sources/$KEY/$COMMIT1/plugins/ci
 $ harnessy apply
-harness claude-test: runtime claude, dir $HOME/.claude-test
-  update file skills/foo/SKILL.md
-  skill foo is a copy with ${CLAUDE_PLUGIN_ROOT} rewritten to $HOME/.cache/harnessy/sources/$KEY/$COMMIT1/plugins/ci
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+claude-test · ~/.claude-test
+  ~ file skills/foo/SKILL.md
+  ! skill foo is a copy with ${CLAUDE_PLUGIN_ROOT} rewritten to ~/.cache/harnessy/sources/$KEY/$COMMIT1/plugins/ci
 --- config
 catalog/ 0755
 catalog/sources.yaml 0644

@@ -1,0 +1,307 @@
+package cmd
+
+import (
+	"encoding/json"
+	"fmt"
+	"io"
+	"maps"
+	"os"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+
+	"github.com/geoberle/harnessy/internal/native"
+	"github.com/geoberle/harnessy/internal/plan"
+	"golang.org/x/term"
+)
+
+type planPrinter struct {
+	strings.Builder
+	home    string
+	markers map[plan.Kind]string
+}
+
+func (o *CompletedOptions) printPlan(out io.Writer) error {
+	p := planPrinter{home: o.Home, markers: map[plan.Kind]string{
+		plan.Create: "+", plan.Remove: "-", plan.Update: "~", plan.Adopt: "=", plan.Forget: "forget",
+	}}
+	if f, ok := out.(*os.File); ok && len(os.Getenv("NO_COLOR")) == 0 && os.Getenv("TERM") != "dumb" && term.IsTerminal(int(f.Fd())) {
+		for kind, code := range map[plan.Kind]int{plan.Create: 32, plan.Remove: 31, plan.Update: 33, plan.Adopt: 34} {
+			p.markers[kind] = fmt.Sprintf("\x1b[%dm%s\x1b[0m", code, p.markers[kind])
+		}
+	}
+	if len(o.Planned.Harnesses) == 0 {
+		_, err := fmt.Fprintln(out, "no harnesses")
+		return err
+	}
+	legend := false
+	for _, h := range o.Planned.Harnesses {
+		if p.Len() > 0 {
+			p.WriteString("\n")
+		}
+		fmt.Fprintf(&p, "%s · %s\n", printable(h.Name), p.path(h.Dir))
+		start := p.Len()
+		p.operations(h)
+		if p.Len() == start {
+			p.WriteString("  no changes\n")
+		} else {
+			legend = true
+		}
+		for _, r := range h.Rewritten {
+			fmt.Fprintf(&p, "  ! skill %s is a copy with ${CLAUDE_PLUGIN_ROOT} rewritten to %s\n", printable(r.Skill), p.path(r.PluginRoot))
+		}
+		agents := map[string][]string{}
+		for _, d := range h.Dropped {
+			for _, field := range d.Fields {
+				agents[field] = append(agents[field], d.Agent)
+			}
+		}
+		for _, field := range slices.Sorted(maps.Keys(agents)) {
+			fmt.Fprintf(&p, "  ! %s omitted for %s\n", printable(field), printable(strings.Join(agents[field], ", ")))
+		}
+	}
+	if legend {
+		if _, err := fmt.Fprintf(out, "%s create   %s remove   %s update   %s claim (already matches)   ! warning\n\n", p.markers[plan.Create], p.markers[plan.Remove], p.markers[plan.Update], p.markers[plan.Adopt]); err != nil {
+			return err
+		}
+	}
+	_, err := io.WriteString(out, p.String())
+	return err
+}
+
+func (p *planPrinter) path(path string) string {
+	if rel, ok := strings.CutPrefix(path, p.home+string(filepath.Separator)); ok {
+		return "~/" + printable(rel)
+	}
+	return printable(path)
+}
+
+func (p *planPrinter) operations(h plan.Harness) {
+	if h.CreateDir {
+		fmt.Fprintf(p, "  %s dir\n", p.markers[plan.Create])
+	}
+	path := func(kind plan.Kind, name string) string {
+		if (kind == plan.Remove || kind == plan.Forget) && len(h.PreviousDir) > 0 {
+			return p.path(filepath.Join(h.PreviousDir, name))
+		}
+		return printable(name)
+	}
+	for _, op := range h.Ops {
+		target := p.path(op.Link.Target)
+		if op.Kind == plan.Update {
+			target = p.path(op.Owned) + " → " + target
+		}
+		fmt.Fprintf(p, "  %s link %s → %s\n", p.markers[op.Kind], path(op.Kind, op.Link.Path), target)
+	}
+	for _, op := range h.FileOps {
+		fmt.Fprintf(p, "  %s file %s\n", p.markers[op.Kind], path(op.Kind, op.Path))
+	}
+	for _, op := range h.DirOps {
+		fmt.Fprintf(p, "  %s dir %s\n", p.markers[op.Kind], path(op.Kind, op.Path))
+	}
+	for _, pending := range h.Pending {
+		fmt.Fprintf(p, "  ! pending fetch %s\n", printable(pending))
+	}
+	p.nativeEntries(h)
+	p.t3Entries(h)
+}
+
+func (p *planPrinter) nativeEntries(h plan.Harness) {
+	files := map[string][]plan.EntryOp{}
+	for _, op := range h.EntryOps {
+		file := op.Entry.Path
+		if h.EntryDir(op) != h.Dir {
+			file = filepath.Join(h.EntryDir(op), file)
+		}
+		files[file] = append(files[file], op)
+	}
+	for _, file := range slices.Sorted(maps.Keys(files)) {
+		fmt.Fprintf(p, "  %s\n", p.path(file))
+		for _, op := range files[file] {
+			p.entry(op, native.MatchPath(op.Entry.Key, op.Entry.Match), false)
+		}
+	}
+}
+
+func (p *planPrinter) t3Entries(h plan.Harness) {
+	providers := map[string][]plan.EntryOp{}
+	for _, op := range h.T3EntryOps {
+		id := op.Entry.T3ProviderID()
+		providers[id] = append(providers[id], op)
+	}
+	for _, id := range slices.Sorted(maps.Keys(providers)) {
+		ops := providers[id]
+		fmt.Fprintf(p, "  T3 · %s", p.path(filepath.Join(h.T3Dir, ops[0].Entry.Path)))
+		if id != h.Name {
+			fmt.Fprintf(p, " · %s", printable(id))
+		}
+		p.WriteString("\n")
+		var claims []string
+		var changes []plan.EntryOp
+		for _, op := range ops {
+			field := op.Entry.Key[len(op.Entry.Key)-1]
+			switch field {
+			case "favorites":
+				if op.Kind == plan.Adopt {
+					claims = append(claims, op.Entry.Match["model"])
+				} else {
+					changes = append(changes, op)
+				}
+				continue
+			case "environment":
+				field = native.MatchPath([]string{field}, op.Entry.Match)
+			case "customModels", "hiddenModels":
+				if op.Kind == plan.Update && p.modelDiff(field, op) {
+					continue
+				}
+			}
+			p.entry(op, field, true)
+		}
+		if len(claims) > 0 {
+			fmt.Fprintf(p, "  %s favorites  %s\n", p.markers[plan.Adopt], printable(strings.Join(claims, ", ")))
+		}
+		if len(changes) > 0 {
+			p.WriteString("    favorites\n")
+			for _, kind := range []plan.Kind{plan.Forget, plan.Remove, plan.Update, plan.Create} {
+				for _, op := range changes {
+					if op.Kind == kind {
+						fmt.Fprintf(p, "    %s %s%s\n", p.markers[kind], printable(op.Entry.Match["model"]), warning(op))
+					}
+				}
+			}
+		}
+	}
+}
+
+func (p *planPrinter) entry(op plan.EntryOp, field string, t3 bool) {
+	fmt.Fprintf(p, "  %s %s", p.markers[op.Kind], printable(field))
+	if op.Kind != plan.Forget {
+		value := op.Current
+		if op.Kind == plan.Create {
+			value = op.Value
+		}
+		fmt.Fprintf(p, "  %s", p.value(field, t3, op, value))
+		if op.Kind == plan.Update {
+			fmt.Fprintf(p, " → %s", p.value(field, t3, op, op.Value))
+		}
+	}
+	fmt.Fprintln(p, warning(op))
+}
+
+func warning(op plan.EntryOp) string {
+	if op.Reset {
+		return "  ! changed since the last rollout"
+	}
+	return ""
+}
+
+// Show membership changes individually. Keep both ordered lists when
+// the common models moved, or a duplicate makes membership ambiguous.
+func (p *planPrinter) modelDiff(field string, op plan.EntryOp) bool {
+	old, ok := models(op.Current)
+	if !ok {
+		return false
+	}
+	next := op.Value.([]string)
+	var removed, added, commonOld, commonNew []string
+	for i, m := range old {
+		if slices.Contains(old[:i], m) {
+			return false
+		}
+		if slices.Contains(next, m) {
+			commonOld = append(commonOld, m)
+		} else {
+			removed = append(removed, m)
+		}
+	}
+	for _, m := range next {
+		if slices.Contains(old, m) {
+			commonNew = append(commonNew, m)
+		} else {
+			added = append(added, m)
+		}
+	}
+	if !slices.Equal(commonOld, commonNew) {
+		return false
+	}
+	fmt.Fprintf(p, "    %s%s\n", field, warning(op))
+	for _, m := range removed {
+		fmt.Fprintf(p, "    %s %s\n", p.markers[plan.Remove], printable(m))
+	}
+	for _, m := range added {
+		fmt.Fprintf(p, "    %s %s\n", p.markers[plan.Create], printable(m))
+	}
+	return true
+}
+
+func (p *planPrinter) value(field string, t3 bool, op plan.EntryOp, value any) string {
+	if !t3 && op.Entry.Setting && safeSetting(field, value) {
+		data, err := json.Marshal(value)
+		if err == nil {
+			return string(data)
+		}
+	}
+	if t3 {
+		switch field {
+		case "displayName":
+			if s, ok := value.(string); ok {
+				return strconv.Quote(s)
+			}
+		case "driver":
+			if s, ok := value.(string); ok {
+				return printable(s)
+			}
+		case "homePath":
+			if s, ok := value.(string); ok {
+				return p.path(s)
+			}
+		case "customModels", "hiddenModels":
+			if list, ok := models(value); ok {
+				return printable(strings.Join(list, ", "))
+			}
+		}
+	}
+	return "<redacted>"
+}
+
+func models(v any) ([]string, bool) {
+	if list, ok := v.([]string); ok {
+		return list, true
+	}
+	list, ok := v.([]any)
+	if !ok {
+		return nil, false
+	}
+	var result []string
+	for _, item := range list {
+		s, ok := item.(string)
+		if !ok {
+			return nil, false
+		}
+		result = append(result, s)
+	}
+	return result, true
+}
+
+// Native settings are open-ended. Only render known keys with their
+// expected shape, including when drift or null exposes an old subtree.
+func safeSetting(field string, value any) bool {
+	switch field {
+	case "model", "model_reasoning_effort", "approval_policy", "theme", "share", "sandbox_mode":
+		_, ok := value.(string)
+		return ok
+	case "permissions.allow", "permissions.deny", "permissions.ask":
+		_, ok := models(value)
+		return ok
+	case "autoupdate", "features.web_search_request":
+		_, ok := value.(bool)
+		return ok
+	case "tui.scroll_speed":
+		switch value.(type) {
+		case int, int64, float64, json.Number:
+			return true
+		}
+	}
+	return false
+}

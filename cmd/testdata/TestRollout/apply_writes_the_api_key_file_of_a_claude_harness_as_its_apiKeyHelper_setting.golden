@@ -1,15 +1,21 @@
 $ harnessy plan
-harness claude-test: runtime claude, dir $HOME/.claude-test
-  create dir
-  create entry apiKeyHelper in settings.json
-  create setting model in settings.json: "opus"
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+claude-test · ~/.claude-test
+  + dir
+  settings.json
+  + apiKeyHelper  <redacted>
+  + model  "opus"
 $ harnessy apply
-harness claude-test: runtime claude, dir $HOME/.claude-test
-  create dir
-  create entry apiKeyHelper in settings.json
-  create setting model in settings.json: "opus"
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+claude-test · ~/.claude-test
+  + dir
+  settings.json
+  + apiKeyHelper  <redacted>
+  + model  "opus"
 $ harnessy plan
-harness claude-test: runtime claude, dir $HOME/.claude-test
+claude-test · ~/.claude-test
   no changes
 --- home
 .claude-test/ 0755

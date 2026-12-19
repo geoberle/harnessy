@@ -1,11 +1,17 @@
 $ harnessy plan
-harness codex-test: runtime codex, dir $HOME/.codex-test
-  update setting model in config.toml: "o3" → "gpt-5" (changed since the last rollout)
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+codex-test · ~/.codex-test
+  config.toml
+  ~ model  "o3" → "gpt-5"  ! changed since the last rollout
 $ harnessy apply
-harness codex-test: runtime codex, dir $HOME/.codex-test
-  update setting model in config.toml: "o3" → "gpt-5" (changed since the last rollout)
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+codex-test · ~/.codex-test
+  config.toml
+  ~ model  "o3" → "gpt-5"  ! changed since the last rollout
 $ harnessy plan
-harness codex-test: runtime codex, dir $HOME/.codex-test
+codex-test · ~/.codex-test
   no changes
 --- home
 .codex-test/ 0755

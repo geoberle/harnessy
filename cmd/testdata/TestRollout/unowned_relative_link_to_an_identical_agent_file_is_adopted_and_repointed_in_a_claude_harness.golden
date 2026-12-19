@@ -1,13 +1,17 @@
 $ harnessy plan
-harness claude-test: runtime claude, dir $HOME/.claude-test
-  adopt link agents/plain.md -> ../../skillshare/plain.md
-  update link agents/plain.md -> $CONFIG/catalog/agents/plain.md
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+claude-test · ~/.claude-test
+  = link agents/plain.md → ../../skillshare/plain.md
+  ~ link agents/plain.md → ../../skillshare/plain.md → $CONFIG/catalog/agents/plain.md
 $ harnessy apply
-harness claude-test: runtime claude, dir $HOME/.claude-test
-  adopt link agents/plain.md -> ../../skillshare/plain.md
-  update link agents/plain.md -> $CONFIG/catalog/agents/plain.md
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+claude-test · ~/.claude-test
+  = link agents/plain.md → ../../skillshare/plain.md
+  ~ link agents/plain.md → ../../skillshare/plain.md → $CONFIG/catalog/agents/plain.md
 $ harnessy plan
-harness claude-test: runtime claude, dir $HOME/.claude-test
+claude-test · ~/.claude-test
   no changes
 --- home
 .claude-test/ 0755

@@ -1,0 +1,100 @@
+$ harnessy plan
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+work · ~/.work
+  .claude.json
+  + mcpServers.local  <redacted>
+  settings.json
+  + env.FOO  <redacted>
+  + hooks  <redacted>
+  + model  "opus"
+  + permissions.allow  ["Read"]
+  = token  <redacted>
+  T3 · ~/.t3/userdata/settings.json
+  + homePath  ~/.work
+  + displayName  "Work"
+  + driver  claudeAgent
+  + hiddenModels  small
+$ harnessy apply
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+work · ~/.work
+  .claude.json
+  + mcpServers.local  <redacted>
+  settings.json
+  + env.FOO  <redacted>
+  + hooks  <redacted>
+  + model  "opus"
+  + permissions.allow  ["Read"]
+  = token  <redacted>
+  T3 · ~/.t3/userdata/settings.json
+  + homePath  ~/.work
+  + displayName  "Work"
+  + driver  claudeAgent
+  + hiddenModels  small
+$ harnessy plan
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+work · ~/.work
+  settings.json
+  ~ env.FOO  <redacted> → <redacted>  ! changed since the last rollout
+  + hooks  <redacted>
+  ~ model  "sonnet" → "opus"  ! changed since the last rollout
+  ~ permissions.allow  <redacted> → ["Read"]  ! changed since the last rollout
+  + token  <redacted>
+  T3 · ~/.t3/userdata/settings.json
+  + homePath  ~/.work
+  ~ displayName  <redacted> → "Work"  ! changed since the last rollout
+  + driver  claudeAgent
+  ~ hiddenModels  <redacted> → small  ! changed since the last rollout
+$ harnessy apply
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+work · ~/.work
+  settings.json
+  ~ env.FOO  <redacted> → <redacted>  ! changed since the last rollout
+  + hooks  <redacted>
+  ~ model  "sonnet" → "opus"  ! changed since the last rollout
+  ~ permissions.allow  <redacted> → ["Read"]  ! changed since the last rollout
+  + token  <redacted>
+  T3 · ~/.t3/userdata/settings.json
+  + homePath  ~/.work
+  ~ displayName  <redacted> → "Work"  ! changed since the last rollout
+  + driver  claudeAgent
+  ~ hiddenModels  <redacted> → small  ! changed since the last rollout
+$ harnessy plan
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+work · ~/.work
+  .claude.json
+  - mcpServers.local  <redacted>
+  settings.json
+  - env  <redacted>
+  - hooks  <redacted>
+  - token  <redacted>
+  forget env.FOO
+  forget model
+  forget permissions.allow
+  T3 · ~/.t3/userdata/settings.json
+  forget homePath
+  forget displayName
+  forget driver
+  forget hiddenModels
+$ harnessy apply
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+work · ~/.work
+  .claude.json
+  - mcpServers.local  <redacted>
+  settings.json
+  - env  <redacted>
+  - hooks  <redacted>
+  - token  <redacted>
+  forget env.FOO
+  forget model
+  forget permissions.allow
+  T3 · ~/.t3/userdata/settings.json
+  forget homePath
+  forget displayName
+  forget driver
+  forget hiddenModels

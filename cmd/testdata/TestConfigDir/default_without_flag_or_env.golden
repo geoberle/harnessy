@@ -1,3 +1,5 @@
 $ harnessy plan
-harness default: runtime claude, dir $HOME/.claude-test
-  create dir
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+default · ~/.claude-test
+  + dir

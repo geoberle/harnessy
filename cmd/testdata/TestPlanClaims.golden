@@ -1,0 +1,30 @@
+$ harnessy plan
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+codex · ~/.codex
+  + dir
+  + file agents/david.toml
+  + file agents/steve.toml
+  T3 · ~/.t3/userdata/settings.json
+  + homePath  ~/.codex
+  = driver  codex
+  = hiddenModels  gpt-6-astra
+  = favorites  gpt-6.1-sol, gpt-6.3-astra
+  ! tools omitted for david, steve
+$ harnessy apply
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+codex · ~/.codex
+  + dir
+  + file agents/david.toml
+  + file agents/steve.toml
+  T3 · ~/.t3/userdata/settings.json
+  + homePath  ~/.codex
+  = driver  codex
+  = hiddenModels  gpt-6-astra
+  = favorites  gpt-6.1-sol, gpt-6.3-astra
+  ! tools omitted for david, steve
+$ harnessy plan
+codex · ~/.codex
+  no changes
+  ! tools omitted for david, steve

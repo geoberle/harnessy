@@ -1,0 +1,51 @@
+$ harnessy plan
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+claude-personal · ~/.claude-personal
+  T3 · ~/.t3/userdata/settings.json · claudeAgent_claude_personal
+  ~ customModels  first, second → second, first
+  ~ displayName  "Claude Personal" → "Claude-Personal"
+    hiddenModels
+    - claude-sonnet-4-6
+    + claude-haiku-4-5
+    favorites
+    - claude-opus-4-6
+    + claude-fable-5-2
+$ harnessy apply
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+claude-personal · ~/.claude-personal
+  T3 · ~/.t3/userdata/settings.json · claudeAgent_claude_personal
+  ~ customModels  first, second → second, first
+  ~ displayName  "Claude Personal" → "Claude-Personal"
+    hiddenModels
+    - claude-sonnet-4-6
+    + claude-haiku-4-5
+    favorites
+    - claude-opus-4-6
+    + claude-fable-5-2
+$ harnessy plan
+claude-personal · ~/.claude-personal
+  no changes
+$ harnessy plan
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+claude-personal · ~/.claude-personal
+  T3 · ~/.t3/userdata/settings.json · claudeAgent_claude_personal
+  - customModels  second, first
+  - displayName  "Claude-Personal"
+  - hiddenModels  claude-haiku-4-5
+    favorites
+    - claude-fable-5-2
+    - keep
+$ harnessy apply
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+claude-personal · ~/.claude-personal
+  T3 · ~/.t3/userdata/settings.json · claudeAgent_claude_personal
+  - customModels  second, first
+  - displayName  "Claude-Personal"
+  - hiddenModels  claude-haiku-4-5
+    favorites
+    - claude-fable-5-2
+    - keep

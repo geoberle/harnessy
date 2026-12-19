@@ -68,7 +68,7 @@ Skills land in `<dir>/skills` (claude, codex) or `<dir>/config/opencode/skills` 
 | Command | Does |
 | ------- | ---- |
 | `harnessy check` | Validates the config dir and secret files. Writes nothing, never uses the network. |
-| `harnessy plan` | Shows per harness what a rollout would create, update, adopt or remove, which agent fields it drops and which skills it copies. Writes nothing, never fetches. |
+| `harnessy plan` | Shows per harness what a rollout would create, update, claim or remove, which agent fields it drops and which skills it copies. Writes nothing, never fetches. |
 | `harnessy apply` | Fetches missing sources, then plans, prints the plan and rolls it out. There is no prompt: review with `plan` first. |
 | `harnessy start <name>` | Starts the named harness in the current directory using its existing rollout. |
 | `harnessy import <repo> <plugin>` | Turns a marketplace plugin into catalog entries ([docs/import.md](docs/import.md)). |
@@ -78,12 +78,32 @@ Skills land in `<dir>/skills` (claude, codex) or `<dir>/config/opencode/skills` 
 
 From your project directory, run `harnessy start enmaas` for `harnesses/enmaas.yaml`. The declared runtime (`claude`, `codex` or `opencode`) must be on `PATH`. Harnessy sets the [same isolation variables as T3](docs/t3.md#the-provider-instance) and hands the terminal to the runtime. No T3 registration is needed. Run `harnessy apply` first to create the harness dir or roll out changes.
 
+## Reading a plan
+
+Both `plan` and `apply` group changes by harness and destination.
+
+```text
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+codex · ~/.codex
+  T3 · ~/.t3/userdata/settings.json
+  + homePath  ~/.codex
+  = driver  codex
+  = hiddenModels  gpt-6-astra
+  = favorites  gpt-6.1-sol, gpt-6.3-astra
+  ! tools omitted for david, steve
+```
+
+A claim adds a matching item to the rollout record without rewriting it or copying values into YAML. A link to identical content elsewhere gets a separate `~` for the new target. `forget` drops ownership without deleting content.
+
+Markers are colored in a terminal. Pipe the output or set `NO_COLOR=1` for plain text.
+
 ## Ownership and safety
 
 `apply` keeps a **rollout record** per harness in `~/.local/state/harnessy/records/<harness>.json`. It lists every link, file and native entry Harnessy owns, with a content hash, and it is the only basis for removing anything. A record belongs to the config dir that wrote it; a scratch config dir can't roll out to a harness dir the real one owns.
 
-- An unowned item identical to what Harnessy would write is adopted. One that differs is a conflict and stops the rollout. Unowned items Harnessy doesn't want are left alone.
-- If you or the runtime change an owned setting, MCP entry or T3 entry, `apply` restores the declared value. `plan` marks the entry as `(changed since the last rollout)` and shows old and new values only for native settings.
+- An unowned item identical to what Harnessy would write is claimed. One that differs is a conflict and stops the rollout. Unowned items Harnessy doesn't want are left alone.
+- If you or the runtime change an owned setting, MCP entry or T3 entry, `apply` restores the declared value. `plan` marks the entry as `! changed since the last rollout` and shows old and new values for recognized safe settings and T3 fields.
 - An owned link or generated file changed since the last rollout stops the rollout.
 - Harnessy never writes through a symlink in a harness dir, so a symlinked `skills/`, `agents/` or OpenCode `config/`, or a symlinked file it writes, stops the rollout.
 - Each existing file in a harness dir is copied byte for byte to `~/.local/state/harnessy/backups/<harness>/<path>.<n>` before it is replaced, and T3's files to `~/.local/state/harnessy/t3/backups/`. Backups can hold secrets, and are never pruned. Unchanged files keep their bytes, mode and mtime.
@@ -97,7 +117,7 @@ A manual checklist, once per machine. Keep agent-config and Skillshare from runn
 
 1. Remove the `~/.config/skillshare` link and the `~/.agents/skills` link.
 2. Uninstall the Codex plugins Skillshare installed: jira, ci, code-review, aro-jira, caveman, atlassian, gopls-lsp.
-3. In each existing harness dir, replace a symlinked `skills/`, `agents/` or OpenCode `config/` with a real dir, removing the link and not its target, and replace symlinked files Harnessy writes, such as `CLAUDE.md` or `settings.json`. Single links inside `skills/` and `agents/` may stay: one to content identical to what the harness declares is adopted and repointed. Delete dangling links, which are conflicts, and links to skills no harness declares, which would stay.
+3. In each existing harness dir, replace a symlinked `skills/`, `agents/` or OpenCode `config/` with a real dir, removing the link and not its target, and replace symlinked files Harnessy writes, such as `CLAUDE.md` or `settings.json`. Single links inside `skills/` and `agents/` may stay: one to content identical to what the harness declares is claimed and repointed. Delete dangling links, which are conflicts, and links to skills no harness declares, which would stay.
 4. Write the config dir:
    - own skills into `catalog/skills/`, and personal custom agents into `catalog/agents/` in Claude format;
    - vendored upstream skills as sources in `catalog/sources.yaml`, then `harnessy update --lock-only`;

@@ -158,7 +158,7 @@ func runLink(logger logr.Logger, harness plan.Harness, op plan.Op) error {
 				return fmt.Errorf("the content %s links to changed since the plan", path)
 			}
 		}
-		logger.V(1).Info("adopted link", "path", path, "target", op.Link.Target)
+		logger.V(1).Info("claimed link", "path", path, "target", op.Link.Target)
 	case plan.Remove:
 		if err := plan.RefuseSymlinkedParent(harness.RemoveDir(), op.Link.Path); err != nil {
 			return err
@@ -232,7 +232,7 @@ func runFileEntries(logger logr.Logger, dir, rel, backupDir string, ops []plan.E
 			if !ok || current != op.Entry.Hash {
 				return changedSincePlan
 			}
-			logger.V(1).Info("adopted entry", "path", path, "key", key)
+			logger.V(1).Info("claimed entry", "path", path, "key", key)
 		case plan.Remove:
 			if !ok {
 				// Already gone since the plan: nothing left to remove.
@@ -419,7 +419,7 @@ func runFile(logger logr.Logger, dir, removeDir, backupDir string, op plan.FileO
 		if _, err := checkFile(path, op.Hash); err != nil {
 			return err
 		}
-		logger.V(1).Info("adopted file", "path", path)
+		logger.V(1).Info("claimed file", "path", path)
 	case plan.Remove:
 		if err := plan.RefuseSymlinkedParent(removeDir, op.Path); err != nil {
 			return err

@@ -1,7 +1,10 @@
 $ harnessy apply -v 1
-harness claude-test: runtime claude, dir $HOME/.claude-test
-  create entry mcpServers.local in .claude.json
-  remove entry mcpServers.old in .claude.json
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+claude-test · ~/.claude-test
+  .claude.json
+  + mcpServers.local  <redacted>
+  - mcpServers.old  <redacted>
 "level"=1 "msg"="created entry" "harness"="claude-test" "path"="$HOME/.claude-test/.claude.json" "key"="mcpServers.local"
 "level"=1 "msg"="removed entry" "harness"="claude-test" "path"="$HOME/.claude-test/.claude.json" "key"="mcpServers.old"
 "level"=1 "msg"="backed up file" "harness"="claude-test" "path"="$HOME/.local/state/harnessy/backups/claude-test/.claude.json.1"

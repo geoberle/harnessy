@@ -1,9 +1,15 @@
 $ harnessy plan
-harness claude-test: runtime claude, dir $HOME/.claude-test
-  forget entry mcpServers.old in .claude.json
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+claude-test · ~/.claude-test
+  .claude.json
+  forget mcpServers.old
 $ harnessy apply
-harness claude-test: runtime claude, dir $HOME/.claude-test
-  forget entry mcpServers.old in .claude.json
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+claude-test · ~/.claude-test
+  .claude.json
+  forget mcpServers.old
 --- home
 .claude-test/ 0755
 .claude-test/.claude.json 0644

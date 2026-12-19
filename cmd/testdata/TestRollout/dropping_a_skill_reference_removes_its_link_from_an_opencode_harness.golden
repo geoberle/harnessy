@@ -1,7 +1,9 @@
 $ harnessy apply
-harness opencode-test: runtime opencode, dir $HOME/.opencode-test
-  remove link config/opencode/skills/bar -> $CONFIG/catalog/skills/bar
-  create file config/opencode/service.json
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+opencode-test · ~/.opencode-test
+  - link config/opencode/skills/bar → $CONFIG/catalog/skills/bar
+  + file config/opencode/service.json
 --- home
 .local/ 0755
 .local/state/ 0755

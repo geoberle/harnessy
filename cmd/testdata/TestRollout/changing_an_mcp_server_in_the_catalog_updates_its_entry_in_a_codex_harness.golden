@@ -1,11 +1,17 @@
 $ harnessy plan
-harness codex-test: runtime codex, dir $HOME/.codex-test
-  update entry mcp_servers.github in config.toml
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+codex-test · ~/.codex-test
+  config.toml
+  ~ mcp_servers.github  <redacted> → <redacted>
 $ harnessy apply
-harness codex-test: runtime codex, dir $HOME/.codex-test
-  update entry mcp_servers.github in config.toml
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+codex-test · ~/.codex-test
+  config.toml
+  ~ mcp_servers.github  <redacted> → <redacted>
 $ harnessy plan
-harness codex-test: runtime codex, dir $HOME/.codex-test
+codex-test · ~/.codex-test
   no changes
 --- home
 .codex-test/ 0755

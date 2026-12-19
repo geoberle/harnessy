@@ -1,21 +1,27 @@
 $ harnessy plan
-harness opencode-test: runtime opencode, dir $HOME/.opencode-test
-  create file config/opencode/service.json
-  create setting autoupdate in config/opencode/opencode.json: false
-  create entry mcp.servers.local in config/opencode/opencode.json
-  remove setting share in config/opencode/opencode.json: "manual"
-  create setting theme in config/opencode/opencode.json: "dark"
-  create setting tui.scroll_speed in config/opencode/opencode.json: 3
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+opencode-test · ~/.opencode-test
+  + file config/opencode/service.json
+  config/opencode/opencode.json
+  + autoupdate  false
+  + mcp.servers.local  <redacted>
+  - share  "manual"
+  + theme  "dark"
+  + tui.scroll_speed  3
 $ harnessy apply
-harness opencode-test: runtime opencode, dir $HOME/.opencode-test
-  create file config/opencode/service.json
-  create setting autoupdate in config/opencode/opencode.json: false
-  create entry mcp.servers.local in config/opencode/opencode.json
-  remove setting share in config/opencode/opencode.json: "manual"
-  create setting theme in config/opencode/opencode.json: "dark"
-  create setting tui.scroll_speed in config/opencode/opencode.json: 3
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+opencode-test · ~/.opencode-test
+  + file config/opencode/service.json
+  config/opencode/opencode.json
+  + autoupdate  false
+  + mcp.servers.local  <redacted>
+  - share  "manual"
+  + theme  "dark"
+  + tui.scroll_speed  3
 $ harnessy plan
-harness opencode-test: runtime opencode, dir $HOME/.opencode-test
+opencode-test · ~/.opencode-test
   no changes
 --- home
 .local/ 0755
