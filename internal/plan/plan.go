@@ -145,7 +145,7 @@ type DirOp struct {
 // Make plans the rollout of every harness in cfg, keeping rollout records
 // under stateDir and registering harnesses in the T3 Code state dir t3Dir.
 // configDir owns the records the plan stores; a rollout record without a
-// harness file is ignored, except that no harness may share a dir with one
+// harness file is ignored, except that no harness may share a dir or T3 provider with one
 // another config dir owns.
 func Make(cfg config.Config, configDir, stateDir, t3Dir string) (Plan, error) {
 	recordPaths, err := filepath.Glob(filepath.Join(stateDir, "records", "*.json"))
@@ -154,7 +154,7 @@ func Make(cfg config.Config, configDir, stateDir, t3Dir string) (Plan, error) {
 	}
 	var p Plan
 	for _, harness := range cfg.Harnesses {
-		if err := checkForeignDir(harness, recordPaths, configDir); err != nil {
+		if err := checkForeignOwnership(harness, recordPaths, configDir); err != nil {
 			return Plan{}, fmt.Errorf("harness %s: %w", harness.Name, err)
 		}
 		planned, err := makeHarness(harness, cfg.Catalog, configDir, stateDir, t3Dir)
@@ -167,10 +167,9 @@ func Make(cfg config.Config, configDir, stateDir, t3Dir string) (Plan, error) {
 	return p, nil
 }
 
-// checkForeignDir refuses a harness whose dir is the dir of another
-// harness's rollout record that another config dir owns, so that a scratch
-// config never adopts or removes what the real one rolled out.
-func checkForeignDir(harness config.Harness, recordPaths []string, configDir string) error {
+// checkForeignOwnership keeps a scratch config from taking over a harness
+// dir or T3 provider owned by another config dir.
+func checkForeignOwnership(harness config.Harness, recordPaths []string, configDir string) error {
 	for _, recordPath := range recordPaths {
 		name := strings.TrimSuffix(filepath.Base(recordPath), ".json")
 		if name == harness.Name {
@@ -185,6 +184,13 @@ func checkForeignDir(harness config.Harness, recordPaths []string, configDir str
 		}
 		if record.Dir == harness.Dir || sameDir(record.Dir, harness.Dir) {
 			return fmt.Errorf("dir %s is the dir of harness %s, owned by config dir %s", harness.Dir, name, record.ConfigDir)
+		}
+		if harness.T3 != nil {
+			for _, entry := range record.T3Entries {
+				if t3ProviderID(entry) == *harness.T3.ID {
+					return fmt.Errorf("T3 provider %s belongs to harness %s, owned by config dir %s", *harness.T3.ID, name, record.ConfigDir)
+				}
+			}
 		}
 	}
 	return nil
@@ -379,16 +385,20 @@ func makeHarness(harness config.Harness, catalog config.Catalog, configDir, stat
 	return planned, nil
 }
 
+// Favorites match on provider. Instance and preference keys contain the ID.
+func t3ProviderID(entry EntryRecord) string {
+	if len(entry.Key) > 1 {
+		return entry.Key[1]
+	}
+	return entry.Match["provider"]
+}
+
 // planT3 leaves the previous instance in place when the harness drops
 // its t3 block or switches provider ids.
 func planT3(planned *Harness, desired runtime.State, record *Record) error {
 	var owned []EntryRecord
 	for _, entry := range record.T3Entries {
-		id := entry.Match["provider"]
-		if len(entry.Key) > 1 {
-			id = entry.Key[1]
-		}
-		if planned.T3 == nil || id != *planned.T3.ID {
+		if planned.T3 == nil || t3ProviderID(entry) != *planned.T3.ID {
 			planned.T3EntryOps = append(planned.T3EntryOps, EntryOp{Kind: Forget, Entry: entry})
 			continue
 		}

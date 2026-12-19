@@ -527,10 +527,13 @@ func loadHarness(file, configDir, home string, catalog Catalog) (Harness, error)
 		}
 	}
 	if raw.T3 != nil {
+		if raw.T3.ID == nil {
+			raw.T3.ID = &name
+		}
 		if rest, ok := strings.CutPrefix(dir, home+"/"); ok {
 			raw.T3.ShortHomePath = "~/" + rest
 		}
-		if err := checkT3(name, raw.T3); err != nil {
+		if err := checkT3(raw.T3); err != nil {
 			return Harness{}, fmt.Errorf("t3: %w", err)
 		}
 	}
@@ -556,11 +559,8 @@ func loadHarness(file, configDir, home string, catalog Catalog) (Harness, error)
 	}, nil
 }
 
-// checkT3 defaults the provider instance id and validates the registration.
-func checkT3(name string, t3 *T3) error {
-	if t3.ID == nil {
-		t3.ID = &name
-	}
+// checkT3 validates the registration after applying defaults.
+func checkT3(t3 *T3) error {
 	if len(*t3.ID) > 64 || !t3InstanceID.MatchString(*t3.ID) {
 		return fmt.Errorf("provider instance id %q must be letters, digits, - and _, starting with a letter, at most 64 long", *t3.ID)
 	}

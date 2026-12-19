@@ -1709,6 +1709,17 @@ func TestRollout(t *testing.T) {
 			commands: [][]string{{"plan"}, {"apply"}, {"plan"}, {"apply"}},
 		},
 		{
+			name: "t3 id owned by another config dir is refused",
+			config: map[string]string{
+				"harnesses/scratch.yaml": "runtime: claude\ndir: ~/.scratch\nt3: {id: shared}\n",
+			},
+			home: map[string]string{
+				".t3/userdata/settings.json":              `{"providerInstances":{"shared":{"driver":"claudeAgent"}}}` + "\n",
+				".local/state/harnessy/records/real.json": `{"configDir":"$HOME/real-config","dir":"$HOME/.real","t3Entries":[{"path":"settings.json","key":["providerInstances","shared","driver"],"hash":"sha256:old"}]}` + "\n",
+			},
+			commands: [][]string{{"plan"}, {"apply"}},
+		},
+		{
 			name: "switching t3 id leaves old provider intact",
 			config: map[string]string{
 				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nt3: {id: existing}\n",
