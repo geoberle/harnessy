@@ -2,12 +2,12 @@ $ harnessy plan
 harness claude-test: runtime claude, dir $HOME/.claude-test
   adopt t3 entry providerInstances.claude-test.config.homePath in $HOME/.t3/userdata/settings.json
   adopt t3 entry providerInstances.claude-test.driver in $HOME/.t3/userdata/settings.json
-  update t3 entry providerModelPreferences.claude-test.hiddenModels in $HOME/.t3/userdata/settings.json
+  update t3 entry providerModelPreferences.claude-test.hiddenModels in $HOME/.t3/userdata/settings.json (changed since the last rollout)
 $ harnessy apply
 harness claude-test: runtime claude, dir $HOME/.claude-test
   adopt t3 entry providerInstances.claude-test.config.homePath in $HOME/.t3/userdata/settings.json
   adopt t3 entry providerInstances.claude-test.driver in $HOME/.t3/userdata/settings.json
-  update t3 entry providerModelPreferences.claude-test.hiddenModels in $HOME/.t3/userdata/settings.json
+  update t3 entry providerModelPreferences.claude-test.hiddenModels in $HOME/.t3/userdata/settings.json (changed since the last rollout)
 $ harnessy plan
 harness claude-test: runtime claude, dir $HOME/.claude-test
   no changes

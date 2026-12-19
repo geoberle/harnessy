@@ -1,9 +1,9 @@
 $ harnessy plan
 harness codex-test: runtime codex, dir $HOME/.codex-test
-  update setting model in config.toml: "o3" → "gpt-5"
+  update setting model in config.toml: "o3" → "gpt-5" (changed since the last rollout)
 $ harnessy apply
 harness codex-test: runtime codex, dir $HOME/.codex-test
-  update setting model in config.toml: "o3" → "gpt-5"
+  update setting model in config.toml: "o3" → "gpt-5" (changed since the last rollout)
 $ harnessy plan
 harness codex-test: runtime codex, dir $HOME/.codex-test
   no changes

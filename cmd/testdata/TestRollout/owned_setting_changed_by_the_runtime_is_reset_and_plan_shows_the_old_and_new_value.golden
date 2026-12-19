@@ -1,9 +1,9 @@
 $ harnessy plan
 harness claude-test: runtime claude, dir $HOME/.claude-test
-  update setting model in settings.json: "haiku" → "opus"
+  update setting model in settings.json: "haiku" → "opus" (changed since the last rollout)
 $ harnessy apply
 harness claude-test: runtime claude, dir $HOME/.claude-test
-  update setting model in settings.json: "haiku" → "opus"
+  update setting model in settings.json: "haiku" → "opus" (changed since the last rollout)
 $ harnessy plan
 harness claude-test: runtime claude, dir $HOME/.claude-test
   no changes

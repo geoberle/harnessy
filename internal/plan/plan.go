@@ -124,6 +124,9 @@ type EntryOp struct {
 	// Current is the value in the file when the plan was made, for update,
 	// adopt and remove.
 	Current any
+	// Reset marks the update of an owned entry changed since the last
+	// rollout, which plan shows as such.
+	Reset bool
 	// Secret marks the update of a secret env var, whose current value plan
 	// doesn't show.
 	Secret bool
@@ -700,7 +703,7 @@ func planEntries(dir string, desired []runtime.Entry, record []EntryRecord, move
 				ops = append(ops, EntryOp{Kind: Adopt, Entry: want, Current: value})
 			}
 		case i >= 0:
-			ops = append(ops, EntryOp{Kind: Update, Entry: want, Value: entry.Value, Current: value, Secret: entry.Secret, PlannedHash: current})
+			ops = append(ops, EntryOp{Kind: Update, Entry: want, Value: entry.Value, Current: value, Reset: current != owned[i].Hash, Secret: entry.Secret, PlannedHash: current})
 		default:
 			return nil, nil, fmt.Errorf("%s: %s %s exists and differs from the declared one", path, entryNoun(want), name)
 		}
@@ -910,7 +913,7 @@ func (p Plan) Print(out io.Writer) error {
 			if err != nil {
 				return err
 			}
-			if _, err := fmt.Fprintf(out, "  %s %s %s in %s%s\n", op.Kind, entryNoun(op.Entry), native.MatchPath(op.Entry.Key, op.Entry.Match), path, change); err != nil {
+			if _, err := fmt.Fprintf(out, "  %s %s %s in %s%s%s\n", op.Kind, entryNoun(op.Entry), native.MatchPath(op.Entry.Key, op.Entry.Match), path, change, resetNote(op)); err != nil {
 				return err
 			}
 		}
@@ -926,7 +929,7 @@ func (p Plan) Print(out io.Writer) error {
 			if err != nil {
 				return err
 			}
-			if _, err := fmt.Fprintf(out, "  %s t3 %s %s in %s%s\n", op.Kind, entryNoun(op.Entry), native.MatchPath(op.Entry.Key, op.Entry.Match), filepath.Join(harness.T3Dir, op.Entry.Path), change); err != nil {
+			if _, err := fmt.Fprintf(out, "  %s t3 %s %s in %s%s%s\n", op.Kind, entryNoun(op.Entry), native.MatchPath(op.Entry.Key, op.Entry.Match), filepath.Join(harness.T3Dir, op.Entry.Path), change, resetNote(op)); err != nil {
 				return err
 			}
 		}
@@ -968,6 +971,15 @@ func entryNoun(entry EntryRecord) string {
 		return "setting"
 	}
 	return "entry"
+}
+
+// resetNote marks the update of an owned entry changed since the last
+// rollout, which overwrites someone else's edit.
+func resetNote(op EntryOp) string {
+	if !op.Reset {
+		return ""
+	}
+	return " (changed since the last rollout)"
 }
 
 // settingChange shows the values an operation on a setting acts on, as

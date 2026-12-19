@@ -1,9 +1,9 @@
 $ harnessy plan
 harness codex-test: runtime codex, dir $HOME/.codex-test
-  update entry mcp_servers.github in config.toml
+  update entry mcp_servers.github in config.toml (changed since the last rollout)
 $ harnessy apply
 harness codex-test: runtime codex, dir $HOME/.codex-test
-  update entry mcp_servers.github in config.toml
+  update entry mcp_servers.github in config.toml (changed since the last rollout)
 $ harnessy plan
 harness codex-test: runtime codex, dir $HOME/.codex-test
   no changes
