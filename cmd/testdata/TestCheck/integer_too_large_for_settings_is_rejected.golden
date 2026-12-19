@@ -1,0 +1,2 @@
+$ harnessy check
+error: harness file $CONFIG/harnesses/codex-test.yaml: settings: limit: 18446744073709551615 is too large for a 64-bit integer

@@ -1,0 +1,2 @@
+$ harnessy check
+error: harness file $CONFIG/harnesses/claude-test.yaml: settings: mcpServers: declare MCP servers in catalog/mcp.yaml and reference them in mcp

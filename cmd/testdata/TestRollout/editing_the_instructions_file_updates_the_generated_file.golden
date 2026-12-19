@@ -1,0 +1,27 @@
+$ harnessy plan
+harness claude-test: runtime claude, dir $HOME/.claude-test
+  update file CLAUDE.md
+$ harnessy apply
+harness claude-test: runtime claude, dir $HOME/.claude-test
+  update file CLAUDE.md
+$ harnessy plan
+harness claude-test: runtime claude, dir $HOME/.claude-test
+  no changes
+--- home
+.claude-test/ 0755
+.claude-test/CLAUDE.md 0644
+  | Be concise.
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
+.local/state/harnessy/records/ 0755
+.local/state/harnessy/records/claude-test.json 0600
+  | {
+  |   "dir": "$HOME/.claude-test",
+  |   "files": [
+  |     {
+  |       "path": "CLAUDE.md",
+  |       "hash": "sha256:f06035e1c8efe836f95ef6287060ff940639c2ba63a572588174e6d6af74f4a7"
+  |     }
+  |   ]
+  | }

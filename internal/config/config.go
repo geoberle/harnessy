@@ -8,9 +8,13 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"maps"
+	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
+	"strconv"
 	"strings"
 
 	"go.yaml.in/yaml/v3"
@@ -98,15 +102,37 @@ type Harness struct {
 	Agents []string
 	// MCP is the effective MCP server set, built like Skills.
 	MCP []string
+	// Settings are the native settings to merge into the runtime's
+	// settings file: maps hold strings, bools, numbers, lists, maps, or nil
+	// for a key to remove; lists hold no nil.
+	Settings map[string]any
+	// Instructions is the content of the instructions file, or nil when
+	// the harness names none.
+	Instructions []byte
+	// APIKeyFile is the absolute path of a Claude harness's API key file,
+	// or empty.
+	APIKeyFile string
 }
 
 type harnessFile struct {
-	Runtime Runtime  `yaml:"runtime"`
-	Dir     string   `yaml:"dir"`
-	Bundles []string `yaml:"bundles"`
-	Skills  []string `yaml:"skills"`
-	Agents  []string `yaml:"agents"`
-	MCP     []string `yaml:"mcp"`
+	Runtime      Runtime        `yaml:"runtime"`
+	Dir          string         `yaml:"dir"`
+	Instructions string         `yaml:"instructions"`
+	Settings     map[string]any `yaml:"settings"`
+	APIKeyFile   string         `yaml:"apiKeyFile"`
+	Bundles      []string       `yaml:"bundles"`
+	Skills       []string       `yaml:"skills"`
+	Agents       []string       `yaml:"agents"`
+	MCP          []string       `yaml:"mcp"`
+}
+
+// mcpSettingsKey is the top-level settings key each runtime keeps MCP
+// servers under. MCP servers come from the catalog, so a harness's
+// settings must not set it.
+var mcpSettingsKey = map[Runtime]string{
+	Claude:   "mcpServers",
+	Codex:    "mcp_servers",
+	OpenCode: "mcp",
 }
 
 // ResolveDir picks the config dir: the flag, then $HARNESSY_CONFIG, then
@@ -418,6 +444,38 @@ func loadHarness(file, configDir, home string, catalog Catalog) (Harness, error)
 	if err := checkReferences("mcp server", raw.MCP, catalog.MCP); err != nil {
 		return Harness{}, fmt.Errorf("mcp: %w", err)
 	}
+	if _, ok := raw.Settings[mcpSettingsKey[raw.Runtime]]; ok {
+		key := mcpSettingsKey[raw.Runtime]
+		return Harness{}, fmt.Errorf("settings: %s: declare MCP servers in catalog/mcp.yaml and reference them in mcp", key)
+	}
+	if err := checkSettings(raw.Settings, nil, false); err != nil {
+		return Harness{}, fmt.Errorf("settings: %w", err)
+	}
+	var instructions []byte
+	if len(raw.Instructions) > 0 {
+		if !filepath.IsLocal(raw.Instructions) {
+			return Harness{}, fmt.Errorf("instructions: %q must be a path inside the config dir", raw.Instructions)
+		}
+		// ReadFile returns a non-nil slice even for an empty file.
+		if instructions, err = os.ReadFile(filepath.Join(configDir, raw.Instructions)); err != nil {
+			return Harness{}, fmt.Errorf("instructions: %w", err)
+		}
+	}
+	var apiKeyFile string
+	if len(raw.APIKeyFile) > 0 {
+		if raw.Runtime != Claude {
+			return Harness{}, fmt.Errorf("apiKeyFile: only for runtime claude")
+		}
+		if _, ok := raw.Settings["apiKeyHelper"]; ok {
+			return Harness{}, fmt.Errorf("settings: apiKeyHelper: set by apiKeyFile")
+		}
+		if apiKeyFile, err = expandDir(raw.APIKeyFile, home); err != nil {
+			return Harness{}, fmt.Errorf("apiKeyFile: %w", err)
+		}
+		if err := checkAPIKeyFile(apiKeyFile); err != nil {
+			return Harness{}, fmt.Errorf("apiKeyFile: %w", err)
+		}
+	}
 	skills := [][]string{raw.Skills}
 	agents := [][]string{raw.Agents}
 	mcp := [][]string{raw.MCP}
@@ -427,13 +485,79 @@ func loadHarness(file, configDir, home string, catalog Catalog) (Harness, error)
 		mcp = append(mcp, catalog.Bundles[bundle].MCP)
 	}
 	return Harness{
-		Name:    name,
-		Runtime: raw.Runtime,
-		Dir:     dir,
-		Skills:  union(skills...),
-		Agents:  union(agents...),
-		MCP:     union(mcp...),
+		Name:         name,
+		Runtime:      raw.Runtime,
+		Dir:          dir,
+		Skills:       union(skills...),
+		Agents:       union(agents...),
+		MCP:          union(mcp...),
+		Settings:     raw.Settings,
+		Instructions: instructions,
+		APIKeyFile:   apiKeyFile,
 	}, nil
+}
+
+// checkSettings fails on a value under key that no native settings file can
+// hold the same way: anything but a string, bool, finite number, list or
+// non-empty map with string keys, and nil anywhere but as a map value
+// outside a list, where it removes the key.
+func checkSettings(value any, key []string, inList bool) error {
+	path := strings.Join(key, ".")
+	switch value := value.(type) {
+	case map[string]any:
+		if len(value) == 0 && len(key) > 0 {
+			return fmt.Errorf("%s: an empty map declares nothing; use null to remove the key", path)
+		}
+		for _, name := range slices.Sorted(maps.Keys(value)) {
+			if len(name) == 0 {
+				return fmt.Errorf("%s: empty key", strings.Join(append(slices.Clone(key), `""`), "."))
+			}
+			if err := checkSettings(value[name], append(slices.Clone(key), name), inList); err != nil {
+				return err
+			}
+		}
+	case map[any]any:
+		return fmt.Errorf("%s: keys must be strings", path)
+	case []any:
+		for i, child := range value {
+			if err := checkSettings(child, append(slices.Clone(key), strconv.Itoa(i)), true); err != nil {
+				return err
+			}
+		}
+	case nil:
+		if inList {
+			return fmt.Errorf("%s: null in a list, where it removes nothing", path)
+		}
+	case float64:
+		if math.IsNaN(value) || math.IsInf(value, 0) {
+			return fmt.Errorf("%s: %v is not a finite number", path, value)
+		}
+	case uint64:
+		return fmt.Errorf("%s: %d is too large for a 64-bit integer", path, value)
+	case string, bool, int:
+	default:
+		return fmt.Errorf("%s: unsupported %T value; quote it to make it a string", path, value)
+	}
+	return nil
+}
+
+// checkAPIKeyFile fails unless path is a non-empty file that neither its
+// group nor others can access, as ssh demands of a private key.
+func checkAPIKeyFile(path string) error {
+	info, err := os.Stat(path)
+	if err != nil {
+		return err
+	}
+	if !info.Mode().IsRegular() {
+		return fmt.Errorf("%s is not a regular file", path)
+	}
+	if info.Size() == 0 {
+		return fmt.Errorf("%s is empty", path)
+	}
+	if perm := info.Mode().Perm(); perm&0077 != 0 {
+		return fmt.Errorf("%s has mode %04o and is open to group or others, want 0600 or stricter", path, perm)
+	}
+	return nil
 }
 
 func expandDir(dir, home string) (string, error) {

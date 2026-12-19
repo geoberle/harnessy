@@ -1,6 +1,8 @@
 package cmd_test
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -17,6 +19,10 @@ func TestCheck(t *testing.T) {
 		// env overrides environment variables; $HOME and $CONFIG are
 		// expanded.
 		env map[string]string
+		// home holds files to create below the home dir first, and modes
+		// sets their permission bits.
+		home  map[string]string
+		modes map[string]os.FileMode
 	}{
 		{
 			name: "valid config passes",
@@ -344,6 +350,195 @@ func TestCheck(t *testing.T) {
 			},
 		},
 		{
+			name: "settings, instructions and a private api key file pass",
+			config: map[string]string{
+				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\napiKeyFile: ~/key\ninstructions: instructions.md\nsettings:\n  model: opus\n  permissions:\n    deny: null\n",
+				"instructions.md":            "Be concise.\n",
+			},
+			home: map[string]string{
+				"key": "sk-test\n",
+			},
+			modes: map[string]os.FileMode{
+				"key": 0600,
+			},
+		},
+		{
+			name: "missing api key file is rejected",
+			config: map[string]string{
+				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\napiKeyFile: ~/key\n",
+			},
+		},
+		{
+			name: "empty api key file is rejected",
+			config: map[string]string{
+				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\napiKeyFile: ~/key\n",
+			},
+			home: map[string]string{
+				"key": "",
+			},
+			modes: map[string]os.FileMode{
+				"key": 0600,
+			},
+		},
+		{
+			name: "api key file readable by its group is rejected",
+			config: map[string]string{
+				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\napiKeyFile: ~/key\n",
+			},
+			home: map[string]string{
+				"key": "sk-test\n",
+			},
+			modes: map[string]os.FileMode{
+				"key": 0640,
+			},
+		},
+		{
+			name: "api key file readable by others is rejected",
+			config: map[string]string{
+				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\napiKeyFile: ~/key\n",
+			},
+			home: map[string]string{
+				"key": "sk-test\n",
+			},
+			modes: map[string]os.FileMode{
+				"key": 0604,
+			},
+		},
+		{
+			name: "api key file that is a dir is rejected",
+			config: map[string]string{
+				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\napiKeyFile: ~/key\n",
+			},
+			home: map[string]string{
+				"key/file": "sk-test\n",
+			},
+			modes: map[string]os.FileMode{
+				"key": 0700,
+			},
+		},
+		{
+			name: "relative api key file is rejected",
+			config: map[string]string{
+				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\napiKeyFile: key\n",
+			},
+		},
+		{
+			name: "api key file of a codex harness is rejected",
+			config: map[string]string{
+				"harnesses/codex-test.yaml": "runtime: codex\ndir: ~/.codex-test\napiKeyFile: ~/key\n",
+			},
+			home: map[string]string{
+				"key": "sk-test\n",
+			},
+			modes: map[string]os.FileMode{
+				"key": 0600,
+			},
+		},
+		{
+			name: "apiKeyHelper setting next to an api key file is rejected",
+			config: map[string]string{
+				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\napiKeyFile: ~/key\nsettings:\n  apiKeyHelper: cat ~/other\n",
+			},
+			home: map[string]string{
+				"key": "sk-test\n",
+			},
+			modes: map[string]os.FileMode{
+				"key": 0600,
+			},
+		},
+		{
+			name: "mcpServers setting of a claude harness is rejected",
+			config: map[string]string{
+				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nsettings:\n  mcpServers:\n    github:\n      type: http\n",
+			},
+		},
+		{
+			name: "mcp_servers setting of a codex harness is rejected",
+			config: map[string]string{
+				"harnesses/codex-test.yaml": "runtime: codex\ndir: ~/.codex-test\nsettings:\n  mcp_servers:\n    github:\n      url: https://api.example.com/mcp\n",
+			},
+		},
+		{
+			name: "mcp setting of an opencode harness is rejected",
+			config: map[string]string{
+				"harnesses/opencode-test.yaml": "runtime: opencode\ndir: ~/.opencode-test\nsettings:\n  mcp: null\n",
+			},
+		},
+		{
+			name: "settings that are not a mapping are rejected",
+			config: map[string]string{
+				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nsettings: [model]\n",
+			},
+		},
+		{
+			name: "null in a settings list is rejected",
+			config: map[string]string{
+				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nsettings:\n  permissions:\n    allow: [Read, null]\n",
+			},
+		},
+		{
+			name: "timestamp in settings is rejected",
+			config: map[string]string{
+				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nsettings:\n  since: 2026-01-01\n",
+			},
+		},
+		{
+			name: "api key file writable by others is rejected",
+			config: map[string]string{
+				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\napiKeyFile: ~/key\n",
+			},
+			home:  map[string]string{"key": "sk-test\n"},
+			modes: map[string]os.FileMode{"key": 0602},
+		},
+		{
+			name: "empty map in settings is rejected",
+			config: map[string]string{
+				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nsettings:\n  permissions: {}\n",
+			},
+		},
+		{
+			name: "null in a map in a settings list is rejected",
+			config: map[string]string{
+				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nsettings:\n  hooks:\n  - matcher: null\n",
+			},
+		},
+		{
+			name: "nan in settings is rejected",
+			config: map[string]string{
+				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nsettings:\n  ratio: .nan\n",
+			},
+		},
+		{
+			name: "integer too large for settings is rejected",
+			config: map[string]string{
+				"harnesses/codex-test.yaml": "runtime: codex\ndir: ~/.codex-test\nsettings:\n  limit: 18446744073709551615\n",
+			},
+		},
+		{
+			name: "non-string key in settings is rejected",
+			config: map[string]string{
+				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nsettings:\n  env:\n    1: one\n",
+			},
+		},
+		{
+			name: "missing instructions file is rejected",
+			config: map[string]string{
+				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\ninstructions: instructions.md\n",
+			},
+		},
+		{
+			name: "instructions outside the config dir are rejected",
+			config: map[string]string{
+				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\ninstructions: ../instructions.md\n",
+			},
+		},
+		{
+			name: "absolute instructions path is rejected",
+			config: map[string]string{
+				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\ninstructions: /etc/instructions.md\n",
+			},
+		},
+		{
 			name: "two harnesses sharing a dir are rejected",
 			config: map[string]string{
 				"harnesses/a.yaml": "runtime: claude\ndir: ~/.claude-test\n",
@@ -534,6 +729,12 @@ func TestCheck(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			s := newSandbox(t, tt.config)
+			s.populate(tt.home)
+			for path, mode := range tt.modes {
+				if err := os.Chmod(filepath.Join(s.home, path), mode); err != nil {
+					t.Fatal(err)
+				}
+			}
 			t.Setenv("PATH", "")
 			expand := strings.NewReplacer("$HOME", s.home, "$CONFIG", s.config)
 			for key, value := range tt.env {

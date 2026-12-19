@@ -1,0 +1,2 @@
+$ harnessy check
+error: harness file $CONFIG/harnesses/claude-test.yaml: settings: ratio: NaN is not a finite number

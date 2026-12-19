@@ -2,6 +2,7 @@ $ harnessy apply
 harness opencode-test: runtime opencode, dir $HOME/.opencode-test
   create dir
   create link config/opencode/skills/snapshot -> $HOME/.cache/harnessy/sources/$KEY/$COMMIT0/plugins/ci/skills/snapshot
+  create file config/opencode/service.json
   create file config/opencode/skills/analyze/SKILL.md
   create file config/opencode/skills/analyze/logo.bin
   create file config/opencode/skills/analyze/run.sh
@@ -45,6 +46,10 @@ harness opencode-test: runtime opencode, dir $HOME/.opencode-test
   |   ],
   |   "files": [
   |     {
+  |       "path": "config/opencode/service.json",
+  |       "hash": "sha256:eb02d34487ad9f05859fdf900d4f4086c54b4d99a8781c4aab7ab4ff58012b56"
+  |     },
+  |     {
   |       "path": "config/opencode/skills/analyze/SKILL.md",
   |       "hash": "sha256:3553202c571f214092b000f2c8f72583e0542dde01197cf120bb6b1b91327aec"
   |     },
@@ -64,6 +69,8 @@ harness opencode-test: runtime opencode, dir $HOME/.opencode-test
 .opencode-test/ 0755
 .opencode-test/config/ 0755
 .opencode-test/config/opencode/ 0755
+.opencode-test/config/opencode/service.json 0644
+  | {"disabled":true}
 .opencode-test/config/opencode/skills/ 0755
 .opencode-test/config/opencode/skills/analyze/ 0755
 .opencode-test/config/opencode/skills/analyze/SKILL.md 0644

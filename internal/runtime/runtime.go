@@ -36,19 +36,31 @@
 //
 // A source skill that uses ${CLAUDE_PLUGIN_ROOT} is copied into the skills
 // dir with the variable rewritten, instead of linked.
+//
+// A harness's settings are entries too, one per value that is not a map, in
+// the runtime's settings file: <dir>/settings.json for Claude, the
+// config.toml and opencode.json that also hold Codex and OpenCode MCP
+// servers. A Claude harness's API key file becomes its apiKeyHelper
+// entry in settings.json, a command Claude runs through /bin/sh on macOS and Linux
+// (code.claude.com/docs/en/settings-reference#apikeyhelper). The
+// instructions file is copied to the runtime's global instructions file:
+// <dir>/CLAUDE.md, <dir>/AGENTS.md (Codex) or
+// <dir>/config/opencode/AGENTS.md. Every OpenCode harness gets
+// <dir>/config/opencode/service.json with its background service disabled.
 package runtime
 
 import (
 	"fmt"
 	"io/fs"
 	"path/filepath"
+	"slices"
 	"sort"
+	"strings"
 
 	"github.com/pelletier/go-toml/v2"
 	"go.yaml.in/yaml/v3"
 
 	"github.com/geoberle/harnessy/internal/config"
-	"github.com/geoberle/harnessy/internal/native"
 )
 
 // Link is a symlink inside a harness dir.
@@ -84,6 +96,12 @@ type Entry struct {
 	// Key addresses the value in the file.
 	Key   []string
 	Value any
+	// Setting marks an entry from the harness's settings, which stays in
+	// place once the harness no longer declares it.
+	Setting bool
+	// Delete marks a setting declared null: the key must not be in the
+	// file, and nobody owns it.
+	Delete bool
 }
 
 // RewrittenSkill is a skill copied with ${CLAUDE_PLUGIN_ROOT} rewritten.
@@ -132,17 +150,23 @@ func OpenCodeXDGDirs() map[string]string {
 
 // Desired maps a harness and the catalog to its runtime's native state.
 func Desired(harness config.Harness, catalog config.Catalog) (State, error) {
-	var skillsDir string
+	var skillsDir, settingsFile, instructionsFile string
 	var mcpEntry func(name string, server config.MCPServer) Entry
 	switch harness.Runtime {
 	case config.Claude:
 		skillsDir = "skills"
+		settingsFile = "settings.json"
+		instructionsFile = "CLAUDE.md"
 		mcpEntry = claudeMCPEntry
 	case config.Codex:
 		skillsDir = "skills"
+		settingsFile = "config.toml"
+		instructionsFile = "AGENTS.md"
 		mcpEntry = codexMCPEntry
 	case config.OpenCode:
 		skillsDir = filepath.Join(openCodeConfigDir, "opencode", "skills")
+		settingsFile = filepath.Join(openCodeConfigDir, "opencode", "opencode.json")
+		instructionsFile = filepath.Join(openCodeConfigDir, "opencode", "AGENTS.md")
 		mcpEntry = openCodeMCPEntry
 	default:
 		return State{}, fmt.Errorf("unsupported runtime %q", harness.Runtime)
@@ -179,6 +203,14 @@ func Desired(harness config.Harness, catalog config.Catalog) (State, error) {
 			state.Dropped = append(state.Dropped, DroppedFields{Agent: name, Fields: agent.ExtraFields})
 		}
 	}
+	if harness.Instructions != nil {
+		state.Files = append(state.Files, File{Path: instructionsFile, Content: harness.Instructions, Mode: 0644})
+	}
+	if harness.Runtime == config.OpenCode {
+		// OpenCode's background service listens on one fixed port, so two
+		// harnesses running it would collide.
+		state.Files = append(state.Files, File{Path: filepath.Join(openCodeConfigDir, "opencode", "service.json"), Content: []byte(`{"disabled":true}` + "\n"), Mode: 0644})
+	}
 	sort.Slice(state.Links, func(i, j int) bool { return state.Links[i].Path < state.Links[j].Path })
 	sort.Slice(state.Files, func(i, j int) bool { return state.Files[i].Path < state.Files[j].Path })
 	sort.Strings(state.CopyDirs)
@@ -188,12 +220,18 @@ func Desired(harness config.Harness, catalog config.Catalog) (State, error) {
 	for _, name := range harness.MCP {
 		state.Entries = append(state.Entries, mcpEntry(name, catalog.MCP[name]))
 	}
+	state.Entries = appendSettings(state.Entries, settingsFile, nil, harness.Settings)
+	if len(harness.APIKeyFile) > 0 {
+		// Not a setting: dropping apiKeyFile removes the helper, so Claude
+		// stops reading the file.
+		state.Entries = append(state.Entries, Entry{Path: settingsFile, Key: []string{"apiKeyHelper"}, Value: "cat " + shellQuote(harness.APIKeyFile)})
+	}
 	sort.Slice(state.Entries, func(i, j int) bool {
 		a, b := state.Entries[i], state.Entries[j]
 		if a.Path != b.Path {
 			return a.Path < b.Path
 		}
-		return native.Path(a.Key) < native.Path(b.Key)
+		return slices.Compare(a.Key, b.Key) < 0
 	})
 	return state, nil
 }
@@ -279,4 +317,28 @@ func openCodeMCPEntry(name string, server config.MCPServer) Entry {
 		}
 	}
 	return Entry{Path: filepath.Join(openCodeConfigDir, "opencode", "opencode.json"), Key: []string{"mcp", "servers", name}, Value: value}
+}
+
+// appendSettings appends an entry for each value below key in settings that
+// is not a map, so that nested maps merge into the file key by key while
+// every other value, lists included, replaces what is there.
+func appendSettings(entries []Entry, path string, key []string, settings map[string]any) []Entry {
+	for name, value := range settings {
+		child := append(slices.Clone(key), name)
+		switch value := value.(type) {
+		case map[string]any:
+			entries = appendSettings(entries, path, child, value)
+		case nil:
+			entries = append(entries, Entry{Path: path, Key: child, Setting: true, Delete: true})
+		default:
+			entries = append(entries, Entry{Path: path, Key: child, Value: value, Setting: true})
+		}
+	}
+	return entries
+}
+
+// shellQuote quotes s for a POSIX shell: inside single quotes only a
+// single quote needs escaping.
+func shellQuote(s string) string {
+	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
 }

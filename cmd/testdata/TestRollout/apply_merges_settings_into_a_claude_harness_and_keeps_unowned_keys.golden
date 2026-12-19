@@ -1,0 +1,72 @@
+$ harnessy plan
+harness claude-test: runtime claude, dir $HOME/.claude-test
+  create setting env.FOO in settings.json: "bar"
+  create setting model in settings.json: "opus"
+  create setting permissions.allow in settings.json: ["Read","Grep"]
+  remove setting permissions.deny in settings.json: ["WebFetch"]
+  remove setting statusLine in settings.json: {"command":"status","type":"command"}
+$ harnessy apply
+harness claude-test: runtime claude, dir $HOME/.claude-test
+  create setting env.FOO in settings.json: "bar"
+  create setting model in settings.json: "opus"
+  create setting permissions.allow in settings.json: ["Read","Grep"]
+  remove setting permissions.deny in settings.json: ["WebFetch"]
+  remove setting statusLine in settings.json: {"command":"status","type":"command"}
+$ harnessy plan
+harness claude-test: runtime claude, dir $HOME/.claude-test
+  no changes
+--- home
+.claude-test/ 0755
+.claude-test/settings.json 0644
+  | {
+  |   "env": {
+  |     "FOO": "bar"
+  |   },
+  |   "model": "opus",
+  |   "permissions": {
+  |     "allow": [
+  |       "Read",
+  |       "Grep"
+  |     ],
+  |     "ask": [
+  |       "Edit"
+  |     ]
+  |   },
+  |   "theme": "dark"
+  | }
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
+.local/state/harnessy/records/ 0755
+.local/state/harnessy/records/claude-test.json 0600
+  | {
+  |   "dir": "$HOME/.claude-test",
+  |   "entries": [
+  |     {
+  |       "path": "settings.json",
+  |       "key": [
+  |         "env",
+  |         "FOO"
+  |       ],
+  |       "hash": "sha256:4c293ff010a730f0972761331d1b5678478d425c2dc5cefd16d8f20059e497f3",
+  |       "setting": true
+  |     },
+  |     {
+  |       "path": "settings.json",
+  |       "key": [
+  |         "model"
+  |       ],
+  |       "hash": "sha256:242dbbf670c011d544cda19dacb3c55bfe51a769e1cc083b365e792538ceb90e",
+  |       "setting": true
+  |     },
+  |     {
+  |       "path": "settings.json",
+  |       "key": [
+  |         "permissions",
+  |         "allow"
+  |       ],
+  |       "hash": "sha256:66d3fb656e74dc0e9fb72893ee73e073f0bedba7a7a7e5bde5878627883320b3",
+  |       "setting": true
+  |     }
+  |   ]
+  | }

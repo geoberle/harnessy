@@ -1,0 +1,6 @@
+$ harnessy apply
+error: harness claude-test: $HOME/.claude-test/settings.json: setting model exists and differs from the declared one
+--- home
+.claude-test/ 0755
+.claude-test/settings.json 0644
+  | {"model": "sonnet"}

@@ -1,8 +1,10 @@
 $ harnessy plan
 harness opencode-test: runtime opencode, dir $HOME/.opencode-test
+  create file config/opencode/service.json
   remove entry mcp.servers.old in config/opencode/opencode.json
 $ harnessy apply
 harness opencode-test: runtime opencode, dir $HOME/.opencode-test
+  create file config/opencode/service.json
   remove entry mcp.servers.old in config/opencode/opencode.json
 $ harnessy plan
 harness opencode-test: runtime opencode, dir $HOME/.opencode-test
@@ -14,7 +16,13 @@ harness opencode-test: runtime opencode, dir $HOME/.opencode-test
 .local/state/harnessy/records/ 0755
 .local/state/harnessy/records/opencode-test.json 0600
   | {
-  |   "dir": "$HOME/.opencode-test"
+  |   "dir": "$HOME/.opencode-test",
+  |   "files": [
+  |     {
+  |       "path": "config/opencode/service.json",
+  |       "hash": "sha256:eb02d34487ad9f05859fdf900d4f4086c54b4d99a8781c4aab7ab4ff58012b56"
+  |     }
+  |   ]
   | }
 .opencode-test/ 0755
 .opencode-test/config/ 0755
@@ -32,3 +40,5 @@ harness opencode-test: runtime opencode, dir $HOME/.opencode-test
   |     }
   |   }
   | }
+.opencode-test/config/opencode/service.json 0644
+  | {"disabled":true}

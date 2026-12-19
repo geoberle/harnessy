@@ -1,0 +1,12 @@
+$ harnessy apply
+error: harness claude-test: $HOME/.claude-test/settings.json: setting model changed since the last rollout
+--- home
+.claude-test/ 0755
+.claude-test/settings.json 0644
+  | {"model": "haiku"}
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
+.local/state/harnessy/records/ 0755
+.local/state/harnessy/records/claude-test.json 0644
+  | {"dir": "$HOME/.claude-test", "entries": [{"path": "settings.json", "key": ["model"], "hash": "sha256:64cf7274ef5e9d5b9655b1fc69bb348cebe0d6dbe5fd531286991d6b05be3c00", "setting": true}]}

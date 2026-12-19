@@ -3,6 +3,7 @@ harness opencode-test: runtime opencode, dir $HOME/.opencode-test
   create dir
   create link config/opencode/skills/baz -> $HOME/.cache/harnessy/sources/$KEY/$COMMIT0/skills/bar
   create link config/opencode/skills/foo -> $HOME/.cache/harnessy/sources/$KEY/$COMMIT0/skills/foo
+  create file config/opencode/service.json
 $ harnessy update
 source file://$REPO: ref $COMMIT0 -> $COMMIT1
 diff --git a/skills/foo/NEW.md b/skills/foo/NEW.md
@@ -92,11 +93,19 @@ harnessy.lock 0644
   |       "path": "config/opencode/skills/foo",
   |       "target": "$HOME/.cache/harnessy/sources/$KEY/$COMMIT1/skills/foo"
   |     }
+  |   ],
+  |   "files": [
+  |     {
+  |       "path": "config/opencode/service.json",
+  |       "hash": "sha256:eb02d34487ad9f05859fdf900d4f4086c54b4d99a8781c4aab7ab4ff58012b56"
+  |     }
   |   ]
   | }
 .opencode-test/ 0755
 .opencode-test/config/ 0755
 .opencode-test/config/opencode/ 0755
+.opencode-test/config/opencode/service.json 0644
+  | {"disabled":true}
 .opencode-test/config/opencode/skills/ 0755
 .opencode-test/config/opencode/skills/baz -> $HOME/.cache/harnessy/sources/$KEY/$COMMIT1/skills/bar
 .opencode-test/config/opencode/skills/foo -> $HOME/.cache/harnessy/sources/$KEY/$COMMIT1/skills/foo

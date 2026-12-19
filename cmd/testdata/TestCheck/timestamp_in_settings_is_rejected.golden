@@ -1,0 +1,2 @@
+$ harnessy check
+error: harness file $CONFIG/harnesses/claude-test.yaml: settings: since: unsupported time.Time value; quote it to make it a string

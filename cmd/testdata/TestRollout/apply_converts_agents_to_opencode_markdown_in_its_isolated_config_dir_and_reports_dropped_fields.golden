@@ -2,11 +2,13 @@ $ harnessy plan
 harness opencode-test: runtime opencode, dir $HOME/.opencode-test
   create dir
   create file config/opencode/agents/reviewer.md
+  create file config/opencode/service.json
   agent reviewer drops color, model, tools
 $ harnessy apply
 harness opencode-test: runtime opencode, dir $HOME/.opencode-test
   create dir
   create file config/opencode/agents/reviewer.md
+  create file config/opencode/service.json
   agent reviewer drops color, model, tools
 $ harnessy plan
 harness opencode-test: runtime opencode, dir $HOME/.opencode-test
@@ -24,6 +26,10 @@ harness opencode-test: runtime opencode, dir $HOME/.opencode-test
   |     {
   |       "path": "config/opencode/agents/reviewer.md",
   |       "hash": "sha256:61f927c238800cacf8a2415f949b08fddbe1a2543eace936b7f10f4b9960337f"
+  |     },
+  |     {
+  |       "path": "config/opencode/service.json",
+  |       "hash": "sha256:eb02d34487ad9f05859fdf900d4f4086c54b4d99a8781c4aab7ab4ff58012b56"
   |     }
   |   ]
   | }
@@ -40,3 +46,5 @@ harness opencode-test: runtime opencode, dir $HOME/.opencode-test
   | You review code.
   | 
   | Be "strict" about \\ escapes.
+.opencode-test/config/opencode/service.json 0644
+  | {"disabled":true}

@@ -2,11 +2,13 @@ $ harnessy plan
 harness opencode-test: runtime opencode, dir $HOME/.opencode-test
   create dir
   create file config/opencode/agents/plain.md
+  create file config/opencode/service.json
   remove file $HOME/.opencode-old/config/opencode/agents/plain.md
 $ harnessy apply
 harness opencode-test: runtime opencode, dir $HOME/.opencode-test
   create dir
   create file config/opencode/agents/plain.md
+  create file config/opencode/service.json
   remove file $HOME/.opencode-old/config/opencode/agents/plain.md
 $ harnessy plan
 harness opencode-test: runtime opencode, dir $HOME/.opencode-test
@@ -23,6 +25,10 @@ harness opencode-test: runtime opencode, dir $HOME/.opencode-test
   |     {
   |       "path": "config/opencode/agents/plain.md",
   |       "hash": "sha256:1bcafbb24b801dba3745f06fd7c7d973bd6a7ea3ee10904381e9e9d14251370d"
+  |     },
+  |     {
+  |       "path": "config/opencode/service.json",
+  |       "hash": "sha256:eb02d34487ad9f05859fdf900d4f4086c54b4d99a8781c4aab7ab4ff58012b56"
   |     }
   |   ]
   | }
@@ -43,3 +49,5 @@ harness opencode-test: runtime opencode, dir $HOME/.opencode-test
   | ---
   | 
   | Do it.
+.opencode-test/config/opencode/service.json 0644
+  | {"disabled":true}

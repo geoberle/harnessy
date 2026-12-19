@@ -1,0 +1,19 @@
+$ harnessy plan
+harness codex-test: runtime codex, dir $HOME/.codex-test
+  remove file AGENTS.md
+$ harnessy apply
+harness codex-test: runtime codex, dir $HOME/.codex-test
+  remove file AGENTS.md
+$ harnessy plan
+harness codex-test: runtime codex, dir $HOME/.codex-test
+  no changes
+--- home
+.codex-test/ 0755
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
+.local/state/harnessy/records/ 0755
+.local/state/harnessy/records/codex-test.json 0600
+  | {
+  |   "dir": "$HOME/.codex-test"
+  | }

@@ -1,0 +1,34 @@
+$ harnessy plan
+harness claude-test: runtime claude, dir $HOME/.claude-test
+  update setting model in settings.json: "sonnet" → "opus"
+$ harnessy apply
+harness claude-test: runtime claude, dir $HOME/.claude-test
+  update setting model in settings.json: "sonnet" → "opus"
+$ harnessy plan
+harness claude-test: runtime claude, dir $HOME/.claude-test
+  no changes
+--- home
+.claude-test/ 0755
+.claude-test/settings.json 0644
+  | {
+  |   "model": "opus",
+  |   "theme": "dark"
+  | }
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
+.local/state/harnessy/records/ 0755
+.local/state/harnessy/records/claude-test.json 0600
+  | {
+  |   "dir": "$HOME/.claude-test",
+  |   "entries": [
+  |     {
+  |       "path": "settings.json",
+  |       "key": [
+  |         "model"
+  |       ],
+  |       "hash": "sha256:242dbbf670c011d544cda19dacb3c55bfe51a769e1cc083b365e792538ceb90e",
+  |       "setting": true
+  |     }
+  |   ]
+  | }

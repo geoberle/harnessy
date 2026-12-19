@@ -1,7 +1,11 @@
 package cmd_test
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -27,7 +31,11 @@ func TestRollout(t *testing.T) {
 		stdinFile bool
 		// modes sets the permission bits of home entries after they are
 		// created.
-		modes    map[string]os.FileMode
+		modes map[string]os.FileMode
+		// hashed lists string values, with $HOME and $CONFIG expanded,
+		// whose content hash in the rollout record depends on the sandbox
+		// dirs; the golden shows hash("<value>") in its place.
+		hashed   []string
 		commands [][]string
 	}{
 		{
@@ -738,6 +746,226 @@ func TestRollout(t *testing.T) {
 			commands: [][]string{{"apply"}},
 		},
 		{
+			name: "apply merges settings into a claude harness and keeps unowned keys",
+			config: map[string]string{
+				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nsettings:\n  model: opus\n  permissions:\n    allow: [Read, Grep]\n    deny: null\n  statusLine: null\n  env:\n    FOO: bar\n",
+			},
+			home: map[string]string{
+				".claude-test/settings.json": `{"permissions": {"ask": ["Edit"], "deny": ["WebFetch"]}, "statusLine": {"type": "command", "command": "status"}, "theme": "dark"}` + "\n",
+			},
+			commands: [][]string{{"plan"}, {"apply"}, {"plan"}},
+		},
+		{
+			name: "apply merges settings into a codex harness next to its mcp entries",
+			config: map[string]string{
+				"harnesses/codex-test.yaml": "runtime: codex\ndir: ~/.codex-test\nmcp: [local]\nsettings:\n  model: gpt-5\n  model_reasoning_effort: high\n  features:\n    web_search_request: true\n  notify: [notify-send, done]\n  approval_policy: null\n",
+				"catalog/mcp.yaml":          "local:\n  type: stdio\n  command: local-mcp\n",
+			},
+			home: map[string]string{
+				".codex-test/config.toml": "approval_policy = \"never\"\nmodel_provider = \"openai\"\n\n[features]\nunified_exec = true\n",
+			},
+			commands: [][]string{{"plan"}, {"apply"}, {"plan"}},
+		},
+		{
+			name: "apply merges settings into an opencode harness next to its mcp entries",
+			config: map[string]string{
+				"harnesses/opencode-test.yaml": "runtime: opencode\ndir: ~/.opencode-test\nmcp: [local]\nsettings:\n  theme: dark\n  autoupdate: false\n  share: null\n  tui:\n    scroll_speed: 3\n",
+				"catalog/mcp.yaml":             "local:\n  type: stdio\n  command: local-mcp\n",
+			},
+			home: map[string]string{
+				".opencode-test/config/opencode/opencode.json": `{"$schema": "https://opencode.ai/config.json", "share": "manual", "tui": {"diff_style": "stacked"}}` + "\n",
+			},
+			commands: [][]string{{"plan"}, {"apply"}, {"plan"}},
+		},
+		{
+			name: "changing a setting updates it and plan shows the old and new value",
+			config: map[string]string{
+				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nsettings:\n  model: opus\n",
+			},
+			home: map[string]string{
+				".claude-test/settings.json":                     `{"model": "sonnet", "theme": "dark"}` + "\n",
+				".local/state/harnessy/records/claude-test.json": `{"dir": "$HOME/.claude-test", "entries": [{"path": "settings.json", "key": ["model"], "hash": "sha256:64cf7274ef5e9d5b9655b1fc69bb348cebe0d6dbe5fd531286991d6b05be3c00", "setting": true}]}` + "\n",
+			},
+			commands: [][]string{{"plan"}, {"apply"}, {"plan"}},
+		},
+		{
+			name: "dropping a setting stops managing it and leaves it in place",
+			config: map[string]string{
+				"harnesses/codex-test.yaml": "runtime: codex\ndir: ~/.codex-test\n",
+			},
+			home: map[string]string{
+				".codex-test/config.toml":                       "# hand-made\nmodel = \"gpt-4\"\n",
+				".local/state/harnessy/records/codex-test.json": `{"dir": "$HOME/.codex-test", "entries": [{"path": "config.toml", "key": ["model"], "hash": "sha256:ebbc08cdd1e0074d82ca8670cdf0d03d493176e83e59f227fd5de9033501b898", "setting": true}]}` + "\n",
+			},
+			commands: [][]string{{"plan"}, {"apply"}, {"plan"}},
+		},
+		{
+			name: "owned setting declared null is removed",
+			config: map[string]string{
+				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nsettings:\n  model: null\n",
+			},
+			home: map[string]string{
+				".claude-test/settings.json":                     `{"model": "sonnet", "theme": "dark"}` + "\n",
+				".local/state/harnessy/records/claude-test.json": `{"dir": "$HOME/.claude-test", "entries": [{"path": "settings.json", "key": ["model"], "hash": "sha256:64cf7274ef5e9d5b9655b1fc69bb348cebe0d6dbe5fd531286991d6b05be3c00", "setting": true}]}` + "\n",
+			},
+			commands: [][]string{{"plan"}, {"apply"}, {"plan"}},
+		},
+		{
+			name: "unowned setting that differs stops the rollout",
+			config: map[string]string{
+				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nsettings:\n  model: opus\n",
+			},
+			home: map[string]string{
+				".claude-test/settings.json": `{"model": "sonnet"}` + "\n",
+			},
+			commands: [][]string{{"apply"}},
+		},
+		{
+			name: "owned setting changed since the last rollout stops the rollout",
+			config: map[string]string{
+				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nsettings:\n  model: opus\n",
+			},
+			home: map[string]string{
+				".claude-test/settings.json":                     `{"model": "haiku"}` + "\n",
+				".local/state/harnessy/records/claude-test.json": `{"dir": "$HOME/.claude-test", "entries": [{"path": "settings.json", "key": ["model"], "hash": "sha256:64cf7274ef5e9d5b9655b1fc69bb348cebe0d6dbe5fd531286991d6b05be3c00", "setting": true}]}` + "\n",
+			},
+			commands: [][]string{{"apply"}},
+		},
+		{
+			name: "identical unowned setting in another formatting is adopted without a rewrite",
+			config: map[string]string{
+				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nsettings:\n  permissions:\n    allow: [Read, Grep]\n",
+			},
+			home: map[string]string{
+				".claude-test/settings.json": "{\n    \"theme\":\"dark\",\n    \"permissions\": {\"allow\": [ \"Read\",\n \"Grep\" ]}\n}\n",
+			},
+			commands: [][]string{{"plan"}, {"apply"}, {"plan"}},
+		},
+		{
+			name: "moving a harness dir leaves the owned settings in the old dir",
+			config: map[string]string{
+				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nsettings:\n  model: sonnet\n",
+			},
+			home: map[string]string{
+				".claude-old/settings.json":                      `{"model": "sonnet"}` + "\n",
+				".local/state/harnessy/records/claude-test.json": `{"dir": "$HOME/.claude-old", "entries": [{"path": "settings.json", "key": ["model"], "hash": "sha256:64cf7274ef5e9d5b9655b1fc69bb348cebe0d6dbe5fd531286991d6b05be3c00", "setting": true}]}` + "\n",
+			},
+			commands: [][]string{{"plan"}, {"apply"}, {"plan"}},
+		},
+		{
+			name: "moving a harness dir removes a setting declared null from the new dir only",
+			config: map[string]string{
+				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nsettings:\n  model: null\n",
+			},
+			home: map[string]string{
+				".claude-old/settings.json":                      `{"model": "sonnet"}` + "\n",
+				".claude-test/settings.json":                     `{"model": "sonnet", "theme": "dark"}` + "\n",
+				".local/state/harnessy/records/claude-test.json": `{"dir": "$HOME/.claude-old", "entries": [{"path": "settings.json", "key": ["model"], "hash": "sha256:64cf7274ef5e9d5b9655b1fc69bb348cebe0d6dbe5fd531286991d6b05be3c00", "setting": true}]}` + "\n",
+			},
+			commands: [][]string{{"plan"}, {"apply"}, {"plan"}},
+		},
+		{
+			name: "owned setting declared null that is already gone is forgotten",
+			config: map[string]string{
+				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nsettings:\n  model: null\n",
+			},
+			home: map[string]string{
+				".claude-test/settings.json":                     `{"theme": "dark"}` + "\n",
+				".local/state/harnessy/records/claude-test.json": `{"dir": "$HOME/.claude-test", "entries": [{"path": "settings.json", "key": ["model"], "hash": "sha256:64cf7274ef5e9d5b9655b1fc69bb348cebe0d6dbe5fd531286991d6b05be3c00", "setting": true}]}` + "\n",
+			},
+			commands: [][]string{{"plan"}, {"apply"}, {"plan"}},
+		},
+		{
+			name: "dropping the api key file removes the apiKeyHelper setting",
+			config: map[string]string{
+				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\n",
+			},
+			home: map[string]string{
+				".claude-test/settings.json":                     `{"apiKeyHelper": "cat '/run/secrets/key'", "theme": "dark"}` + "\n",
+				".local/state/harnessy/records/claude-test.json": `{"dir": "$HOME/.claude-test", "entries": [{"path": "settings.json", "key": ["apiKeyHelper"], "hash": "sha256:c62c3ddf679f9e2a7acedb48fc96a5a4ef6ab3c5ed447f1691476b6e128b1ad5"}]}` + "\n",
+			},
+			commands: [][]string{{"plan"}, {"apply"}, {"plan"}},
+		},
+		{
+			name: "apply writes the instructions of a claude harness to CLAUDE.md",
+			config: map[string]string{
+				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\ninstructions: instructions/personal.md\n",
+				"instructions/personal.md":   "Be concise.\n",
+			},
+			commands: [][]string{{"plan"}, {"apply"}, {"plan"}},
+		},
+		{
+			name: "apply writes the instructions of a codex harness to AGENTS.md",
+			config: map[string]string{
+				"harnesses/codex-test.yaml": "runtime: codex\ndir: ~/.codex-test\ninstructions: instructions/personal.md\n",
+				"instructions/personal.md":  "Be concise.\n",
+			},
+			commands: [][]string{{"plan"}, {"apply"}, {"plan"}},
+		},
+		{
+			name: "apply writes the instructions of an opencode harness to AGENTS.md in its isolated config dir",
+			config: map[string]string{
+				"harnesses/opencode-test.yaml": "runtime: opencode\ndir: ~/.opencode-test\ninstructions: instructions/personal.md\n",
+				"instructions/personal.md":     "Be concise.\n",
+			},
+			commands: [][]string{{"plan"}, {"apply"}, {"plan"}},
+		},
+		{
+			name: "editing the instructions file updates the generated file",
+			config: map[string]string{
+				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\ninstructions: instructions/personal.md\n",
+				"instructions/personal.md":   "Be concise.\n",
+			},
+			home: map[string]string{
+				".claude-test/CLAUDE.md":                         "Old.\n",
+				".local/state/harnessy/records/claude-test.json": `{"dir": "$HOME/.claude-test", "files": [{"path": "CLAUDE.md", "hash": "sha256:7763c8ca8f464e6eb9f819d7c77f68ec682c592024646d3b239f449a2d86e1e2"}]}` + "\n",
+			},
+			commands: [][]string{{"plan"}, {"apply"}, {"plan"}},
+		},
+		{
+			name: "dropping the instructions removes the generated file",
+			config: map[string]string{
+				"harnesses/codex-test.yaml": "runtime: codex\ndir: ~/.codex-test\n",
+			},
+			home: map[string]string{
+				".codex-test/AGENTS.md":                         "Be concise.\n",
+				".local/state/harnessy/records/codex-test.json": `{"dir": "$HOME/.codex-test", "files": [{"path": "AGENTS.md", "hash": "sha256:f06035e1c8efe836f95ef6287060ff940639c2ba63a572588174e6d6af74f4a7"}]}` + "\n",
+			},
+			commands: [][]string{{"plan"}, {"apply"}, {"plan"}},
+		},
+		{
+			name: "unowned instructions file that differs stops the rollout",
+			config: map[string]string{
+				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\ninstructions: instructions/personal.md\n",
+				"instructions/personal.md":   "Be concise.\n",
+			},
+			home: map[string]string{
+				".claude-test/CLAUDE.md": "Hand-made.\n",
+			},
+			commands: [][]string{{"apply"}},
+		},
+		{
+			name: "apply writes the api key file of a claude harness as its apiKeyHelper setting",
+			config: map[string]string{
+				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\napiKeyFile: \"~/secrets/it's a key\"\nsettings:\n  model: opus\n",
+			},
+			home: map[string]string{
+				"secrets/it's a key": "sk-test\n",
+			},
+			modes: map[string]os.FileMode{
+				"secrets/it's a key": 0600,
+			},
+			hashed:   []string{`cat '$HOME/secrets/it'\''s a key'`},
+			commands: [][]string{{"plan"}, {"apply"}, {"plan"}},
+		},
+		{
+			name: "apply disables the background service of an opencode harness",
+			config: map[string]string{
+				"harnesses/opencode-test.yaml": "runtime: opencode\ndir: ~/.opencode-test\n",
+			},
+			commands: [][]string{{"plan"}, {"apply"}, {"plan"}},
+		},
+		{
 			name: "apply logs each operation at verbosity 1",
 			config: map[string]string{
 				"harnesses/claude-test.yaml":  "runtime: claude\ndir: ~/.claude-test\nskills: [foo]\n",
@@ -1159,7 +1387,16 @@ func TestRollout(t *testing.T) {
 			}
 			out.WriteString("--- home\n")
 			out.WriteString(s.tree())
-			assertGolden(t, out.String())
+			got := out.String()
+			for _, value := range tt.hashed {
+				data, err := json.Marshal(s.expand(value))
+				if err != nil {
+					t.Fatal(err)
+				}
+				sum := sha256.Sum256(data)
+				got = strings.ReplaceAll(got, "sha256:"+hex.EncodeToString(sum[:]), fmt.Sprintf("hash(%q)", value))
+			}
+			assertGolden(t, got)
 		})
 	}
 }
@@ -1172,6 +1409,9 @@ func TestReapplyChangesNothing(t *testing.T) {
 		config map[string]string
 		// home holds files to create below the home dir first.
 		home map[string]string
+		// modes sets the permission bits of home entries after they are
+		// created.
+		modes map[string]os.FileMode
 	}{
 		{
 			name: "skills",
@@ -1249,6 +1489,36 @@ func TestReapplyChangesNothing(t *testing.T) {
 			},
 		},
 		{
+			name: "claude settings, api key file and instructions",
+			config: map[string]string{
+				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\napiKeyFile: ~/key\ninstructions: instructions.md\nsettings:\n  model: opus\n  permissions:\n    allow: [Read]\n  statusLine: null\n",
+				"instructions.md":            "Be concise.\n",
+			},
+			home: map[string]string{
+				".claude-test/settings.json": `{"theme": "dark"}` + "\n",
+				"key":                        "sk-test\n",
+			},
+			modes: map[string]os.FileMode{"key": 0600},
+		},
+		{
+			name: "codex settings and instructions",
+			config: map[string]string{
+				"harnesses/codex-test.yaml": "runtime: codex\ndir: ~/.codex-test\ninstructions: instructions.md\nmcp: [local]\nsettings:\n  model: gpt-5\n  features:\n    web_search_request: true\n",
+				"instructions.md":           "Be concise.\n",
+				"catalog/mcp.yaml":          "local:\n  type: stdio\n  command: local-mcp\n",
+			},
+			home: map[string]string{
+				".codex-test/config.toml": "# hand-made\nmodel_provider = \"openai\"\n",
+			},
+		},
+		{
+			name: "opencode settings, instructions and service",
+			config: map[string]string{
+				"harnesses/opencode-test.yaml": "runtime: opencode\ndir: ~/.opencode-test\ninstructions: instructions.md\nsettings:\n  theme: dark\n  tui:\n    scroll_speed: 3\n",
+				"instructions.md":              "Be concise.\n",
+			},
+		},
+		{
 			name: "no skills",
 			config: map[string]string{
 				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\n",
@@ -1258,6 +1528,11 @@ func TestReapplyChangesNothing(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			s := newSandbox(t, tt.config)
 			s.populate(tt.home)
+			for path, mode := range tt.modes {
+				if err := os.Chmod(filepath.Join(s.home, path), mode); err != nil {
+					t.Fatal(err)
+				}
+			}
 			s.run("apply")
 			before := s.snapshot(s.home)
 			// Give a rewrite a later mtime than the first apply's.

@@ -1,0 +1,39 @@
+$ harnessy plan
+harness opencode-test: runtime opencode, dir $HOME/.opencode-test
+  create dir
+  create file config/opencode/AGENTS.md
+  create file config/opencode/service.json
+$ harnessy apply
+harness opencode-test: runtime opencode, dir $HOME/.opencode-test
+  create dir
+  create file config/opencode/AGENTS.md
+  create file config/opencode/service.json
+$ harnessy plan
+harness opencode-test: runtime opencode, dir $HOME/.opencode-test
+  no changes
+--- home
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
+.local/state/harnessy/records/ 0755
+.local/state/harnessy/records/opencode-test.json 0600
+  | {
+  |   "dir": "$HOME/.opencode-test",
+  |   "files": [
+  |     {
+  |       "path": "config/opencode/AGENTS.md",
+  |       "hash": "sha256:f06035e1c8efe836f95ef6287060ff940639c2ba63a572588174e6d6af74f4a7"
+  |     },
+  |     {
+  |       "path": "config/opencode/service.json",
+  |       "hash": "sha256:eb02d34487ad9f05859fdf900d4f4086c54b4d99a8781c4aab7ab4ff58012b56"
+  |     }
+  |   ]
+  | }
+.opencode-test/ 0755
+.opencode-test/config/ 0755
+.opencode-test/config/opencode/ 0755
+.opencode-test/config/opencode/AGENTS.md 0644
+  | Be concise.
+.opencode-test/config/opencode/service.json 0644
+  | {"disabled":true}

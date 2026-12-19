@@ -1,0 +1,95 @@
+$ harnessy plan
+harness opencode-test: runtime opencode, dir $HOME/.opencode-test
+  create file config/opencode/service.json
+  create setting autoupdate in config/opencode/opencode.json: false
+  create entry mcp.servers.local in config/opencode/opencode.json
+  remove setting share in config/opencode/opencode.json: "manual"
+  create setting theme in config/opencode/opencode.json: "dark"
+  create setting tui.scroll_speed in config/opencode/opencode.json: 3
+$ harnessy apply
+harness opencode-test: runtime opencode, dir $HOME/.opencode-test
+  create file config/opencode/service.json
+  create setting autoupdate in config/opencode/opencode.json: false
+  create entry mcp.servers.local in config/opencode/opencode.json
+  remove setting share in config/opencode/opencode.json: "manual"
+  create setting theme in config/opencode/opencode.json: "dark"
+  create setting tui.scroll_speed in config/opencode/opencode.json: 3
+$ harnessy plan
+harness opencode-test: runtime opencode, dir $HOME/.opencode-test
+  no changes
+--- home
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
+.local/state/harnessy/records/ 0755
+.local/state/harnessy/records/opencode-test.json 0600
+  | {
+  |   "dir": "$HOME/.opencode-test",
+  |   "files": [
+  |     {
+  |       "path": "config/opencode/service.json",
+  |       "hash": "sha256:eb02d34487ad9f05859fdf900d4f4086c54b4d99a8781c4aab7ab4ff58012b56"
+  |     }
+  |   ],
+  |   "entries": [
+  |     {
+  |       "path": "config/opencode/opencode.json",
+  |       "key": [
+  |         "autoupdate"
+  |       ],
+  |       "hash": "sha256:fcbcf165908dd18a9e49f7ff27810176db8e9f63b4352213741664245224f8aa",
+  |       "setting": true
+  |     },
+  |     {
+  |       "path": "config/opencode/opencode.json",
+  |       "key": [
+  |         "mcp",
+  |         "servers",
+  |         "local"
+  |       ],
+  |       "hash": "sha256:e301fc06cd7dcbf3c98a3dab74308bc850a6285610dc7036464d6e2f42034d57"
+  |     },
+  |     {
+  |       "path": "config/opencode/opencode.json",
+  |       "key": [
+  |         "theme"
+  |       ],
+  |       "hash": "sha256:7b9365c5e1321c0b8b2e1c980c2859b4515849c848e059f6789ff9ab5c89b2d3",
+  |       "setting": true
+  |     },
+  |     {
+  |       "path": "config/opencode/opencode.json",
+  |       "key": [
+  |         "tui",
+  |         "scroll_speed"
+  |       ],
+  |       "hash": "sha256:4e07408562bedb8b60ce05c1decfe3ad16b72230967de01f640b7e4729b49fce",
+  |       "setting": true
+  |     }
+  |   ]
+  | }
+.opencode-test/ 0755
+.opencode-test/config/ 0755
+.opencode-test/config/opencode/ 0755
+.opencode-test/config/opencode/opencode.json 0644
+  | {
+  |   "$schema": "https://opencode.ai/config.json",
+  |   "autoupdate": false,
+  |   "mcp": {
+  |     "servers": {
+  |       "local": {
+  |         "command": [
+  |           "local-mcp"
+  |         ],
+  |         "type": "local"
+  |       }
+  |     }
+  |   },
+  |   "theme": "dark",
+  |   "tui": {
+  |     "diff_style": "stacked",
+  |     "scroll_speed": 3
+  |   }
+  | }
+.opencode-test/config/opencode/service.json 0644
+  | {"disabled":true}
