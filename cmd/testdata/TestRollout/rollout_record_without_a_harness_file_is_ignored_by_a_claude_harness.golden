@@ -1,0 +1,24 @@
+$ harnessy check
+$ harnessy plan
+no harnesses
+$ harnessy apply
+no harnesses
+--- home
+.claude-old/ 0755
+.claude-old/.claude.json 0644
+  | {"mcpServers": {"old": {"type": "stdio", "command": "old-mcp"}}, "userID": "abc"}
+.claude-old/CLAUDE.md 0644
+  | Be concise.
+.claude-old/settings.json 0644
+  | {"model": "opus"}
+.claude-old/skills/ 0755
+.claude-old/skills/bar/ 0755
+.claude-old/skills/bar/SKILL.md 0644
+  | bar
+.claude-old/skills/foo -> $CONFIG/catalog/skills/foo
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
+.local/state/harnessy/records/ 0755
+.local/state/harnessy/records/claude-old.json 0644
+  | {"dir": "$HOME/.claude-old", "links": [{"path": "skills/foo", "target": "$CONFIG/catalog/skills/foo"}], "files": [{"path": "CLAUDE.md", "hash": "sha256:f06035e1c8efe836f95ef6287060ff940639c2ba63a572588174e6d6af74f4a7"}, {"path": "skills/bar/SKILL.md", "hash": "sha256:7d865e959b2466918c9863afca942d0fb89d7c9ac0c99bafc3749504ded97730"}], "entries": [{"path": ".claude.json", "key": ["mcpServers", "old"], "hash": "sha256:59fae2dfa2db05ad7e62f8a9e33643c359f1411bebefe88bce66d6f80f036a32"}, {"path": "settings.json", "key": ["model"], "hash": "sha256:242dbbf670c011d544cda19dacb3c55bfe51a769e1cc083b365e792538ceb90e", "setting": true}], "copyDirs": ["skills/bar"]}

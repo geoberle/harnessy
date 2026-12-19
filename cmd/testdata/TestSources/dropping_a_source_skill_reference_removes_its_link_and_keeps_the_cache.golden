@@ -27,6 +27,7 @@ harness claude-test: runtime claude, dir $HOME/.claude-test
 .local/state/harnessy/records/ 0755
 .local/state/harnessy/records/claude-test.json 0600
   | {
+  |   "configDir": "$CONFIG",
   |   "dir": "$HOME/.claude-test",
   |   "links": [
   |     {

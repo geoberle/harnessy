@@ -84,13 +84,6 @@ func runHarness(logger logr.Logger, harness plan.Harness) error {
 	if err := runEntries(logger, harness); err != nil {
 		return err
 	}
-	if harness.Teardown {
-		if err := os.Remove(harness.RecordPath); err != nil {
-			return err
-		}
-		logger.V(1).Info("deleted rollout record", "path", harness.RecordPath)
-		return nil
-	}
 	return writeRecord(logger, harness.RecordPath, harness.Record)
 }
 

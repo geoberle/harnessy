@@ -25,10 +25,6 @@ func TestRollout(t *testing.T) {
 		// home holds files and links (values starting with "-> ") to create
 		// below the home dir first; $HOME and $CONFIG are expanded.
 		home map[string]string
-		// stdin is what every command reads; empty is a non-interactive run.
-		stdin string
-		// stdinFile delivers stdin through a regular file, not a terminal.
-		stdinFile bool
 		// modes sets the permission bits of home entries after they are
 		// created.
 		modes map[string]os.FileMode
@@ -339,59 +335,6 @@ func TestRollout(t *testing.T) {
 			commands: [][]string{{"plan"}, {"apply"}},
 		},
 		{
-			name:   "allow-teardown removes agent files from a codex harness",
-			config: map[string]string{},
-			home: map[string]string{
-				".codex-old/config.toml":                       "",
-				".codex-old/agents/plain.toml":                 "x\n",
-				".codex-old/agents/hand-made.toml":             "hand-made\n",
-				".local/state/harnessy/records/codex-old.json": `{"dir": "$HOME/.codex-old", "files": [{"path": "agents/plain.toml", "hash": "sha256:73cb3858a687a8494ca3323053016282f3dad39d42cf62ca4e79dda2aac7d9ac"}]}` + "\n",
-			},
-			commands: [][]string{{"plan"}, {"apply", "--allow-teardown"}},
-		},
-		{
-			name:   "allow-teardown removes agent files from an opencode harness",
-			config: map[string]string{},
-			home: map[string]string{
-				".opencode-old/config/opencode/agents/plain.md":   "x\n",
-				".local/state/harnessy/records/opencode-old.json": `{"dir": "$HOME/.opencode-old", "files": [{"path": "config/opencode/agents/plain.md", "hash": "sha256:73cb3858a687a8494ca3323053016282f3dad39d42cf62ca4e79dda2aac7d9ac"}]}` + "\n",
-			},
-			commands: [][]string{{"apply", "--allow-teardown"}},
-		},
-		{
-			name: "allow-teardown removes agent links from a claude harness",
-			config: map[string]string{
-				"catalog/agents/plain.md": "---\nname: plain\ndescription: Plain\n---\nDo it.\n",
-			},
-			home: map[string]string{
-				".claude-old/agents/plain.md":                   "-> $CONFIG/catalog/agents/plain.md",
-				".local/state/harnessy/records/claude-old.json": `{"dir": "$HOME/.claude-old", "links": [{"path": "agents/plain.md", "target": "$CONFIG/catalog/agents/plain.md"}]}` + "\n",
-			},
-			commands: [][]string{{"apply", "--allow-teardown"}},
-		},
-		{
-			name:   "teardown of an owned agent file changed since the last rollout stops the rollout",
-			config: map[string]string{},
-			home: map[string]string{
-				".codex-old/agents/plain.toml":                 "hand-edited\n",
-				".local/state/harnessy/records/codex-old.json": `{"dir": "$HOME/.codex-old", "files": [{"path": "agents/plain.toml", "hash": "sha256:73cb3858a687a8494ca3323053016282f3dad39d42cf62ca4e79dda2aac7d9ac"}]}` + "\n",
-			},
-			commands: [][]string{{"apply", "--allow-teardown"}},
-		},
-		{
-			name: "renaming a harness file hands its agent files over to the new harness",
-			config: map[string]string{
-				"harnesses/codex-new.yaml": "runtime: codex\ndir: ~/.codex-test\nagents: [plain]\n",
-				"catalog/agents/plain.md":  "---\nname: plain\ndescription: Plain\n---\nDo it.\n",
-			},
-			home: map[string]string{
-				".codex-test/agents/plain.toml":                 "name = 'plain'\ndescription = 'Plain'\ndeveloper_instructions = \"\"\"\nDo it.\n\"\"\"\n",
-				".codex-test/agents/other.toml":                 "x\n",
-				".local/state/harnessy/records/codex-test.json": `{"dir": "$HOME/.codex-test", "files": [{"path": "agents/other.toml", "hash": "sha256:73cb3858a687a8494ca3323053016282f3dad39d42cf62ca4e79dda2aac7d9ac"}, {"path": "agents/plain.toml", "hash": "sha256:678265ec9d5e300d059d101db1fca892aeac369699274527bdb7644e1b15a315"}]}` + "\n",
-			},
-			commands: [][]string{{"apply", "--allow-teardown"}},
-		},
-		{
 			name: "rollout record with a file path outside the harness dir is rejected",
 			config: map[string]string{
 				"harnesses/codex-test.yaml": "runtime: codex\ndir: ~/.codex-test\n",
@@ -592,33 +535,6 @@ func TestRollout(t *testing.T) {
 			commands: [][]string{{"plan"}, {"apply"}, {"plan"}},
 		},
 		{
-			name:   "allow-teardown removes the owned mcp entries from a claude harness",
-			config: map[string]string{},
-			home: map[string]string{
-				".claude-old/.claude.json":                      `{"mcpServers": {"hand-made": {"type": "stdio", "command": "hand-made-mcp"}, "old": {"type": "stdio", "command": "old-mcp"}}, "userID": "abc"}` + "\n",
-				".local/state/harnessy/records/claude-old.json": `{"dir": "$HOME/.claude-old", "entries": [{"path": ".claude.json", "key": ["mcpServers", "old"], "hash": "sha256:59fae2dfa2db05ad7e62f8a9e33643c359f1411bebefe88bce66d6f80f036a32"}]}` + "\n",
-			},
-			commands: [][]string{{"apply", "--allow-teardown"}},
-		},
-		{
-			name:   "allow-teardown removes the owned mcp entries from a codex harness",
-			config: map[string]string{},
-			home: map[string]string{
-				".codex-old/config.toml":                       "model = \"gpt-5\"\n\n[mcp_servers.old]\ncommand = \"old-mcp\"\n",
-				".local/state/harnessy/records/codex-old.json": `{"dir": "$HOME/.codex-old", "entries": [{"path": "config.toml", "key": ["mcp_servers", "old"], "hash": "sha256:775fb88679a5ab920bedbe3c61a9225a3d9c406fe35c3f16c0f5150b099a4f4c"}]}` + "\n",
-			},
-			commands: [][]string{{"apply", "--allow-teardown"}},
-		},
-		{
-			name:   "allow-teardown removes the owned mcp entries from an opencode harness",
-			config: map[string]string{},
-			home: map[string]string{
-				".opencode-old/config/opencode/opencode.json":     `{"$schema": "https://opencode.ai/config.json", "mcp": {"servers": {"old": {"type": "local", "command": ["old-mcp"]}}}}` + "\n",
-				".local/state/harnessy/records/opencode-old.json": `{"dir": "$HOME/.opencode-old", "entries": [{"path": "config/opencode/opencode.json", "key": ["mcp", "servers", "old"], "hash": "sha256:6bbda5c5c30470a4c0c5331dd042eb3c13566dafa93f2b4583cd950b3f89b0f2"}]}` + "\n",
-			},
-			commands: [][]string{{"apply", "--allow-teardown"}},
-		},
-		{
 			name: "native file that is not valid json stops the rollout",
 			config: map[string]string{
 				"harnesses/opencode-test.yaml": "runtime: opencode\ndir: ~/.opencode-test\nmcp: [local]\n",
@@ -709,18 +625,6 @@ func TestRollout(t *testing.T) {
 				".local/state/harnessy/records/claude-test.json": `{"dir": "$HOME/.claude-test", "entries": [{"path": ".claude.json", "key": ["mcpServers", "old"], "hash": "sha256:59fae2dfa2db05ad7e62f8a9e33643c359f1411bebefe88bce66d6f80f036a32"}]}` + "\n",
 			},
 			commands: [][]string{{"plan"}, {"apply"}},
-		},
-		{
-			name: "renaming a harness file hands its mcp entries over to the new harness",
-			config: map[string]string{
-				"harnesses/claude-new.yaml": "runtime: claude\ndir: ~/.claude-test\nmcp: [old]\n",
-				"catalog/mcp.yaml":          "old:\n  type: stdio\n  command: old-mcp\n",
-			},
-			home: map[string]string{
-				".claude-test/.claude.json":                      `{"mcpServers": {"old": {"type": "stdio", "command": "old-mcp"}}}` + "\n",
-				".local/state/harnessy/records/claude-test.json": `{"dir": "$HOME/.claude-test", "entries": [{"path": ".claude.json", "key": ["mcpServers", "old"], "hash": "sha256:59fae2dfa2db05ad7e62f8a9e33643c359f1411bebefe88bce66d6f80f036a32"}]}` + "\n",
-			},
-			commands: [][]string{{"apply", "--allow-teardown"}},
 		},
 		{
 			name: "rewriting a native file keeps the numbers it does not own as written",
@@ -1186,93 +1090,43 @@ func TestRollout(t *testing.T) {
 			commands: [][]string{{"plan"}},
 		},
 		{
-			name: "plan shows a teardown for a rollout record without a harness file",
-			config: map[string]string{
-				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\n",
-			},
+			name: "rollout record without a harness file is ignored by a claude harness",
 			home: map[string]string{
+				".claude-old/.claude.json":                      `{"mcpServers": {"old": {"type": "stdio", "command": "old-mcp"}}, "userID": "abc"}` + "\n",
+				".claude-old/settings.json":                     `{"model": "opus"}` + "\n",
+				".claude-old/CLAUDE.md":                         "Be concise.\n",
 				".claude-old/skills/foo":                        "-> $CONFIG/catalog/skills/foo",
-				".claude-old/skills/gone":                       "-> $CONFIG/catalog/skills/gone",
-				".local/state/harnessy/records/claude-old.json": `{"dir": "$HOME/.claude-old", "links": [{"path": "skills/foo", "target": "$CONFIG/catalog/skills/foo"}, {"path": "skills/missing", "target": "$CONFIG/catalog/skills/missing"}]}` + "\n",
+				".claude-old/skills/bar/SKILL.md":               "bar\n",
+				".local/state/harnessy/records/claude-old.json": `{"dir": "$HOME/.claude-old", "links": [{"path": "skills/foo", "target": "$CONFIG/catalog/skills/foo"}], "files": [{"path": "CLAUDE.md", "hash": "sha256:f06035e1c8efe836f95ef6287060ff940639c2ba63a572588174e6d6af74f4a7"}, {"path": "skills/bar/SKILL.md", "hash": "sha256:7d865e959b2466918c9863afca942d0fb89d7c9ac0c99bafc3749504ded97730"}], "entries": [{"path": ".claude.json", "key": ["mcpServers", "old"], "hash": "sha256:59fae2dfa2db05ad7e62f8a9e33643c359f1411bebefe88bce66d6f80f036a32"}, {"path": "settings.json", "key": ["model"], "hash": "sha256:242dbbf670c011d544cda19dacb3c55bfe51a769e1cc083b365e792538ceb90e", "setting": true}], "copyDirs": ["skills/bar"]}` + "\n",
 			},
-			commands: [][]string{{"plan"}},
+			commands: [][]string{{"check"}, {"plan"}, {"apply"}},
 		},
 		{
-			name: "teardown confirmed interactively removes owned links and the record",
-			config: map[string]string{
-				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\n",
-			},
+			name: "rollout record without a harness file is ignored by a codex harness",
 			home: map[string]string{
-				".claude-old/settings.json":                     "{}\n",
-				".claude-old/skills/foo":                        "-> $CONFIG/catalog/skills/foo",
-				".claude-old/skills/hand-made/SKILL.md":         "hand-made\n",
-				".local/state/harnessy/records/claude-old.json": `{"dir": "$HOME/.claude-old", "links": [{"path": "skills/foo", "target": "$CONFIG/catalog/skills/foo"}]}` + "\n",
+				".codex-old/config.toml":                       "model = \"opus\"\n\n[mcp_servers.old]\ncommand = \"old-mcp\"\n",
+				".codex-old/AGENTS.md":                         "Be concise.\n",
+				".codex-old/agents/plain.toml":                 "x\n",
+				".local/state/harnessy/records/codex-old.json": `{"dir": "$HOME/.codex-old", "files": [{"path": "AGENTS.md", "hash": "sha256:f06035e1c8efe836f95ef6287060ff940639c2ba63a572588174e6d6af74f4a7"}, {"path": "agents/plain.toml", "hash": "sha256:73cb3858a687a8494ca3323053016282f3dad39d42cf62ca4e79dda2aac7d9ac"}], "entries": [{"path": "config.toml", "key": ["mcp_servers", "old"], "hash": "sha256:775fb88679a5ab920bedbe3c61a9225a3d9c406fe35c3f16c0f5150b099a4f4c"}, {"path": "config.toml", "key": ["model"], "hash": "sha256:242dbbf670c011d544cda19dacb3c55bfe51a769e1cc083b365e792538ceb90e", "setting": true}]}` + "\n",
 			},
-			stdin:    "y\n",
-			commands: [][]string{{"apply"}},
+			commands: [][]string{{"check"}, {"plan"}, {"apply"}},
 		},
 		{
-			name: "teardown declined interactively writes nothing",
-			config: map[string]string{
-				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\n",
-			},
+			name: "rollout record without a harness file is ignored by an opencode harness",
 			home: map[string]string{
-				".claude-old/settings.json":                     "{}\n",
-				".claude-old/skills/foo":                        "-> $CONFIG/catalog/skills/foo",
-				".claude-old/skills/hand-made/SKILL.md":         "hand-made\n",
-				".local/state/harnessy/records/claude-old.json": `{"dir": "$HOME/.claude-old", "links": [{"path": "skills/foo", "target": "$CONFIG/catalog/skills/foo"}]}` + "\n",
-			},
-			stdin:    "n\n",
-			commands: [][]string{{"apply"}},
-		},
-		{
-			name: "non-interactive apply with a teardown pending fails and writes nothing",
-			config: map[string]string{
-				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\n",
-			},
-			home: map[string]string{
-				".claude-old/settings.json":                     "{}\n",
-				".claude-old/skills/foo":                        "-> $CONFIG/catalog/skills/foo",
-				".claude-old/skills/hand-made/SKILL.md":         "hand-made\n",
-				".local/state/harnessy/records/claude-old.json": `{"dir": "$HOME/.claude-old", "links": [{"path": "skills/foo", "target": "$CONFIG/catalog/skills/foo"}]}` + "\n",
-			},
-			commands: [][]string{{"apply"}},
-		},
-		{
-			name: "allow-teardown tears down without asking",
-			config: map[string]string{
-				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\n",
-			},
-			home: map[string]string{
-				".claude-old/settings.json":                     "{}\n",
-				".claude-old/skills/foo":                        "-> $CONFIG/catalog/skills/foo",
-				".claude-old/skills/hand-made/SKILL.md":         "hand-made\n",
-				".local/state/harnessy/records/claude-old.json": `{"dir": "$HOME/.claude-old", "links": [{"path": "skills/foo", "target": "$CONFIG/catalog/skills/foo"}]}` + "\n",
-			},
-			commands: [][]string{{"apply", "--allow-teardown"}},
-		},
-		{
-			name: "allow-teardown tears down a codex harness",
-			home: map[string]string{
-				".codex-old/config.toml":                       "model = \"x\"\n",
-				".codex-old/skills/foo":                        "-> $CONFIG/catalog/skills/foo",
-				".local/state/harnessy/records/codex-old.json": `{"dir": "$HOME/.codex-old", "links": [{"path": "skills/foo", "target": "$CONFIG/catalog/skills/foo"}]}` + "\n",
-			},
-			commands: [][]string{{"apply", "--allow-teardown"}},
-		},
-		{
-			name: "allow-teardown tears down an opencode harness",
-			home: map[string]string{
-				".opencode-old/config/opencode/opencode.json":     "{}\n",
+				".opencode-old/config/opencode/opencode.json":     `{"$schema": "https://opencode.ai/config.json", "mcp": {"servers": {"old": {"type": "local", "command": ["old-mcp"]}}}, "model": "opus"}` + "\n",
+				".opencode-old/config/opencode/AGENTS.md":         "Be concise.\n",
+				".opencode-old/config/opencode/service.json":      `{"disabled":true}` + "\n",
 				".opencode-old/config/opencode/skills/foo":        "-> $CONFIG/catalog/skills/foo",
-				".local/state/harnessy/records/opencode-old.json": `{"dir": "$HOME/.opencode-old", "links": [{"path": "config/opencode/skills/foo", "target": "$CONFIG/catalog/skills/foo"}]}` + "\n",
+				".opencode-old/config/opencode/agents/plain.md":   "x\n",
+				".local/state/harnessy/records/opencode-old.json": `{"dir": "$HOME/.opencode-old", "links": [{"path": "config/opencode/skills/foo", "target": "$CONFIG/catalog/skills/foo"}], "files": [{"path": "config/opencode/AGENTS.md", "hash": "sha256:f06035e1c8efe836f95ef6287060ff940639c2ba63a572588174e6d6af74f4a7"}, {"path": "config/opencode/agents/plain.md", "hash": "sha256:73cb3858a687a8494ca3323053016282f3dad39d42cf62ca4e79dda2aac7d9ac"}, {"path": "config/opencode/service.json", "hash": "sha256:eb02d34487ad9f05859fdf900d4f4086c54b4d99a8781c4aab7ab4ff58012b56"}], "entries": [{"path": "config/opencode/opencode.json", "key": ["mcp", "servers", "old"], "hash": "sha256:6bbda5c5c30470a4c0c5331dd042eb3c13566dafa93f2b4583cd950b3f89b0f2"}, {"path": "config/opencode/opencode.json", "key": ["model"], "hash": "sha256:242dbbf670c011d544cda19dacb3c55bfe51a769e1cc083b365e792538ceb90e", "setting": true}]}` + "\n",
 			},
-			commands: [][]string{{"apply", "--allow-teardown"}},
+			commands: [][]string{{"check"}, {"plan"}, {"apply"}},
 		},
 		{
-			name: "renaming a harness file hands its links over to the new harness",
+			name: "harness file that comes back resumes from its kept rollout record",
 			config: map[string]string{
-				"harnesses/claude-new.yaml":   "runtime: claude\ndir: ~/.claude-test\nskills: [foo]\n",
+				"harnesses/claude-test.yaml":  "runtime: claude\ndir: ~/.claude-test\nskills: [foo]\n",
 				"catalog/skills/foo/SKILL.md": "foo\n",
 			},
 			home: map[string]string{
@@ -1280,35 +1134,128 @@ func TestRollout(t *testing.T) {
 				".claude-test/skills/bar":                        "-> $CONFIG/catalog/skills/bar",
 				".local/state/harnessy/records/claude-test.json": `{"dir": "$HOME/.claude-test", "links": [{"path": "skills/bar", "target": "$CONFIG/catalog/skills/bar"}, {"path": "skills/foo", "target": "$CONFIG/catalog/skills/foo"}]}` + "\n",
 			},
-			commands: [][]string{{"apply", "--allow-teardown"}},
+			commands: [][]string{{"plan"}, {"apply"}},
 		},
 		{
-			name: "teardown answer is not case-sensitive",
+			name: "renaming a claude harness file adopts its identical links and mcp entries",
+			config: map[string]string{
+				"harnesses/claude-new.yaml":   "runtime: claude\ndir: ~/.claude-test\nskills: [foo]\nmcp: [old]\n",
+				"catalog/skills/foo/SKILL.md": "foo\n",
+				"catalog/mcp.yaml":            "old:\n  type: stdio\n  command: old-mcp\n",
+			},
+			home: map[string]string{
+				".claude-test/.claude.json":                      `{"mcpServers": {"old": {"type": "stdio", "command": "old-mcp"}}}` + "\n",
+				".claude-test/skills/foo":                        "-> $CONFIG/catalog/skills/foo",
+				".claude-test/skills/bar":                        "-> $CONFIG/catalog/skills/bar",
+				".local/state/harnessy/records/claude-test.json": `{"dir": "$HOME/.claude-test", "links": [{"path": "skills/bar", "target": "$CONFIG/catalog/skills/bar"}, {"path": "skills/foo", "target": "$CONFIG/catalog/skills/foo"}], "entries": [{"path": ".claude.json", "key": ["mcpServers", "old"], "hash": "sha256:59fae2dfa2db05ad7e62f8a9e33643c359f1411bebefe88bce66d6f80f036a32"}]}` + "\n",
+			},
+			commands: [][]string{{"plan"}, {"apply"}},
+		},
+		{
+			name: "renaming a codex harness file adopts its identical agent files and mcp entries",
+			config: map[string]string{
+				"harnesses/codex-new.yaml": "runtime: codex\ndir: ~/.codex-test\nagents: [plain]\nmcp: [old]\n",
+				"catalog/agents/plain.md":  "---\nname: plain\ndescription: Plain\n---\nDo it.\n",
+				"catalog/mcp.yaml":         "old:\n  type: stdio\n  command: old-mcp\n",
+			},
+			home: map[string]string{
+				".codex-test/config.toml":                       "[mcp_servers.old]\ncommand = \"old-mcp\"\n",
+				".codex-test/agents/plain.toml":                 "name = 'plain'\ndescription = 'Plain'\ndeveloper_instructions = \"\"\"\nDo it.\n\"\"\"\n",
+				".codex-test/agents/other.toml":                 "x\n",
+				".local/state/harnessy/records/codex-test.json": `{"dir": "$HOME/.codex-test", "files": [{"path": "agents/other.toml", "hash": "sha256:73cb3858a687a8494ca3323053016282f3dad39d42cf62ca4e79dda2aac7d9ac"}, {"path": "agents/plain.toml", "hash": "sha256:678265ec9d5e300d059d101db1fca892aeac369699274527bdb7644e1b15a315"}], "entries": [{"path": "config.toml", "key": ["mcp_servers", "old"], "hash": "sha256:775fb88679a5ab920bedbe3c61a9225a3d9c406fe35c3f16c0f5150b099a4f4c"}]}` + "\n",
+			},
+			commands: [][]string{{"plan"}, {"apply"}},
+		},
+		{
+			name: "renaming an opencode harness file adopts its identical links and mcp entries",
+			config: map[string]string{
+				"harnesses/opencode-new.yaml": "runtime: opencode\ndir: ~/.opencode-test\nskills: [foo]\nmcp: [old]\n",
+				"catalog/skills/foo/SKILL.md": "foo\n",
+				"catalog/mcp.yaml":            "old:\n  type: stdio\n  command: old-mcp\n",
+			},
+			home: map[string]string{
+				".opencode-test/config/opencode/opencode.json":     `{"mcp": {"servers": {"old": {"type": "local", "command": ["old-mcp"]}}}}` + "\n",
+				".opencode-test/config/opencode/skills/foo":        "-> $CONFIG/catalog/skills/foo",
+				".local/state/harnessy/records/opencode-test.json": `{"dir": "$HOME/.opencode-test", "links": [{"path": "config/opencode/skills/foo", "target": "$CONFIG/catalog/skills/foo"}], "entries": [{"path": "config/opencode/opencode.json", "key": ["mcp", "servers", "old"], "hash": "sha256:6bbda5c5c30470a4c0c5331dd042eb3c13566dafa93f2b4583cd950b3f89b0f2"}]}` + "\n",
+			},
+			commands: [][]string{{"plan"}, {"apply"}},
+		},
+		{
+			name: "renaming a harness file stops the rollout on an owned agent file that differs",
+			config: map[string]string{
+				"harnesses/codex-new.yaml": "runtime: codex\ndir: ~/.codex-test\nagents: [plain]\n",
+				"catalog/agents/plain.md":  "---\nname: plain\ndescription: Plain\n---\nDo it.\n",
+			},
+			home: map[string]string{
+				".codex-test/agents/plain.toml":                 "x\n",
+				".local/state/harnessy/records/codex-test.json": `{"dir": "$HOME/.codex-test", "files": [{"path": "agents/plain.toml", "hash": "sha256:73cb3858a687a8494ca3323053016282f3dad39d42cf62ca4e79dda2aac7d9ac"}]}` + "\n",
+			},
+			commands: [][]string{{"plan"}, {"apply"}},
+		},
+		{
+			name: "harness whose rollout record another config dir owns is refused",
+			config: map[string]string{
+				"harnesses/claude-test.yaml":  "runtime: claude\ndir: ~/.claude-scratch\nskills: [foo]\n",
+				"catalog/skills/foo/SKILL.md": "foo\n",
+			},
+			home: map[string]string{
+				".claude-real/skills/foo":                        "-> $HOME/real-config/catalog/skills/foo",
+				".local/state/harnessy/records/claude-test.json": `{"configDir": "$HOME/real-config", "dir": "$HOME/.claude-real", "links": [{"path": "skills/foo", "target": "$HOME/real-config/catalog/skills/foo"}]}` + "\n",
+			},
+			commands: [][]string{{"plan"}, {"apply"}},
+		},
+		{
+			name: "harness in the dir of a harness another config dir owns is refused",
+			config: map[string]string{
+				"harnesses/claude-scratch.yaml": "runtime: claude\ndir: ~/.claude-real\nskills: [foo]\n",
+				"catalog/skills/foo/SKILL.md":   "foo\n",
+			},
+			home: map[string]string{
+				".claude-real/skills/foo":                        "-> $CONFIG/catalog/skills/foo",
+				".local/state/harnessy/records/claude-real.json": `{"configDir": "$HOME/real-config", "dir": "$HOME/.claude-real", "links": [{"path": "skills/foo", "target": "$CONFIG/catalog/skills/foo"}]}` + "\n",
+			},
+			commands: [][]string{{"plan"}, {"apply"}},
+		},
+		{
+			name: "config dir reached through another path owns its rollout records",
+			config: map[string]string{
+				"harnesses/claude-test.yaml":  "runtime: claude\ndir: ~/.claude-test\nskills: [foo]\n",
+				"catalog/skills/foo/SKILL.md": "foo\n",
+			},
+			home: map[string]string{
+				"config-link":             "-> $CONFIG",
+				".claude-test/skills/foo": "-> $CONFIG/catalog/skills/foo",
+				".local/state/harnessy/records/claude-test.json": `{"configDir": "$HOME/config-link", "dir": "$HOME/.claude-test", "links": [{"path": "skills/foo", "target": "$CONFIG/catalog/skills/foo"}]}` + "\n",
+			},
+			commands: [][]string{{"plan"}},
+		},
+		{
+			name: "rollout record with a relative config dir is rejected",
 			config: map[string]string{
 				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\n",
 			},
 			home: map[string]string{
-				".claude-old/skills/foo":                        "-> $CONFIG/catalog/skills/foo",
-				".local/state/harnessy/records/claude-old.json": `{"dir": "$HOME/.claude-old", "links": [{"path": "skills/foo", "target": "$CONFIG/catalog/skills/foo"}]}` + "\n",
+				".local/state/harnessy/records/claude-test.json": `{"configDir": "config", "dir": "$HOME/.claude-test"}` + "\n",
 			},
-			stdin:    "Yes\n",
-			commands: [][]string{{"apply"}},
+			commands: [][]string{{"plan"}},
 		},
 		{
-			name: "teardown answer from a file that is not a terminal is refused",
+			name: "moving a harness dir within the config dir that owns its record removes owned links from the old dir",
 			config: map[string]string{
-				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\n",
+				"harnesses/claude-test.yaml":  "runtime: claude\ndir: ~/.claude-test\nskills: [foo]\n",
+				"catalog/skills/foo/SKILL.md": "foo\n",
 			},
 			home: map[string]string{
-				".claude-old/skills/foo":                        "-> $CONFIG/catalog/skills/foo",
-				".local/state/harnessy/records/claude-old.json": `{"dir": "$HOME/.claude-old", "links": [{"path": "skills/foo", "target": "$CONFIG/catalog/skills/foo"}]}` + "\n",
+				".claude-old/skills/foo":                         "-> $CONFIG/catalog/skills/foo",
+				".local/state/harnessy/records/claude-test.json": `{"configDir": "$CONFIG", "dir": "$HOME/.claude-old", "links": [{"path": "skills/foo", "target": "$CONFIG/catalog/skills/foo"}]}` + "\n",
 			},
-			stdin:     "y\n",
-			stdinFile: true,
-			commands:  [][]string{{"apply"}},
+			commands: [][]string{{"plan"}, {"apply"}},
 		},
 		{
 			name: "rollout record with a link path outside the harness dir is rejected",
+			config: map[string]string{
+				"harnesses/claude-old.yaml": "runtime: claude\ndir: ~/.claude-old\n",
+			},
 			home: map[string]string{
 				".local/state/harnessy/records/claude-old.json": `{"dir": "$HOME/.claude-old", "links": [{"path": "../x", "target": "$CONFIG/catalog/skills/foo"}]}` + "\n",
 			},
@@ -1316,6 +1263,9 @@ func TestRollout(t *testing.T) {
 		},
 		{
 			name: "rollout record with a relative dir is rejected",
+			config: map[string]string{
+				"harnesses/claude-old.yaml": "runtime: claude\ndir: ~/.claude-old\n",
+			},
 			home: map[string]string{
 				".local/state/harnessy/records/claude-old.json": `{"dir": ".claude-old", "links": [{"path": "skills/foo", "target": "$CONFIG/catalog/skills/foo"}]}` + "\n",
 			},
@@ -1345,14 +1295,6 @@ func TestRollout(t *testing.T) {
 			commands: [][]string{{"plan"}, {"apply"}},
 		},
 		{
-			name: "teardown of an owned link changed since the last rollout stops the rollout",
-			home: map[string]string{
-				".claude-old/skills/foo":                        "-> $HOME/elsewhere",
-				".local/state/harnessy/records/claude-old.json": `{"dir": "$HOME/.claude-old", "links": [{"path": "skills/foo", "target": "$CONFIG/catalog/skills/foo"}]}` + "\n",
-			},
-			commands: [][]string{{"apply", "--allow-teardown"}},
-		},
-		{
 			name: "two harnesses sharing a dir are rejected",
 			config: map[string]string{
 				"harnesses/a.yaml": "runtime: claude\ndir: ~/.claude-test\n",
@@ -1376,8 +1318,6 @@ func TestRollout(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			s.stdin = tt.stdin
-			s.stdinFile = tt.stdinFile
 			var out strings.Builder
 			for _, args := range tt.commands {
 				out.WriteString(s.run(args...))

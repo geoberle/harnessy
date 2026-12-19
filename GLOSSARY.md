@@ -2,7 +2,7 @@
 
 **Runtime**: An agent application: Claude Code, Codex or OpenCode. Harnessy knows a fixed set of runtimes.
 
-**Harness**: One isolated instance of a runtime, bound to its own config dir (e.g. claude-personal, enmass, codex). It is declared by a harness file, and the file's presence on a machine creates the harness. Removing the file tears the harness down.
+**Harness**: One isolated instance of a runtime, bound to its own config dir (e.g. claude-personal, enmass, codex). It is declared by a harness file, and the file's presence on a machine creates the harness. Without the file, Harnessy forgets the harness and removes nothing from it.
 
 **Agent**: A subagent definition (e.g. david, steve) that a harness can reference. It never means a harness or a runtime.
 
@@ -20,5 +20,3 @@ _Avoid_: install (plugins are never installed)
 **Rollout**: Bringing every harness on the machine in line with its declaration: installing what is declared and removing what no longer is.
 
 **Rollout record**: What Harnessy last rolled out to a harness. It is the only basis for removing things from a harness.
-
-**Teardown**: Removing everything the rollout record of a harness lists, then the record itself, once its harness file is gone. It needs confirmation and leaves the harness dir and anything Harnessy does not own.

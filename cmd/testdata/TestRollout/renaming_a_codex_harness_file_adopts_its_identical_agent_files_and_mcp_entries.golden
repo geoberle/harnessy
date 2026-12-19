@@ -1,0 +1,49 @@
+$ harnessy plan
+harness codex-new: runtime codex, dir $HOME/.codex-test
+  adopt file agents/plain.toml
+  adopt entry mcp_servers.old in config.toml
+$ harnessy apply
+harness codex-new: runtime codex, dir $HOME/.codex-test
+  adopt file agents/plain.toml
+  adopt entry mcp_servers.old in config.toml
+--- home
+.codex-test/ 0755
+.codex-test/agents/ 0755
+.codex-test/agents/other.toml 0644
+  | x
+.codex-test/agents/plain.toml 0644
+  | name = 'plain'
+  | description = 'Plain'
+  | developer_instructions = """
+  | Do it.
+  | """
+.codex-test/config.toml 0644
+  | [mcp_servers.old]
+  | command = "old-mcp"
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
+.local/state/harnessy/records/ 0755
+.local/state/harnessy/records/codex-new.json 0600
+  | {
+  |   "configDir": "$CONFIG",
+  |   "dir": "$HOME/.codex-test",
+  |   "files": [
+  |     {
+  |       "path": "agents/plain.toml",
+  |       "hash": "sha256:678265ec9d5e300d059d101db1fca892aeac369699274527bdb7644e1b15a315"
+  |     }
+  |   ],
+  |   "entries": [
+  |     {
+  |       "path": "config.toml",
+  |       "key": [
+  |         "mcp_servers",
+  |         "old"
+  |       ],
+  |       "hash": "sha256:775fb88679a5ab920bedbe3c61a9225a3d9c406fe35c3f16c0f5150b099a4f4c"
+  |     }
+  |   ]
+  | }
+.local/state/harnessy/records/codex-test.json 0644
+  | {"dir": "$HOME/.codex-test", "files": [{"path": "agents/other.toml", "hash": "sha256:73cb3858a687a8494ca3323053016282f3dad39d42cf62ca4e79dda2aac7d9ac"}, {"path": "agents/plain.toml", "hash": "sha256:678265ec9d5e300d059d101db1fca892aeac369699274527bdb7644e1b15a315"}], "entries": [{"path": "config.toml", "key": ["mcp_servers", "old"], "hash": "sha256:775fb88679a5ab920bedbe3c61a9225a3d9c406fe35c3f16c0f5150b099a4f4c"}]}

@@ -1,9 +1,9 @@
-$ harnessy apply --allow-teardown
-harness claude-new: runtime claude, dir $HOME/.claude-test
-  adopt link skills/foo -> $CONFIG/catalog/skills/foo
-harness claude-test: tear down, dir $HOME/.claude-test
+$ harnessy plan
+harness claude-test: runtime claude, dir $HOME/.claude-test
   remove link skills/bar -> $CONFIG/catalog/skills/bar
-  delete rollout record
+$ harnessy apply
+harness claude-test: runtime claude, dir $HOME/.claude-test
+  remove link skills/bar -> $CONFIG/catalog/skills/bar
 --- home
 .claude-test/ 0755
 .claude-test/skills/ 0755
@@ -12,8 +12,9 @@ harness claude-test: tear down, dir $HOME/.claude-test
 .local/state/ 0755
 .local/state/harnessy/ 0755
 .local/state/harnessy/records/ 0755
-.local/state/harnessy/records/claude-new.json 0600
+.local/state/harnessy/records/claude-test.json 0600
   | {
+  |   "configDir": "$CONFIG",
   |   "dir": "$HOME/.claude-test",
   |   "links": [
   |     {

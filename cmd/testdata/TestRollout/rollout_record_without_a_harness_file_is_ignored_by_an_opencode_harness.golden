@@ -1,0 +1,26 @@
+$ harnessy check
+$ harnessy plan
+no harnesses
+$ harnessy apply
+no harnesses
+--- home
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
+.local/state/harnessy/records/ 0755
+.local/state/harnessy/records/opencode-old.json 0644
+  | {"dir": "$HOME/.opencode-old", "links": [{"path": "config/opencode/skills/foo", "target": "$CONFIG/catalog/skills/foo"}], "files": [{"path": "config/opencode/AGENTS.md", "hash": "sha256:f06035e1c8efe836f95ef6287060ff940639c2ba63a572588174e6d6af74f4a7"}, {"path": "config/opencode/agents/plain.md", "hash": "sha256:73cb3858a687a8494ca3323053016282f3dad39d42cf62ca4e79dda2aac7d9ac"}, {"path": "config/opencode/service.json", "hash": "sha256:eb02d34487ad9f05859fdf900d4f4086c54b4d99a8781c4aab7ab4ff58012b56"}], "entries": [{"path": "config/opencode/opencode.json", "key": ["mcp", "servers", "old"], "hash": "sha256:6bbda5c5c30470a4c0c5331dd042eb3c13566dafa93f2b4583cd950b3f89b0f2"}, {"path": "config/opencode/opencode.json", "key": ["model"], "hash": "sha256:242dbbf670c011d544cda19dacb3c55bfe51a769e1cc083b365e792538ceb90e", "setting": true}]}
+.opencode-old/ 0755
+.opencode-old/config/ 0755
+.opencode-old/config/opencode/ 0755
+.opencode-old/config/opencode/AGENTS.md 0644
+  | Be concise.
+.opencode-old/config/opencode/agents/ 0755
+.opencode-old/config/opencode/agents/plain.md 0644
+  | x
+.opencode-old/config/opencode/opencode.json 0644
+  | {"$schema": "https://opencode.ai/config.json", "mcp": {"servers": {"old": {"type": "local", "command": ["old-mcp"]}}}, "model": "opus"}
+.opencode-old/config/opencode/service.json 0644
+  | {"disabled":true}
+.opencode-old/config/opencode/skills/ 0755
+.opencode-old/config/opencode/skills/foo -> $CONFIG/catalog/skills/foo

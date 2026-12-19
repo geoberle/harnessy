@@ -21,20 +21,14 @@ var update = flag.Bool("update", false, "regenerate golden fixtures")
 
 // sandbox runs the harnessy CLI in-process against throwaway dirs: a temp
 // home (harness dirs, state and cache live below it), a temp config dir
-// whose files may refer to both as $HOME and $CONFIG, and injected stdin,
-// stdout and stderr. HOME and HARNESSY_CONFIG point at them, so nothing
+// whose files may refer to both as $HOME and $CONFIG, and injected stdout
+// and stderr. HOME and HARNESSY_CONFIG point at them, so nothing
 // reaches the real user dirs. Git reads no global or system config. An
 // optional upstream repo serves as a source over file://.
 type sandbox struct {
 	t      *testing.T
 	home   string
 	config string
-	// stdin is what each command reads; empty stands for a non-interactive
-	// run.
-	stdin string
-	// stdinFile delivers stdin through a regular file, as a redirect from a
-	// file or a pipe from automation would, instead of an in-memory reader.
-	stdinFile bool
 	// repo is the upstream repo dir, and commits its commit SHAs in order.
 	repo    string
 	commits []string
@@ -194,32 +188,12 @@ func (s *sandbox) run(args ...string) string {
 	command := cmd.NewCommand()
 	var out bytes.Buffer
 	command.SetArgs(args)
-	command.SetIn(strings.NewReader(s.stdin))
-	if s.stdinFile {
-		path := filepath.Join(s.t.TempDir(), "stdin")
-		if err := os.WriteFile(path, []byte(s.stdin), 0644); err != nil {
-			s.t.Fatal(err)
-		}
-		file, err := os.Open(path)
-		if err != nil {
-			s.t.Fatal(err)
-		}
-		defer file.Close()
-		command.SetIn(file)
-	}
 	command.SetOut(&out)
 	command.SetErr(&out)
 	if err := command.ExecuteContext(context.Background()); err != nil {
 		fmt.Fprintf(&out, "error: %v\n", err)
 	}
-	prompt := "$ harnessy " + strings.Join(args, " ")
-	switch {
-	case s.stdinFile:
-		prompt += fmt.Sprintf(" < file(%q)", s.stdin)
-	case len(s.stdin) > 0:
-		prompt += fmt.Sprintf(" <<< %q", s.stdin)
-	}
-	return s.normalize(fmt.Sprintf("%s\n%s", prompt, out.String()))
+	return s.normalize(fmt.Sprintf("$ harnessy %s\n%s", strings.Join(args, " "), out.String()))
 }
 
 func (s *sandbox) normalize(text string) string {

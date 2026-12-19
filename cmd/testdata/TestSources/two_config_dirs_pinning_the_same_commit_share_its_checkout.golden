@@ -2,20 +2,14 @@ $ harnessy apply
 harness claude-test: runtime claude, dir $HOME/.claude-test
   create dir
   create link skills/foo -> $HOME/.cache/harnessy/sources/$KEY/$COMMIT0/skills/foo
-$ harnessy apply --config $HOME/other-config --allow-teardown
+$ harnessy apply --config $HOME/other-config
 harness claude-other: runtime claude, dir $HOME/.claude-other
   create dir
   create link skills/bar -> $HOME/.cache/harnessy/sources/$KEY/$COMMIT0/skills/bar
-harness claude-test: tear down, dir $HOME/.claude-test
-  remove link skills/foo -> $HOME/.cache/harnessy/sources/$KEY/$COMMIT0/skills/foo
-  delete rollout record
 $ rm-upstream
-$ harnessy apply --allow-teardown
-harness claude-other: tear down, dir $HOME/.claude-other
-  remove link skills/bar -> $HOME/.cache/harnessy/sources/$KEY/$COMMIT0/skills/bar
-  delete rollout record
+$ harnessy apply
 harness claude-test: runtime claude, dir $HOME/.claude-test
-  create link skills/foo -> $HOME/.cache/harnessy/sources/$KEY/$COMMIT0/skills/foo
+  no changes
 --- home
 .cache/ 0755
 .cache/harnessy/ 0755
@@ -32,6 +26,7 @@ harness claude-test: runtime claude, dir $HOME/.claude-test
   | foo
 .claude-other/ 0755
 .claude-other/skills/ 0755
+.claude-other/skills/bar -> $HOME/.cache/harnessy/sources/$KEY/$COMMIT0/skills/bar
 .claude-test/ 0755
 .claude-test/skills/ 0755
 .claude-test/skills/foo -> $HOME/.cache/harnessy/sources/$KEY/$COMMIT0/skills/foo
@@ -39,8 +34,20 @@ harness claude-test: runtime claude, dir $HOME/.claude-test
 .local/state/ 0755
 .local/state/harnessy/ 0755
 .local/state/harnessy/records/ 0755
+.local/state/harnessy/records/claude-other.json 0600
+  | {
+  |   "configDir": "$HOME/other-config",
+  |   "dir": "$HOME/.claude-other",
+  |   "links": [
+  |     {
+  |       "path": "skills/bar",
+  |       "target": "$HOME/.cache/harnessy/sources/$KEY/$COMMIT0/skills/bar"
+  |     }
+  |   ]
+  | }
 .local/state/harnessy/records/claude-test.json 0600
   | {
+  |   "configDir": "$CONFIG",
   |   "dir": "$HOME/.claude-test",
   |   "links": [
   |     {

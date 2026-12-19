@@ -10,7 +10,8 @@ import (
 // in the test and fetched over file://. Each case compares the command
 // output plus the resulting home tree, cache included, with a golden
 // fixture. The pseudo-command "rm-upstream" deletes the upstream repo, so
-// later commands run offline. The home may hold a second config dir.
+// later commands run offline, and "reconfigure" writes the next entry of
+// reconfigure into the config dir. The home may hold a second config dir.
 func TestSources(t *testing.T) {
 	for _, tt := range []struct {
 		name string
@@ -22,6 +23,9 @@ func TestSources(t *testing.T) {
 		executables []string
 		config      map[string]string
 		home        map[string]string
+		// reconfigure holds the config dir files each "reconfigure" writes,
+		// in order; placeholders are expanded.
+		reconfigure []map[string]string
 		// env overrides environment variables; placeholders are expanded.
 		env      map[string]string
 		commands [][]string
@@ -177,7 +181,7 @@ func TestSources(t *testing.T) {
 			commands: [][]string{{"apply"}},
 		},
 		{
-			// Rollout records are per machine, so each config dir tears down
+			// Rollout records are per machine, and each config dir ignores
 			// the other's harness; the offline apply that follows only works
 			// if the checkout kept foo when it was fetched again for bar.
 			name: "two config dirs pinning the same commit share its checkout",
@@ -195,7 +199,7 @@ func TestSources(t *testing.T) {
 				"other-config/catalog/sources.yaml":        "sources:\n- repo: file://$REPO\n  ref: $COMMIT0\n  paths:\n  - path: skills/bar\n",
 				"other-config/harnessy.lock":               "sources:\n- repo: file://$REPO\n  ref: $COMMIT0\n  commit: $COMMIT0\n  paths:\n    skills/bar: sha256:fb8d0dc93147af691b798f66392f03f4632f9221e53711949fad85d8426673aa\n",
 			},
-			commands: [][]string{{"apply"}, {"apply", "--config", "$HOME/other-config", "--allow-teardown"}, {"rm-upstream"}, {"apply", "--allow-teardown"}},
+			commands: [][]string{{"apply"}, {"apply", "--config", "$HOME/other-config"}, {"rm-upstream"}, {"apply"}},
 		},
 		{
 			name: "symlink inside the skill dir is hashed by its target",
@@ -387,8 +391,8 @@ func TestSources(t *testing.T) {
 			commands: [][]string{{"apply"}},
 		},
 		{
-			// The other config dir pins the next commit for the same harness,
-			// as an update of the lock would.
+			// Reconfiguring pins the next commit, as an update of the lock
+			// would.
 			name: "new source commit refreshes the copies of a skill in the skills dir at the repo root",
 			upstream: []map[string]string{
 				{"skills/foo/SKILL.md": "Run ${CLAUDE_PLUGIN_ROOT}/skills/foo/run.sh.\n", "skills/foo/run.sh": "#!/bin/sh\necho v1\n"},
@@ -400,12 +404,11 @@ func TestSources(t *testing.T) {
 				"catalog/sources.yaml":       "sources:\n- repo: file://$REPO\n  ref: $COMMIT0\n  paths:\n  - path: skills/foo\n",
 				"harnessy.lock":              "sources:\n- repo: file://$REPO\n  ref: $COMMIT0\n  commit: $COMMIT0\n  paths:\n    skills/foo: sha256:c926b6a36442cb3a90339e45c9044f59e37fa2b4823d41dfe22537a94753f22b\n",
 			},
-			home: map[string]string{
-				"other-config/harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nskills: [foo]\n",
-				"other-config/catalog/sources.yaml":       "sources:\n- repo: file://$REPO\n  ref: $COMMIT1\n  paths:\n  - path: skills/foo\n",
-				"other-config/harnessy.lock":              "sources:\n- repo: file://$REPO\n  ref: $COMMIT1\n  commit: $COMMIT1\n  paths:\n    skills/foo: sha256:a61c2405e6850ed007f5324684e03624a44ed22be8f3733e1594686d2d9b2731\n",
-			},
-			commands: [][]string{{"apply"}, {"apply", "--config", "$HOME/other-config"}},
+			reconfigure: []map[string]string{{
+				"catalog/sources.yaml": "sources:\n- repo: file://$REPO\n  ref: $COMMIT1\n  paths:\n  - path: skills/foo\n",
+				"harnessy.lock":        "sources:\n- repo: file://$REPO\n  ref: $COMMIT1\n  commit: $COMMIT1\n  paths:\n    skills/foo: sha256:a61c2405e6850ed007f5324684e03624a44ed22be8f3733e1594686d2d9b2731\n",
+			}},
+			commands: [][]string{{"apply"}, {"reconfigure"}, {"apply"}},
 		},
 		{
 			name: "link becomes a copy once the skill uses CLAUDE_PLUGIN_ROOT and a link again once it no longer does",
@@ -418,12 +421,17 @@ func TestSources(t *testing.T) {
 				"catalog/sources.yaml":       "sources:\n- repo: file://$REPO\n  ref: $COMMIT0\n  paths:\n  - path: skills/foo\n",
 				"harnessy.lock":              "sources:\n- repo: file://$REPO\n  ref: $COMMIT0\n  commit: $COMMIT0\n  paths:\n    skills/foo: sha256:56e01dff5a10bcbb82b5792c6a707e9410b40f6a5953e476681b3693ec0553c7\n",
 			},
-			home: map[string]string{
-				"other-config/harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nskills: [foo]\n",
-				"other-config/catalog/sources.yaml":       "sources:\n- repo: file://$REPO\n  ref: $COMMIT1\n  paths:\n  - path: skills/foo\n",
-				"other-config/harnessy.lock":              "sources:\n- repo: file://$REPO\n  ref: $COMMIT1\n  commit: $COMMIT1\n  paths:\n    skills/foo: sha256:9660f5617ef8ca3fe87cdd20dde3053a9adec5dea2c51505431ab0917f946244\n",
+			reconfigure: []map[string]string{
+				{
+					"catalog/sources.yaml": "sources:\n- repo: file://$REPO\n  ref: $COMMIT1\n  paths:\n  - path: skills/foo\n",
+					"harnessy.lock":        "sources:\n- repo: file://$REPO\n  ref: $COMMIT1\n  commit: $COMMIT1\n  paths:\n    skills/foo: sha256:9660f5617ef8ca3fe87cdd20dde3053a9adec5dea2c51505431ab0917f946244\n",
+				},
+				{
+					"catalog/sources.yaml": "sources:\n- repo: file://$REPO\n  ref: $COMMIT0\n  paths:\n  - path: skills/foo\n",
+					"harnessy.lock":        "sources:\n- repo: file://$REPO\n  ref: $COMMIT0\n  commit: $COMMIT0\n  paths:\n    skills/foo: sha256:56e01dff5a10bcbb82b5792c6a707e9410b40f6a5953e476681b3693ec0553c7\n",
+				},
 			},
-			commands: [][]string{{"apply"}, {"apply", "--config", "$HOME/other-config"}, {"apply", "-v", "1"}},
+			commands: [][]string{{"apply"}, {"reconfigure"}, {"apply"}, {"reconfigure"}, {"apply", "-v", "1"}},
 		},
 		{
 			name: "dropping a rewritten skill removes its copy and dir",
@@ -435,25 +443,10 @@ func TestSources(t *testing.T) {
 				"catalog/sources.yaml":       "sources:\n- repo: file://$REPO\n  ref: $COMMIT0\n  paths:\n  - path: skills/foo\n",
 				"harnessy.lock":              "sources:\n- repo: file://$REPO\n  ref: $COMMIT0\n  commit: $COMMIT0\n  paths:\n    skills/foo: sha256:9660f5617ef8ca3fe87cdd20dde3053a9adec5dea2c51505431ab0917f946244\n",
 			},
-			home: map[string]string{
-				"other-config/harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\n",
-			},
-			commands: [][]string{{"apply"}, {"apply", "--config", "$HOME/other-config"}},
-		},
-		{
-			name: "teardown removes the copy of a rewritten skill and its dir",
-			upstream: []map[string]string{
-				{"skills/foo/SKILL.md": "Read ${CLAUDE_PLUGIN_ROOT}/skills/foo/ref/notes.md.\n", "skills/foo/ref/notes.md": "notes\n"},
-			},
-			config: map[string]string{
-				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nskills: [foo]\n",
-				"catalog/sources.yaml":       "sources:\n- repo: file://$REPO\n  ref: $COMMIT0\n  paths:\n  - path: skills/foo\n",
-				"harnessy.lock":              "sources:\n- repo: file://$REPO\n  ref: $COMMIT0\n  commit: $COMMIT0\n  paths:\n    skills/foo: sha256:9660f5617ef8ca3fe87cdd20dde3053a9adec5dea2c51505431ab0917f946244\n",
-			},
-			home: map[string]string{
-				"other-config/catalog/bundles.yaml": "",
-			},
-			commands: [][]string{{"apply"}, {"apply", "--config", "$HOME/other-config", "--allow-teardown"}},
+			reconfigure: []map[string]string{{
+				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\n",
+			}},
+			commands: [][]string{{"apply"}, {"reconfigure"}, {"apply"}},
 		},
 		{
 			name: "copy edited since the last rollout stops apply",
@@ -569,6 +562,12 @@ func TestSources(t *testing.T) {
 						t.Fatal(err)
 					}
 					out.WriteString("$ rm-upstream\n")
+					continue
+				}
+				if len(args) == 1 && args[0] == "reconfigure" {
+					s.configure(tt.reconfigure[0])
+					tt.reconfigure = tt.reconfigure[1:]
+					out.WriteString("$ reconfigure\n")
 					continue
 				}
 				var expanded []string

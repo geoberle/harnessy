@@ -29,10 +29,6 @@ type Plan struct {
 // Harness is the planned rollout of one harness.
 type Harness struct {
 	config.Harness
-	// Teardown is set when the harness has a rollout record but no harness
-	// file: its operations remove what the record lists, and the record is
-	// deleted instead of stored.
-	Teardown bool
 	// CreateDir is set when the harness dir does not exist yet.
 	CreateDir bool
 	// PreviousDir is the dir of the last rollout when the harness dir moved
@@ -128,97 +124,53 @@ type DirOp struct {
 }
 
 // Make plans the rollout of every harness in cfg, keeping rollout records
-// under stateDir.
-func Make(cfg config.Config, stateDir string) (Plan, error) {
+// under stateDir. configDir owns the records the plan stores; a rollout
+// record without a harness file is ignored, except that no harness may
+// share a dir with one another config dir owns.
+func Make(cfg config.Config, configDir, stateDir string) (Plan, error) {
+	recordPaths, err := filepath.Glob(filepath.Join(stateDir, "records", "*.json"))
+	if err != nil {
+		return Plan{}, err
+	}
 	var p Plan
 	for _, harness := range cfg.Harnesses {
-		planned, err := makeHarness(harness, cfg.Catalog, stateDir)
+		if err := checkForeignDir(harness, recordPaths, configDir); err != nil {
+			return Plan{}, fmt.Errorf("harness %s: %w", harness.Name, err)
+		}
+		planned, err := makeHarness(harness, cfg.Catalog, configDir, stateDir)
 		if err != nil {
 			return Plan{}, fmt.Errorf("harness %s: %w", harness.Name, err)
 		}
 		p.Harnesses = append(p.Harnesses, planned)
 	}
-	records, err := filepath.Glob(filepath.Join(stateDir, "records", "*.json"))
-	if err != nil {
-		return Plan{}, err
-	}
-	for _, recordPath := range records {
-		name := strings.TrimSuffix(filepath.Base(recordPath), ".json")
-		if slices.ContainsFunc(cfg.Harnesses, func(harness config.Harness) bool { return harness.Name == name }) {
-			continue
-		}
-		planned, err := makeTeardown(name, recordPath)
-		if err != nil {
-			return Plan{}, fmt.Errorf("harness %s: %w", name, err)
-		}
-		p.Harnesses = append(p.Harnesses, planned)
-	}
 	slices.SortFunc(p.Harnesses, func(a, b Harness) int { return strings.Compare(a.Name, b.Name) })
-	// A link or file another harness now declares in the same dir, as
-	// after a harness file was renamed, is handed over: that harness adopts
-	// or keeps it, so it is neither removed nor forgotten here.
-	for i := range p.Harnesses {
-		removing := &p.Harnesses[i]
-		for _, other := range p.Harnesses {
-			if other.Name == removing.Name || other.Teardown || other.Dir != removing.RemoveDir() {
-				continue
-			}
-			removing.Ops = slices.DeleteFunc(removing.Ops, func(op Op) bool {
-				return (op.Kind == Remove || op.Kind == Forget) && slices.Contains(other.Record.Links, op.Link)
-			})
-			removing.FileOps = slices.DeleteFunc(removing.FileOps, func(op FileOp) bool {
-				return (op.Kind == Remove || op.Kind == Forget) && slices.Contains(other.Record.Files, FileRecord{Path: op.Path, Hash: op.Hash})
-			})
-			removing.EntryOps = slices.DeleteFunc(removing.EntryOps, func(op EntryOp) bool {
-				return (op.Kind == Remove || op.Kind == Forget) && slices.ContainsFunc(other.Record.Entries, func(entry EntryRecord) bool { return sameEntry(entry, op.Entry) })
-			})
-			removing.DirOps = slices.DeleteFunc(removing.DirOps, func(op DirOp) bool {
-				return slices.Contains(other.Record.CopyDirs, op.Path)
-			})
-		}
-	}
 	return p, nil
 }
 
-// makeTeardown plans removing everything the rollout record of a harness
-// without harness file lists, and then the record itself. The harness dir
-// and anything Harnessy does not own stay.
-func makeTeardown(name, recordPath string) (Harness, error) {
-	record, err := loadRecord(recordPath)
-	if err != nil {
-		return Harness{}, fmt.Errorf("rollout record %s: %w", recordPath, err)
+// checkForeignDir refuses a harness whose dir is the dir of another
+// harness's rollout record that another config dir owns, so that a scratch
+// config never adopts or removes what the real one rolled out.
+func checkForeignDir(harness config.Harness, recordPaths []string, configDir string) error {
+	for _, recordPath := range recordPaths {
+		name := strings.TrimSuffix(filepath.Base(recordPath), ".json")
+		if name == harness.Name {
+			continue
+		}
+		record, err := loadRecord(recordPath)
+		if err != nil {
+			return fmt.Errorf("rollout record %s: %w", recordPath, err)
+		}
+		if record == nil || len(record.ConfigDir) == 0 || record.ConfigDir == configDir || sameDir(record.ConfigDir, configDir) {
+			continue
+		}
+		if record.Dir == harness.Dir || sameDir(record.Dir, harness.Dir) {
+			return fmt.Errorf("dir %s is the dir of harness %s, owned by config dir %s", harness.Dir, name, record.ConfigDir)
+		}
 	}
-	if record == nil {
-		return Harness{}, fmt.Errorf("rollout record %s disappeared while planning", recordPath)
-	}
-	ops, err := removals(record.Dir, record.Links)
-	if err != nil {
-		return Harness{}, err
-	}
-	fileOps, err := fileRemovals(record.Dir, record.Files)
-	if err != nil {
-		return Harness{}, err
-	}
-	entryOps, err := entryRemovals(nativeDocs{}, record.Dir, record.Entries)
-	if err != nil {
-		return Harness{}, err
-	}
-	dirOps, err := dirRemovals(record.Dir, record.CopyDirs, record.Files)
-	if err != nil {
-		return Harness{}, err
-	}
-	return Harness{
-		Harness:    config.Harness{Name: name, Dir: record.Dir},
-		Teardown:   true,
-		Ops:        ops,
-		FileOps:    fileOps,
-		EntryOps:   entryOps,
-		DirOps:     dirOps,
-		RecordPath: recordPath,
-	}, nil
+	return nil
 }
 
-func makeHarness(harness config.Harness, catalog config.Catalog, stateDir string) (Harness, error) {
+func makeHarness(harness config.Harness, catalog config.Catalog, configDir, stateDir string) (Harness, error) {
 	desired, err := runtime.Desired(harness, catalog)
 	if err != nil {
 		return Harness{}, err
@@ -228,13 +180,17 @@ func makeHarness(harness config.Harness, catalog config.Catalog, stateDir string
 	if err != nil {
 		return Harness{}, fmt.Errorf("rollout record %s: %w", recordPath, err)
 	}
+	// A record without an owner predates owners and belongs to configDir.
+	if record != nil && len(record.ConfigDir) > 0 && record.ConfigDir != configDir && !sameDir(record.ConfigDir, configDir) {
+		return Harness{}, fmt.Errorf("rollout record %s is owned by config dir %s, not %s", recordPath, record.ConfigDir, configDir)
+	}
 	planned := Harness{
 		Harness:    harness,
 		Rewritten:  desired.Rewritten,
 		Pending:    desired.Pending,
 		Dropped:    desired.Dropped,
 		RecordPath: recordPath,
-		Record:     Record{Dir: harness.Dir, Links: desired.Links, CopyDirs: desired.CopyDirs},
+		Record:     Record{ConfigDir: configDir, Dir: harness.Dir, Links: desired.Links, CopyDirs: desired.CopyDirs},
 	}
 	if record != nil && record.Dir != harness.Dir && !sameDir(record.Dir, harness.Dir) {
 		planned.PreviousDir = record.Dir
@@ -675,11 +631,6 @@ func sameKey(a, b EntryRecord) bool {
 	return a.Path == b.Path && slices.Equal(a.Key, b.Key)
 }
 
-// sameEntry reports whether a and b are the same entry with the same value.
-func sameEntry(a, b EntryRecord) bool {
-	return sameKey(a, b) && a.Hash == b.Hash
-}
-
 // sameDir reports whether a and b both exist and are the same dir, reached
 // through different paths.
 func sameDir(a, b string) bool {
@@ -749,14 +700,10 @@ func (p Plan) Print(out io.Writer) error {
 		return err
 	}
 	for _, harness := range p.Harnesses {
-		if harness.Teardown {
-			if _, err := fmt.Fprintf(out, "harness %s: tear down, dir %s\n", harness.Name, harness.Dir); err != nil {
-				return err
-			}
-		} else if _, err := fmt.Fprintf(out, "harness %s: runtime %s, dir %s\n", harness.Name, harness.Runtime, harness.Dir); err != nil {
+		if _, err := fmt.Fprintf(out, "harness %s: runtime %s, dir %s\n", harness.Name, harness.Runtime, harness.Dir); err != nil {
 			return err
 		}
-		if !harness.Teardown && !harness.CreateDir && len(harness.Ops) == 0 && len(harness.FileOps) == 0 && len(harness.EntryOps) == 0 && len(harness.DirOps) == 0 && len(harness.Pending) == 0 {
+		if !harness.CreateDir && len(harness.Ops) == 0 && len(harness.FileOps) == 0 && len(harness.EntryOps) == 0 && len(harness.DirOps) == 0 && len(harness.Pending) == 0 {
 			if _, err := fmt.Fprintln(out, "  no changes"); err != nil {
 				return err
 			}
@@ -808,11 +755,6 @@ func (p Plan) Print(out io.Writer) error {
 		}
 		for _, path := range harness.Pending {
 			if _, err := fmt.Fprintf(out, "  pending fetch %s\n", path); err != nil {
-				return err
-			}
-		}
-		if harness.Teardown {
-			if _, err := fmt.Fprintln(out, "  delete rollout record"); err != nil {
 				return err
 			}
 		}
