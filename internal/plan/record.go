@@ -3,8 +3,10 @@ package plan
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
+	"path/filepath"
 
 	"github.com/geoberle/harnessy/internal/runtime"
 )
@@ -37,6 +39,19 @@ func loadRecord(path string) (*Record, error) {
 	var record Record
 	if err := json.Unmarshal(data, &record); err != nil {
 		return nil, err
+	}
+	// The record decides what gets removed, so it must not point outside
+	// the harness dir.
+	if !filepath.IsAbs(record.Dir) || filepath.Clean(record.Dir) != record.Dir {
+		return nil, fmt.Errorf("dir %q must be absolute and clean", record.Dir)
+	}
+	for _, link := range record.Links {
+		if !filepath.IsLocal(link.Path) {
+			return nil, fmt.Errorf("link path %q must lie inside the harness dir", link.Path)
+		}
+		if !filepath.IsAbs(link.Target) {
+			return nil, fmt.Errorf("link target %q must be absolute", link.Target)
+		}
 	}
 	return &record, nil
 }

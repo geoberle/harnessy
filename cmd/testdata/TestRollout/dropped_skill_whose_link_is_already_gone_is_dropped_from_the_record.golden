@@ -1,0 +1,18 @@
+$ harnessy plan
+harness claude-test: runtime claude, dir $HOME/.claude-test
+  forget link skills/bar -> $CONFIG/catalog/skills/bar
+$ harnessy apply
+harness claude-test: runtime claude, dir $HOME/.claude-test
+  forget link skills/bar -> $CONFIG/catalog/skills/bar
+--- home
+.claude-test/ 0755
+.claude-test/settings.json 0644
+  | {}
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
+.local/state/harnessy/records/ 0755
+.local/state/harnessy/records/claude-test.json 0600
+  | {
+  |   "dir": "$HOME/.claude-test"
+  | }
