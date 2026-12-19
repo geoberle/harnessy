@@ -23,16 +23,20 @@
 // state, keyed by server name:
 //   - Claude 2.1.340 (with CLAUDE_CONFIG_DIR at the harness dir) reads
 //     mcpServers in <dir>/.claude.json, and expands ${VAR} in header values
-//     (checked by test: the server received the expanded header).
-//   - Codex 0.177.3 reads [mcp_servers.<name>] in <dir>/config.toml, and
-//     reads an http server's bearer token from the env var that
-//     bearer_token_env_var names (codex-rs/config/src/mcp_types.rs).
+//     (checked by test: the server received the expanded header) and in a
+//     stdio server's env values (code.claude.com/docs/en/mcp).
+//   - Codex 0.177.3 reads [mcp_servers.<name>] in <dir>/config.toml, reads
+//     an http server's bearer token from the env var that
+//     bearer_token_env_var names, and passes the variables that env_vars
+//     names on to a stdio server under their own names
+//     (codex-rs/config/src/mcp_types.rs).
 //   - OpenCode v2.0.32 reads mcp.servers in
 //     <dir>/config/opencode/opencode.json (packages/schema/src/config/mcp.ts),
 //     and substitutes {env:VAR} anywhere in it
 //     (packages/core/src/config/variable.ts).
 //
-// An http server's bearer token is passed only as such an env reference.
+// An http server's bearer token, and a stdio server's env value from the
+// launch env, are passed only as such env references.
 //
 // A source skill that uses ${CLAUDE_PLUGIN_ROOT} is copied into the skills
 // dir with the variable rewritten, instead of linked.
@@ -72,6 +76,7 @@ import (
 	"encoding/base64"
 	"fmt"
 	"io/fs"
+	"maps"
 	"path/filepath"
 	"slices"
 	"sort"
@@ -384,7 +389,7 @@ func claudeMCPEntry(name string, server config.MCPServer) Entry {
 			value["args"] = server.Args
 		}
 		if len(server.Env) > 0 {
-			value["env"] = server.Env
+			value["env"] = nativeEnv(server.Env, func(name string) string { return "${" + name + "}" })
 		}
 	}
 	return Entry{Path: ".claude.json", Key: []string{"mcpServers", name}, Value: value}
@@ -403,8 +408,21 @@ func codexMCPEntry(name string, server config.MCPServer) Entry {
 		if len(server.Args) > 0 {
 			value["args"] = server.Args
 		}
-		if len(server.Env) > 0 {
-			value["env"] = server.Env
+		env := map[string]string{}
+		var envVars []string
+		for _, name := range slices.Sorted(maps.Keys(server.Env)) {
+			value := server.Env[name]
+			if len(value.FromEnv) > 0 {
+				envVars = append(envVars, value.FromEnv)
+			} else {
+				env[name] = value.Literal
+			}
+		}
+		if len(env) > 0 {
+			value["env"] = env
+		}
+		if len(envVars) > 0 {
+			value["env_vars"] = envVars
 		}
 	}
 	return Entry{Path: "config.toml", Key: []string{"mcp_servers", name}, Value: value}
@@ -421,10 +439,25 @@ func openCodeMCPEntry(name string, server config.MCPServer) Entry {
 	case config.MCPStdio:
 		value = map[string]any{"type": "local", "command": append([]string{server.Command}, server.Args...)}
 		if len(server.Env) > 0 {
-			value["environment"] = server.Env
+			value["environment"] = nativeEnv(server.Env, func(name string) string { return "{env:" + name + "}" })
 		}
 	}
 	return Entry{Path: filepath.Join(openCodeConfigDir, "opencode", "opencode.json"), Key: []string{"mcp", "servers", name}, Value: value}
+}
+
+// nativeEnv renders a stdio server's env for a runtime that expands env
+// references in env values, with ref giving the reference to a variable.
+// Codex expands none, and lists the variables it passes on apart.
+func nativeEnv(env map[string]config.MCPEnvValue, ref func(name string) string) map[string]string {
+	native := map[string]string{}
+	for name, value := range env {
+		if len(value.FromEnv) > 0 {
+			native[name] = ref(value.FromEnv)
+		} else {
+			native[name] = value.Literal
+		}
+	}
+	return native
 }
 
 // appendSettings appends an entry for each value below key in settings that

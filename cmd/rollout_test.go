@@ -431,6 +431,30 @@ func TestRollout(t *testing.T) {
 			commands: [][]string{{"apply"}},
 		},
 		{
+			name: "stdio mcp env values from the env are rendered as env references in a claude harness",
+			config: map[string]string{
+				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nmcp: [literal, from-env, mixed]\n",
+				"catalog/mcp.yaml":           "literal:\n  type: stdio\n  command: literal-mcp\n  env:\n    LOG_LEVEL: debug\nfrom-env:\n  type: stdio\n  command: from-env-mcp\n  env:\n    GITHUB_TOKEN: {fromEnv: GITHUB_TOKEN}\nmixed:\n  type: stdio\n  command: mixed-mcp\n  env:\n    LOG_LEVEL: debug\n    API_KEY: {fromEnv: API_KEY}\n    GITHUB_TOKEN: {fromEnv: GITHUB_TOKEN}\n",
+			},
+			commands: [][]string{{"apply"}, {"plan"}},
+		},
+		{
+			name: "stdio mcp env values from the env are rendered as env references in a codex harness",
+			config: map[string]string{
+				"harnesses/codex-test.yaml": "runtime: codex\ndir: ~/.codex-test\nmcp: [literal, from-env, mixed]\n",
+				"catalog/mcp.yaml":          "literal:\n  type: stdio\n  command: literal-mcp\n  env:\n    LOG_LEVEL: debug\nfrom-env:\n  type: stdio\n  command: from-env-mcp\n  env:\n    GITHUB_TOKEN: {fromEnv: GITHUB_TOKEN}\nmixed:\n  type: stdio\n  command: mixed-mcp\n  env:\n    LOG_LEVEL: debug\n    API_KEY: {fromEnv: API_KEY}\n    GITHUB_TOKEN: {fromEnv: GITHUB_TOKEN}\n",
+			},
+			commands: [][]string{{"apply"}, {"plan"}},
+		},
+		{
+			name: "stdio mcp env values from the env are rendered as env references in an opencode harness",
+			config: map[string]string{
+				"harnesses/opencode-test.yaml": "runtime: opencode\ndir: ~/.opencode-test\nmcp: [literal, from-env, mixed]\n",
+				"catalog/mcp.yaml":             "literal:\n  type: stdio\n  command: literal-mcp\n  env:\n    LOG_LEVEL: debug\nfrom-env:\n  type: stdio\n  command: from-env-mcp\n  env:\n    GITHUB_TOKEN: {fromEnv: GITHUB_TOKEN}\nmixed:\n  type: stdio\n  command: mixed-mcp\n  env:\n    LOG_LEVEL: debug\n    API_KEY: {fromEnv: API_KEY}\n    GITHUB_TOKEN: {fromEnv: GITHUB_TOKEN}\n",
+			},
+			commands: [][]string{{"apply"}, {"plan"}},
+		},
+		{
 			name: "dropping an mcp reference removes its entry from a claude harness",
 			config: map[string]string{
 				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\n",

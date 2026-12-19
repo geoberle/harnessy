@@ -1,0 +1,2 @@
+$ harnessy check
+error: mcp file $CONFIG/catalog/mcp.yaml: mcp server "local": env "RETRIES": must be a string or {fromEnv: RETRIES}; quote a number or bool to make it a string

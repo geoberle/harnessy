@@ -13,21 +13,24 @@ local:
   type: stdio
   command: local-mcp
   args: [--verbose]              # optional
-  env:                           # optional, written as literal values
-    LOG_LEVEL: debug
+  env:                           # optional
+    LOG_LEVEL: debug             # a literal
+    GITHUB_TOKEN: {fromEnv: GITHUB_TOKEN}   # passed on from the launch env
 ```
 
 An `http` server needs `url` and takes no `command`, `args` or `env`; a `stdio` server needs `command` and takes no `url` or `bearerTokenEnv`. `bearerTokenEnv` must be an env var name. There is no target list: a harness gets the servers it names in `mcp:`, plus the `mcp` members of its bundles.
 
-The bearer token is never written. Each runtime gets a reference to the env var in its own syntax, and reads the token from its launch env:
+An `env` value is a string or `fromEnv`; quote numbers and bools to make them strings. A `fromEnv` value must name its own key, since Codex passes a variable on only under its own name: to hand a server `GH_TOKEN`, set `GH_TOKEN` in the harness [env](t3.md#env), for instance `GH_TOKEN: {fromFile: ~/.secrets/github}`.
 
-| Runtime  | Native file                             | Entry                       | Bearer token                                   |
-| -------- | --------------------------------------- | --------------------------- | ---------------------------------------------- |
-| claude   | `<dir>/.claude.json`                    | `mcpServers.<name>`         | header `Authorization: Bearer ${VAR}`          |
-| codex    | `<dir>/config.toml`                     | `[mcp_servers.<name>]`      | `bearer_token_env_var = "VAR"`                 |
-| opencode | `<dir>/config/opencode/opencode.json`   | `mcp.servers.<name>`        | header `Authorization: Bearer {env:VAR}`       |
+The bearer token and `fromEnv` values are never read or written. Each runtime gets a reference to the env var in its own syntax, and reads the value from its launch env:
 
-Values in `env` are written as they are, so keep secrets out of them.
+| Runtime  | Native file                             | Entry                       | Bearer token                                   | `VAR: {fromEnv: VAR}`            |
+| -------- | --------------------------------------- | --------------------------- | ---------------------------------------------- | -------------------------------- |
+| claude   | `<dir>/.claude.json`                    | `mcpServers.<name>`         | header `Authorization: Bearer ${VAR}`          | `env` `VAR: "${VAR}"`            |
+| codex    | `<dir>/config.toml`                     | `[mcp_servers.<name>]`      | `bearer_token_env_var = "VAR"`                 | `env_vars = ["VAR"]`             |
+| opencode | `<dir>/config/opencode/opencode.json`   | `mcp.servers.<name>`        | header `Authorization: Bearer {env:VAR}`       | `environment` `VAR: "{env:VAR}"` |
+
+Literal `env` values are written as they are, so keep secrets in `fromEnv`.
 
 ## Ownership
 

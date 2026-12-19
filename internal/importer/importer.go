@@ -731,7 +731,14 @@ func convert(raw json.RawMessage) (config.MCPServer, string) {
 		if slices.ContainsFunc(values, func(v string) bool { return strings.Contains(v, "${") }) {
 			return config.MCPServer{}, "its command, args or env use ${...} substitution, which catalog/mcp.yaml can't express"
 		}
-		return config.MCPServer{Type: config.MCPStdio, Command: e.Command, Args: e.Args, Env: e.Env}, ""
+		server := config.MCPServer{Type: config.MCPStdio, Command: e.Command, Args: e.Args}
+		if len(e.Env) > 0 {
+			server.Env = map[string]config.MCPEnvValue{}
+		}
+		for name, value := range e.Env {
+			server.Env[name] = config.MCPEnvValue{Literal: value}
+		}
+		return server, ""
 	case e.Type == "http" || e.Type == "streamable-http":
 		if len(e.URL) == 0 {
 			return config.MCPServer{}, "no url"
