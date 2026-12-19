@@ -1,0 +1,69 @@
+# Configuration and ownership
+
+## Config dir
+
+The config dir is `--config`, else `$HARNESSY_CONFIG`, else `~/.config/harnessy`. Whether it is a git repo or shared between machines is up to you.
+
+```
+catalog/
+  skills/<name>/SKILL.md    own skills, linked into harnesses as they are
+  agents/<name>.md          own agents, Claude format
+  sources.yaml              upstream skills, pinned (docs/sources.md)
+  mcp.yaml                  MCP servers (docs/mcp.md)
+  bundles.yaml              named groups of skills, agents and MCP servers
+harnesses/<name>.yaml       one harness each, named after the file
+harnessy.lock               pins each source, written by import and update
+```
+
+Every file is optional, except that a declared source needs its lock entry. Names are unique per kind, and own and source skills share one namespace. A duplicate name, an unknown reference or an unknown field in a YAML file is an error.
+
+**Agents** are YAML frontmatter, then a body. `name` must match the file name, and `description` and the body are required. A Claude harness links the file as it is; Codex gets TOML in `<dir>/agents`, OpenCode markdown in `<dir>/config/opencode/agents`. Every other frontmatter field, `model` and `tools` included, is dropped for those two, and `plan` reports it.
+
+**Bundles** map a name to `skills`, `agents` and `mcp` lists. A bundle can't reference another bundle.
+
+```yaml
+review:
+  skills: [grill]
+  agents: [steve, david]
+  mcp: [github]
+```
+
+## Harness files
+
+```yaml
+runtime: claude                  # claude, codex or opencode; required
+dir: ~/.claude-personal          # absolute or ~/; required, no default
+instructions: instructions/personal.md
+apiKeyFile: ~/.secrets/anthropic-key
+settings:
+  model: opus
+bundles: [review]
+skills: [tdd]
+agents: []
+mcp: [jira]
+t3:
+  displayName: Claude personal
+```
+
+A harness gets the union of its bundles' members and its own `skills`, `agents` and `mcp`.
+
+A harness dir can be under home, but can't be home or contain it. It can't equal, contain or sit inside another harness dir, the config dir, the state dir (`~/.local/state/harnessy`) or the cache dir (`~/.cache/harnessy`). Harnessy checks symlink aliases and respects the filesystem's case sensitivity. If it can't determine case sensitivity without writing, it treats missing names that differ only in case as aliases. Only `apply` creates missing harness dirs. A runtime dir that no harness file names, such as `~/.claude`, is never touched.
+
+- `settings`, `instructions`, `apiKeyFile`: [settings.md](settings.md)
+- `mcp`: [mcp.md](mcp.md)
+- Optional `t3` registration and migration from harness `env` in [t3.md](t3.md)
+
+Skills land in `<dir>/skills` (claude, codex) or `<dir>/config/opencode/skills` (opencode) as links, except plugin skills that use `${CLAUDE_PLUGIN_ROOT}`, which are copied with the variable rewritten ([sources.md](sources.md#plugin-skills)).
+
+## Ownership and safety
+
+`apply` keeps a **rollout record** per harness in `~/.local/state/harnessy/records/<harness>.json`. It lists every link, file and native entry Harnessy owns, with a content hash, and it is the only basis for removing anything. A record belongs to the config dir that wrote it; a scratch config dir can't roll out to a harness dir the real one owns.
+
+- An unowned item identical to what Harnessy would write is claimed. One that differs is a conflict and stops the rollout. Unowned items Harnessy doesn't want are left alone.
+- If you or the runtime change an owned setting, MCP entry or T3 entry, `apply` restores the declared value. `plan` marks the entry as `! changed since the last rollout` and shows old and new values for recognized safe settings and T3 fields.
+- An owned link or generated file changed since the last rollout stops the rollout.
+- Harnessy never writes through a symlink in a harness dir, so a symlinked `skills/`, `agents/` or OpenCode `config/`, or a symlinked file it writes, stops the rollout.
+- Each existing file in a harness dir is copied byte for byte to `~/.local/state/harnessy/backups/<harness>/<path>.<n>` before it is replaced, and T3's files to `~/.local/state/harnessy/t3/backups/`. Backups can hold secrets, and are never pruned. Unchanged files keep their bytes, mode and mtime.
+- A removed harness file means the harness is forgotten: nothing is removed from it, and its record is kept and ignored.
+
+Runtimes and T3 rewrite their own files, so roll out while the harness and T3 are not running.
