@@ -1,0 +1,38 @@
+$ harnessy plan
+harness claude-test: runtime claude, dir $HOME/.claude-test
+  update setting model in settings.json: "haiku" → "opus"
+$ harnessy apply
+harness claude-test: runtime claude, dir $HOME/.claude-test
+  update setting model in settings.json: "haiku" → "opus"
+$ harnessy plan
+harness claude-test: runtime claude, dir $HOME/.claude-test
+  no changes
+--- home
+.claude-test/ 0755
+.claude-test/settings.json 0644
+  | {
+  |   "model": "opus"
+  | }
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
+.local/state/harnessy/backups/ 0755
+.local/state/harnessy/backups/claude-test/ 0755
+.local/state/harnessy/backups/claude-test/settings.json.1 0600
+  | {"model": "haiku"}
+.local/state/harnessy/records/ 0755
+.local/state/harnessy/records/claude-test.json 0600
+  | {
+  |   "configDir": "$CONFIG",
+  |   "dir": "$HOME/.claude-test",
+  |   "entries": [
+  |     {
+  |       "path": "settings.json",
+  |       "key": [
+  |         "model"
+  |       ],
+  |       "hash": "sha256:242dbbf670c011d544cda19dacb3c55bfe51a769e1cc083b365e792538ceb90e",
+  |       "setting": true
+  |     }
+  |   ]
+  | }

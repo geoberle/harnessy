@@ -514,16 +514,16 @@ func TestRollout(t *testing.T) {
 			commands: [][]string{{"plan"}, {"apply"}, {"plan"}},
 		},
 		{
-			name: "owned mcp entry changed since the last rollout stops the rollout",
+			name: "owned mcp entry edited by hand is reset to the declaration",
 			config: map[string]string{
 				"harnesses/codex-test.yaml": "runtime: codex\ndir: ~/.codex-test\nmcp: [github]\n",
-				"catalog/mcp.yaml":          "github:\n  type: http\n  url: https://new.example.com/mcp\n",
+				"catalog/mcp.yaml":          "github:\n  type: http\n  url: https://old.example.com/mcp\n",
 			},
 			home: map[string]string{
 				".codex-test/config.toml":                       "[mcp_servers.github]\nurl = \"https://hand-edited.example.com/mcp\"\n",
 				".local/state/harnessy/records/codex-test.json": `{"dir": "$HOME/.codex-test", "entries": [{"path": "config.toml", "key": ["mcp_servers", "github"], "hash": "sha256:542e7e1283f8ff85803259f76e2a34c5bcf852a909af65f2fdf84a535f6a6012"}]}` + "\n",
 			},
-			commands: [][]string{{"apply"}},
+			commands: [][]string{{"plan"}, {"apply"}, {"plan"}},
 		},
 		{
 			name: "dropped mcp entry changed since the last rollout stops the rollout",
@@ -761,7 +761,7 @@ func TestRollout(t *testing.T) {
 			commands: [][]string{{"apply"}},
 		},
 		{
-			name: "owned setting changed since the last rollout stops the rollout",
+			name: "owned setting changed by the runtime is reset and plan shows the old and new value",
 			config: map[string]string{
 				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nsettings:\n  model: opus\n",
 			},
@@ -769,7 +769,41 @@ func TestRollout(t *testing.T) {
 				".claude-test/settings.json":                     `{"model": "haiku"}` + "\n",
 				".local/state/harnessy/records/claude-test.json": `{"dir": "$HOME/.claude-test", "entries": [{"path": "settings.json", "key": ["model"], "hash": "sha256:64cf7274ef5e9d5b9655b1fc69bb348cebe0d6dbe5fd531286991d6b05be3c00", "setting": true}]}` + "\n",
 			},
-			commands: [][]string{{"apply"}},
+			commands: [][]string{{"plan"}, {"apply"}, {"plan"}},
+		},
+		{
+			name: "owned list setting the runtime appended to is reset",
+			config: map[string]string{
+				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nsettings:\n  permissions:\n    allow: [Read]\n",
+			},
+			home: map[string]string{
+				".claude-test/settings.json":                     `{"permissions": {"allow": ["Read", "Bash(ls)"]}, "theme": "dark"}` + "\n",
+				".local/state/harnessy/records/claude-test.json": `{"dir": "$HOME/.claude-test", "entries": [{"path": "settings.json", "key": ["permissions", "allow"], "hash": "sha256:fd3226ebfe0637690c23e8d6b13336b1efc88897a7368308ba8903904ab7133d", "setting": true}]}` + "\n",
+			},
+			commands: [][]string{{"plan"}, {"apply"}, {"plan"}},
+		},
+		{
+			name: "owned setting changed by the runtime is reset in a codex harness",
+			config: map[string]string{
+				"harnesses/codex-test.yaml": "runtime: codex\ndir: ~/.codex-test\nsettings:\n  model: gpt-5\n",
+			},
+			home: map[string]string{
+				".codex-test/config.toml":                       "model = \"o3\"\n",
+				".local/state/harnessy/records/codex-test.json": `{"dir": "$HOME/.codex-test", "entries": [{"path": "config.toml", "key": ["model"], "hash": "sha256:8e5489c9c5c3b51bc9c0da7b76d7f0b257ca0036f76dca1902763972c06fd275", "setting": true}]}` + "\n",
+			},
+			commands: [][]string{{"plan"}, {"apply"}, {"plan"}},
+		},
+		{
+			name: "owned setting changed by the runtime is reset in an opencode harness",
+			config: map[string]string{
+				"harnesses/opencode-test.yaml": "runtime: opencode\ndir: ~/.opencode-test\nsettings:\n  model: anthropic/claude-sonnet-4-5\n",
+			},
+			home: map[string]string{
+				".opencode-test/config/opencode/opencode.json":     `{"model": "anthropic/claude-opus-4-1"}` + "\n",
+				".opencode-test/config/opencode/service.json":      `{"disabled":true}` + "\n",
+				".local/state/harnessy/records/opencode-test.json": `{"dir": "$HOME/.opencode-test", "entries": [{"path": "config/opencode/opencode.json", "key": ["model"], "hash": "sha256:b1a21fda6e86067743c54cb617d8eaf238e6b57e89ed3050e91dc1218b764714", "setting": true}]}` + "\n",
+			},
+			commands: [][]string{{"plan"}, {"apply"}, {"plan"}},
 		},
 		{
 			name: "identical unowned setting in another formatting is adopted without a rewrite",
@@ -1752,6 +1786,36 @@ func TestRollout(t *testing.T) {
 				".local/state/harnessy/records/claude-test.json": `{"configDir": "$CONFIG", "dir": "$HOME/.claude-test", "t3Entries": [{"path": "settings.json", "key": ["favorites"], "match": {"model": "claude-opus-4-6", "provider": "claude-test"}, "hash": "sha256:5c3ab3bbb7392de8fe659461887f708e077517d08d03c28534204e1e055fec3c"}]}` + "\n",
 			},
 			hashed:   []string{"$HOME/.claude-test"},
+			commands: [][]string{{"plan"}, {"apply"}, {"plan"}},
+		},
+		{
+			name: "owned t3 entry edited in t3 is reset to the declaration",
+			config: map[string]string{
+				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nt3:\n  hiddenModels: [claude-haiku-4-5]\n",
+			},
+			home: map[string]string{
+				".claude-test/keep":                              "",
+				".t3/userdata/settings.json":                     `{"providerInstances": {"claude-test": {"driver": "claudeAgent", "config": {"homePath": "$HOME/.claude-test"}}}, "providerModelPreferences": {"claude-test": {"hiddenModels": ["claude-haiku-4-5", "claude-sonnet-4-5"]}}}` + "\n",
+				".local/state/harnessy/records/claude-test.json": `{"configDir": "$CONFIG", "dir": "$HOME/.claude-test", "t3Entries": [{"path": "settings.json", "key": ["providerModelPreferences", "claude-test", "hiddenModels"], "hash": "sha256:394648ad4722d1f8b39bf525c160aca80b222f058c7aa6c21260c5ed6d05f424"}]}` + "\n",
+			},
+			hashed:   []string{"$HOME/.claude-test"},
+			commands: [][]string{{"plan"}, {"apply"}, {"plan"}},
+		},
+		{
+			name: "owned t3 secret env var edited to plaintext in t3 is reset without showing the plaintext",
+			config: map[string]string{
+				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nenv:\n  API_TOKEN:\n    fromFile: ~/token\nt3: {}\n",
+			},
+			home: map[string]string{
+				".claude-test/keep":          "",
+				"token":                      "sk-secret",
+				".t3/userdata/settings.json": `{"providerInstances": {"claude-test": {"driver": "claudeAgent", "config": {"homePath": "$HOME/.claude-test"}, "environment": [{"name": "API_TOKEN", "value": "sk-plaintext", "sensitive": false}]}}}` + "\n",
+				".t3/userdata/secrets/provider-env-Y2xhdWRlLXRlc3Q-QVBJX1RPS0VO.bin": "sk-secret",
+				".local/state/harnessy/records/claude-test.json":                     `{"configDir": "$CONFIG", "dir": "$HOME/.claude-test", "t3Entries": [{"path": "settings.json", "key": ["providerInstances", "claude-test", "environment"], "match": {"name": "API_TOKEN"}, "hash": "sha256:2911866b3d5b51a5d537dcaf3f40d3d1257f034c0a087919711c1835e1bf349c", "setting": true}], "t3Files": [{"path": "secrets/provider-env-Y2xhdWRlLXRlc3Q-QVBJX1RPS0VO.bin", "hash": "sha256:746b4ad1ca9129e1caf080bf9406d43531b8bbf97f42cc1597ee4f3d4663938e"}]}` + "\n",
+			},
+			modes:    map[string]os.FileMode{"token": 0600, ".t3/userdata/secrets": 0700, ".t3/userdata/secrets/provider-env-Y2xhdWRlLXRlc3Q-QVBJX1RPS0VO.bin": 0600},
+			hashed:   []string{"$HOME/.claude-test"},
+			secrets:  []string{"sk-secret", "sk-plaintext"},
 			commands: [][]string{{"plan"}, {"apply"}, {"plan"}},
 		},
 		{

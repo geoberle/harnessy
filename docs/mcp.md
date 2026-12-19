@@ -37,9 +37,9 @@ Literal `env` values are written as they are, so keep secrets in `fromEnv`.
 These files belong to the runtime too, and Codex and OpenCode keep the harness's [settings](settings.md) in them as well, so Harnessy owns only its entries. The rollout record lists each owned entry by file and key, with the content hash of the value Harnessy wrote. A rollout:
 
 - creates a declared entry that is missing, and adopts one that is already identical;
-- updates an owned entry whose server changed in the catalog;
+- resets an owned entry that differs to the declaration, whether its server changed in the catalog or the entry was edited since the last rollout;
 - removes an owned entry the harness no longer references, and leaves the maps around it, even empty ones;
-- stops, before writing anything, when an entry it would write or remove differs from what it wrote last, or when an entry it doesn't own has a declared name but a different value.
+- stops, before writing anything, when an owned entry it would remove differs from what it wrote last, or when an entry it doesn't own has a declared name but a different value.
 
 Everything else in the file is kept. A file with nothing to set or remove keeps its bytes. A rewritten file keeps its values but not its formatting: JSON comes out with sorted keys and two-space indents, and TOML with sorted keys and without comments. A native file that doesn't parse stops the rollout, which includes an `opencode.json` with comments, and so does one that is a symlink or lies behind a symlinked dir. A new native file is created with mode 0600, since the runtime keeps its own state in it; an existing one keeps its mode, and is copied byte for byte to `~/.local/state/harnessy/backups/<harness>/<path>.<n>` before it is rewritten.
 

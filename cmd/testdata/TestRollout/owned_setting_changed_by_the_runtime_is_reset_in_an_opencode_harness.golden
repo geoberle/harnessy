@@ -1,0 +1,52 @@
+$ harnessy plan
+harness opencode-test: runtime opencode, dir $HOME/.opencode-test
+  adopt file config/opencode/service.json
+  update setting model in config/opencode/opencode.json: "anthropic/claude-opus-4-1" → "anthropic/claude-sonnet-4-5"
+$ harnessy apply
+harness opencode-test: runtime opencode, dir $HOME/.opencode-test
+  adopt file config/opencode/service.json
+  update setting model in config/opencode/opencode.json: "anthropic/claude-opus-4-1" → "anthropic/claude-sonnet-4-5"
+$ harnessy plan
+harness opencode-test: runtime opencode, dir $HOME/.opencode-test
+  no changes
+--- home
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
+.local/state/harnessy/backups/ 0755
+.local/state/harnessy/backups/opencode-test/ 0755
+.local/state/harnessy/backups/opencode-test/config/ 0755
+.local/state/harnessy/backups/opencode-test/config/opencode/ 0755
+.local/state/harnessy/backups/opencode-test/config/opencode/opencode.json.1 0600
+  | {"model": "anthropic/claude-opus-4-1"}
+.local/state/harnessy/records/ 0755
+.local/state/harnessy/records/opencode-test.json 0600
+  | {
+  |   "configDir": "$CONFIG",
+  |   "dir": "$HOME/.opencode-test",
+  |   "files": [
+  |     {
+  |       "path": "config/opencode/service.json",
+  |       "hash": "sha256:eb02d34487ad9f05859fdf900d4f4086c54b4d99a8781c4aab7ab4ff58012b56"
+  |     }
+  |   ],
+  |   "entries": [
+  |     {
+  |       "path": "config/opencode/opencode.json",
+  |       "key": [
+  |         "model"
+  |       ],
+  |       "hash": "sha256:b1a21fda6e86067743c54cb617d8eaf238e6b57e89ed3050e91dc1218b764714",
+  |       "setting": true
+  |     }
+  |   ]
+  | }
+.opencode-test/ 0755
+.opencode-test/config/ 0755
+.opencode-test/config/opencode/ 0755
+.opencode-test/config/opencode/opencode.json 0644
+  | {
+  |   "model": "anthropic/claude-sonnet-4-5"
+  | }
+.opencode-test/config/opencode/service.json 0644
+  | {"disabled":true}

@@ -1,0 +1,36 @@
+$ harnessy plan
+harness codex-test: runtime codex, dir $HOME/.codex-test
+  update setting model in config.toml: "o3" → "gpt-5"
+$ harnessy apply
+harness codex-test: runtime codex, dir $HOME/.codex-test
+  update setting model in config.toml: "o3" → "gpt-5"
+$ harnessy plan
+harness codex-test: runtime codex, dir $HOME/.codex-test
+  no changes
+--- home
+.codex-test/ 0755
+.codex-test/config.toml 0644
+  | model = 'gpt-5'
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
+.local/state/harnessy/backups/ 0755
+.local/state/harnessy/backups/codex-test/ 0755
+.local/state/harnessy/backups/codex-test/config.toml.1 0600
+  | model = "o3"
+.local/state/harnessy/records/ 0755
+.local/state/harnessy/records/codex-test.json 0600
+  | {
+  |   "configDir": "$CONFIG",
+  |   "dir": "$HOME/.codex-test",
+  |   "entries": [
+  |     {
+  |       "path": "config.toml",
+  |       "key": [
+  |         "model"
+  |       ],
+  |       "hash": "sha256:8e5489c9c5c3b51bc9c0da7b76d7f0b257ca0036f76dca1902763972c06fd275",
+  |       "setting": true
+  |     }
+  |   ]
+  | }
