@@ -1,0 +1,2 @@
+$ harnessy check
+error: bundles file $CONFIG/catalog/bundles.yaml: bundle "base": mcp: not supported yet
