@@ -63,7 +63,7 @@ func ResolveDir(flag, env, home string) string {
 
 // Load reads the catalog and harness files from dir.
 func Load(dir, home string) (Config, error) {
-	skills, err := loadSkills(filepath.Join(dir, "skills"))
+	skills, err := loadSkills(filepath.Join(dir, "catalog", "skills"))
 	if err != nil {
 		return Config{}, err
 	}

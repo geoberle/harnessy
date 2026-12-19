@@ -1,7 +1,7 @@
 $ harnessy plan
-error: harness claude-test: $HOME/.claude-test/skills/foo exists and differs from the link to $CONFIG/skills/foo
+error: harness claude-test: $HOME/.claude-test/skills/foo exists and differs from the link to $CONFIG/catalog/skills/foo
 $ harnessy apply
-error: harness claude-test: $HOME/.claude-test/skills/foo exists and differs from the link to $CONFIG/skills/foo
+error: harness claude-test: $HOME/.claude-test/skills/foo exists and differs from the link to $CONFIG/catalog/skills/foo
 --- home
 .claude-test/ 0755
 .claude-test/skills/ 0755

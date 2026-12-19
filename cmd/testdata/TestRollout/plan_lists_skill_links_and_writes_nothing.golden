@@ -1,6 +1,6 @@
 $ harnessy plan
 harness claude-test: runtime claude, dir $HOME/.claude-test
   create dir
-  create link skills/bar -> $CONFIG/skills/bar
-  create link skills/foo -> $CONFIG/skills/foo
+  create link skills/bar -> $CONFIG/catalog/skills/bar
+  create link skills/foo -> $CONFIG/catalog/skills/foo
 --- home

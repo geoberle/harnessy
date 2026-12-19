@@ -22,34 +22,34 @@ func TestRollout(t *testing.T) {
 		{
 			name: "plan lists skill links and writes nothing",
 			config: map[string]string{
-				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nskills: [foo, bar]\n",
-				"skills/foo/SKILL.md":        "foo\n",
-				"skills/bar/SKILL.md":        "bar\n",
+				"harnesses/claude-test.yaml":  "runtime: claude\ndir: ~/.claude-test\nskills: [foo, bar]\n",
+				"catalog/skills/foo/SKILL.md": "foo\n",
+				"catalog/skills/bar/SKILL.md": "bar\n",
 			},
 			commands: [][]string{{"plan"}},
 		},
 		{
 			name: "apply creates the harness dir skill links and rollout record",
 			config: map[string]string{
-				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nskills: [foo, bar]\n",
-				"skills/foo/SKILL.md":        "foo\n",
-				"skills/bar/SKILL.md":        "bar\n",
+				"harnesses/claude-test.yaml":  "runtime: claude\ndir: ~/.claude-test\nskills: [foo, bar]\n",
+				"catalog/skills/foo/SKILL.md": "foo\n",
+				"catalog/skills/bar/SKILL.md": "bar\n",
 			},
 			commands: [][]string{{"apply"}},
 		},
 		{
 			name: "apply logs each operation at verbosity 1",
 			config: map[string]string{
-				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nskills: [foo]\n",
-				"skills/foo/SKILL.md":        "foo\n",
+				"harnesses/claude-test.yaml":  "runtime: claude\ndir: ~/.claude-test\nskills: [foo]\n",
+				"catalog/skills/foo/SKILL.md": "foo\n",
 			},
 			commands: [][]string{{"apply", "-v", "1"}},
 		},
 		{
 			name: "re-running apply plans no changes",
 			config: map[string]string{
-				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nskills: [foo]\n",
-				"skills/foo/SKILL.md":        "foo\n",
+				"harnesses/claude-test.yaml":  "runtime: claude\ndir: ~/.claude-test\nskills: [foo]\n",
+				"catalog/skills/foo/SKILL.md": "foo\n",
 			},
 			commands: [][]string{{"apply"}, {"apply"}, {"plan"}},
 		},
@@ -62,7 +62,7 @@ func TestRollout(t *testing.T) {
 		},
 		{
 			name:     "config dir without harness files plans nothing",
-			config:   map[string]string{"skills/foo/SKILL.md": "foo\n"},
+			config:   map[string]string{"catalog/skills/foo/SKILL.md": "foo\n"},
 			commands: [][]string{{"plan"}},
 		},
 		{
@@ -103,16 +103,16 @@ func TestRollout(t *testing.T) {
 		{
 			name: "duplicate skill reference is rejected",
 			config: map[string]string{
-				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nskills: [foo, foo]\n",
-				"skills/foo/SKILL.md":        "foo\n",
+				"harnesses/claude-test.yaml":  "runtime: claude\ndir: ~/.claude-test\nskills: [foo, foo]\n",
+				"catalog/skills/foo/SKILL.md": "foo\n",
 			},
 			commands: [][]string{{"apply"}},
 		},
 		{
 			name: "unowned item at a skill link path stops the rollout",
 			config: map[string]string{
-				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nskills: [foo]\n",
-				"skills/foo/SKILL.md":        "foo\n",
+				"harnesses/claude-test.yaml":  "runtime: claude\ndir: ~/.claude-test\nskills: [foo]\n",
+				"catalog/skills/foo/SKILL.md": "foo\n",
 			},
 			home: map[string]string{
 				".claude-test/skills/foo/SKILL.md": "hand-made\n",
@@ -122,37 +122,37 @@ func TestRollout(t *testing.T) {
 		{
 			name: "owned link changed since the last rollout stops the rollout",
 			config: map[string]string{
-				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nskills: [foo]\n",
-				"skills/foo/SKILL.md":        "foo\n",
+				"harnesses/claude-test.yaml":  "runtime: claude\ndir: ~/.claude-test\nskills: [foo]\n",
+				"catalog/skills/foo/SKILL.md": "foo\n",
 			},
 			home: map[string]string{
 				".claude-test/skills/foo":                        "-> $HOME/elsewhere",
-				".local/state/harnessy/records/claude-test.json": `{"dir": "$HOME/.claude-test", "links": [{"path": "skills/foo", "target": "$CONFIG/skills/foo"}]}` + "\n",
+				".local/state/harnessy/records/claude-test.json": `{"dir": "$HOME/.claude-test", "links": [{"path": "skills/foo", "target": "$CONFIG/catalog/skills/foo"}]}` + "\n",
 			},
 			commands: [][]string{{"apply"}},
 		},
 		{
 			name: "identical unowned link left by an interrupted apply is adopted",
 			config: map[string]string{
-				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nskills: [foo]\n",
-				"skills/foo/SKILL.md":        "foo\n",
+				"harnesses/claude-test.yaml":  "runtime: claude\ndir: ~/.claude-test\nskills: [foo]\n",
+				"catalog/skills/foo/SKILL.md": "foo\n",
 			},
 			home: map[string]string{
-				".claude-test/skills/foo": "-> $CONFIG/skills/foo",
+				".claude-test/skills/foo": "-> $CONFIG/catalog/skills/foo",
 			},
 			commands: [][]string{{"plan"}, {"apply"}, {"plan"}},
 		},
 		{
 			name: "dropping a skill reference is refused while removal is unsupported",
 			config: map[string]string{
-				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nskills: [foo]\n",
-				"skills/foo/SKILL.md":        "foo\n",
-				"skills/bar/SKILL.md":        "bar\n",
+				"harnesses/claude-test.yaml":  "runtime: claude\ndir: ~/.claude-test\nskills: [foo]\n",
+				"catalog/skills/foo/SKILL.md": "foo\n",
+				"catalog/skills/bar/SKILL.md": "bar\n",
 			},
 			home: map[string]string{
-				".claude-test/skills/foo":                        "-> $CONFIG/skills/foo",
-				".claude-test/skills/bar":                        "-> $CONFIG/skills/bar",
-				".local/state/harnessy/records/claude-test.json": `{"dir": "$HOME/.claude-test", "links": [{"path": "skills/bar", "target": "$CONFIG/skills/bar"}, {"path": "skills/foo", "target": "$CONFIG/skills/foo"}]}` + "\n",
+				".claude-test/skills/foo":                        "-> $CONFIG/catalog/skills/foo",
+				".claude-test/skills/bar":                        "-> $CONFIG/catalog/skills/bar",
+				".local/state/harnessy/records/claude-test.json": `{"dir": "$HOME/.claude-test", "links": [{"path": "skills/bar", "target": "$CONFIG/catalog/skills/bar"}, {"path": "skills/foo", "target": "$CONFIG/catalog/skills/foo"}]}` + "\n",
 			},
 			commands: [][]string{{"apply"}},
 		},
@@ -206,9 +206,9 @@ func TestReapplyChangesNothing(t *testing.T) {
 		{
 			name: "skills",
 			config: map[string]string{
-				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nskills: [foo, bar]\n",
-				"skills/foo/SKILL.md":        "foo\n",
-				"skills/bar/SKILL.md":        "bar\n",
+				"harnesses/claude-test.yaml":  "runtime: claude\ndir: ~/.claude-test\nskills: [foo, bar]\n",
+				"catalog/skills/foo/SKILL.md": "foo\n",
+				"catalog/skills/bar/SKILL.md": "bar\n",
 			},
 		},
 		{
