@@ -1,0 +1,15 @@
+$ harnessy plan
+error: harness scratch: T3 provider shared belongs to harness real, owned by config dir $HOME/real-config
+$ harnessy apply
+error: harness scratch: T3 provider shared belongs to harness real, owned by config dir $HOME/real-config
+--- home
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
+.local/state/harnessy/records/ 0755
+.local/state/harnessy/records/real.json 0644
+  | {"configDir":"$HOME/real-config","dir":"$HOME/.real","t3Entries":[{"path":"settings.json","key":["providerInstances","shared","driver"],"hash":"sha256:old"}]}
+.t3/ 0755
+.t3/userdata/ 0755
+.t3/userdata/settings.json 0644
+  | {"providerInstances":{"shared":{"driver":"claudeAgent"}}}

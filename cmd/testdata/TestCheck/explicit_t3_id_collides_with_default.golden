@@ -1,0 +1,2 @@
+$ harnessy check
+error: harness file $CONFIG/harnesses/codex.yaml: t3: provider instance id "codex" already used by harness a

@@ -40,8 +40,8 @@
 // <dir>/config/opencode/AGENTS.md. Every OpenCode harness gets
 // <dir>/config/opencode/service.json with its background service disabled.
 //
-// A harness with a t3 block is a T3 Code provider instance whose id is the
-// harness name, made of entries in T3's settings.json (T3 Code v0.1.16,
+// A harness with a t3 block is a T3 Code provider instance whose id defaults
+// to the harness name. Its entries are in T3's settings.json (T3 Code v0.1.16,
 // packages/contracts/src/providerInstance.ts and settings.ts):
 // providerInstances.<id> holds the driver, displayName, the launch env as
 // environment and the driver's config with customModels; the model picker's
@@ -104,6 +104,8 @@ type Entry struct {
 	// Key addresses the value in the file.
 	Key   []string
 	Value any
+	// ShortHomePath is also accepted for a T3 config.homePath entry.
+	ShortHomePath string
 	// Setting marks a native setting. It stays in place when dropped,
 	// and plan shows its values.
 	Setting bool
@@ -265,7 +267,7 @@ func Desired(harness config.Harness, catalog config.Catalog) (State, error) {
 
 // t3State maps a harness to entries in T3's settings file.
 func t3State(harness config.Harness) []Entry {
-	id := harness.Name
+	id := *harness.T3.ID
 	instance := []string{"providerInstances", id}
 	entry := func(value any, key ...string) Entry {
 		return Entry{Path: T3SettingsFile, Key: append(slices.Clone(instance), key...), Value: value}
@@ -275,7 +277,9 @@ func t3State(harness config.Harness) []Entry {
 		entries = append(entries, entry(harness.T3.DisplayName, "displayName"))
 	}
 	if harness.Runtime != config.OpenCode {
-		entries = append(entries, entry(harness.Dir, "config", "homePath"))
+		home := entry(harness.Dir, "config", "homePath")
+		home.ShortHomePath = harness.T3.ShortHomePath
+		entries = append(entries, home)
 	}
 	if len(harness.T3.CustomModels) > 0 {
 		entries = append(entries, entry(harness.T3.CustomModels, "config", "customModels"))

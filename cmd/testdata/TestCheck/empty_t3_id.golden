@@ -1,0 +1,2 @@
+$ harnessy check
+error: harness file $CONFIG/harnesses/a.yaml: t3: provider instance id "" must be letters, digits, - and _, starting with a letter, at most 64 long

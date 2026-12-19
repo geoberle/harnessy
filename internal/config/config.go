@@ -121,10 +121,13 @@ type Harness struct {
 // T3 is a harness's registration as a T3 Code provider instance. Each list
 // holds model slugs, each once.
 type T3 struct {
-	DisplayName  string   `yaml:"displayName"`
-	Favorites    []string `yaml:"favorites"`
-	CustomModels []string `yaml:"customModels"`
-	HiddenModels []string `yaml:"hiddenModels"`
+	// ShortHomePath is the equivalent ~/ spelling of the harness dir, if any.
+	ShortHomePath string   `yaml:"-"`
+	ID            *string  `yaml:"id"`
+	DisplayName   string   `yaml:"displayName"`
+	Favorites     []string `yaml:"favorites"`
+	CustomModels  []string `yaml:"customModels"`
+	HiddenModels  []string `yaml:"hiddenModels"`
 }
 
 type harnessFile struct {
@@ -230,10 +233,18 @@ func Load(dir, home string, store source.Store) (Config, error) {
 			return Config{}, fmt.Errorf("%s: %w", dirs[i].label, err)
 		}
 	}
+	t3Owners := map[string]string{}
 	for _, file := range files {
 		harness, err := loadHarness(file, dir, home, cfg.Catalog)
 		if err != nil {
 			return Config{}, fmt.Errorf("harness file %s: %w", file, err)
+		}
+		if harness.T3 != nil {
+			id := *harness.T3.ID
+			if other, ok := t3Owners[id]; ok {
+				return Config{}, fmt.Errorf("harness file %s: t3: provider instance id %q already used by harness %s", file, id, other)
+			}
+			t3Owners[id] = harness.Name
 		}
 		current := directory{label: "dir of harness " + harness.Name, path: harness.Dir, harness: true}
 		if err := current.resolve(); err != nil {
@@ -516,7 +527,13 @@ func loadHarness(file, configDir, home string, catalog Catalog) (Harness, error)
 		}
 	}
 	if raw.T3 != nil {
-		if err := checkT3(name, raw.T3); err != nil {
+		if raw.T3.ID == nil {
+			raw.T3.ID = &name
+		}
+		if rest, ok := strings.CutPrefix(dir, home+"/"); ok {
+			raw.T3.ShortHomePath = "~/" + rest
+		}
+		if err := checkT3(raw.T3); err != nil {
 			return Harness{}, fmt.Errorf("t3: %w", err)
 		}
 	}
@@ -542,11 +559,10 @@ func loadHarness(file, configDir, home string, catalog Catalog) (Harness, error)
 	}, nil
 }
 
-// checkT3 fails on a T3 block that T3 Code can't hold for the harness
-// name, which is its provider instance id.
-func checkT3(name string, t3 *T3) error {
-	if len(name) > 64 || !t3InstanceID.MatchString(name) {
-		return fmt.Errorf("the harness name %q is the provider instance id, which must be letters, digits, - and _, starting with a letter, at most 64 long", name)
+// checkT3 validates the registration after applying defaults.
+func checkT3(t3 *T3) error {
+	if len(*t3.ID) > 64 || !t3InstanceID.MatchString(*t3.ID) {
+		return fmt.Errorf("provider instance id %q must be letters, digits, - and _, starting with a letter, at most 64 long", *t3.ID)
 	}
 	// T3 trims these values when it reads them, so an untrimmed one would
 	// differ from what T3 writes back.

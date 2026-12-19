@@ -1,5 +1,5 @@
 $ harnessy plan
-harness opencode-test: runtime opencode, dir $HOME/.opencode-test
+harness open: runtime opencode, dir $HOME/.opencode-test
   create dir
   create file config/opencode/service.json
   create t3 entry providerInstances.opencode-test.driver in $HOME/.t3/userdata/settings.json
@@ -9,7 +9,7 @@ harness opencode-test: runtime opencode, dir $HOME/.opencode-test
   create t3 entry providerInstances.opencode-test.environment[name=XDG_DATA_HOME] in $HOME/.t3/userdata/settings.json
   create t3 entry providerInstances.opencode-test.environment[name=XDG_STATE_HOME] in $HOME/.t3/userdata/settings.json
 $ harnessy apply
-harness opencode-test: runtime opencode, dir $HOME/.opencode-test
+harness open: runtime opencode, dir $HOME/.opencode-test
   create dir
   create file config/opencode/service.json
   create t3 entry providerInstances.opencode-test.driver in $HOME/.t3/userdata/settings.json
@@ -19,14 +19,14 @@ harness opencode-test: runtime opencode, dir $HOME/.opencode-test
   create t3 entry providerInstances.opencode-test.environment[name=XDG_DATA_HOME] in $HOME/.t3/userdata/settings.json
   create t3 entry providerInstances.opencode-test.environment[name=XDG_STATE_HOME] in $HOME/.t3/userdata/settings.json
 $ harnessy plan
-harness opencode-test: runtime opencode, dir $HOME/.opencode-test
+harness open: runtime opencode, dir $HOME/.opencode-test
   no changes
 --- home
 .local/ 0755
 .local/state/ 0755
 .local/state/harnessy/ 0755
 .local/state/harnessy/records/ 0755
-.local/state/harnessy/records/opencode-test.json 0600
+.local/state/harnessy/records/open.json 0600
   | {
   |   "configDir": "$CONFIG",
   |   "dir": "$HOME/.opencode-test",
