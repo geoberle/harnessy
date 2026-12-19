@@ -1,0 +1,22 @@
+$ harnessy import file://$REPO ci
+imported plugin ci from file://$REPO at ref $COMMIT0, commit $COMMIT0
+agent ci-reviewer
+agent ci-fixer
+$ harnessy check
+--- config
+catalog/ 0755
+catalog/agents/ 0755
+catalog/agents/ci-fixer.md 0644
+  | ---
+  | name: ci-fixer
+  | description: Fixes CI
+  | ---
+  | Fix it.
+catalog/agents/ci-reviewer.md 0644
+  | ---
+  | name: ci-reviewer
+  | description: Reviews CI
+  | model: opus
+  | ---
+  | 
+  | Review the CI run.

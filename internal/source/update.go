@@ -75,7 +75,7 @@ func Update(ctx context.Context, configDir string, store Store, repo string, loc
 		return nil, err
 	}
 	if sources != nil {
-		if err := writeYAML(filepath.Join(configDir, sourcesName), sources); err != nil {
+		if err := WriteYAML(filepath.Join(configDir, sourcesName), sources); err != nil {
 			return nil, err
 		}
 	}

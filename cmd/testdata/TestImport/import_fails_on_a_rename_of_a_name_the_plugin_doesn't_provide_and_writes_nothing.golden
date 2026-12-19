@@ -1,0 +1,3 @@
+$ harnessy import --as skill:ci-fxi=upstream-ci-fix file://$REPO ci
+error: plugin ci: --as skill:ci-fxi: the plugin provides no such skill
+--- config

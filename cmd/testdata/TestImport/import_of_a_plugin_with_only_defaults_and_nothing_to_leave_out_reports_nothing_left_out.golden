@@ -1,0 +1,19 @@
+$ harnessy import file://$REPO ci
+imported plugin ci from file://$REPO at ref $COMMIT0, commit $COMMIT0
+skill ci-fix: path plugins/ci/skills/ci-fix
+$ harnessy check
+--- config
+catalog/ 0755
+catalog/sources.yaml 0644
+  | sources:
+  | - repo: file://$REPO
+  |   ref: $COMMIT0
+  |   paths:
+  |   - path: plugins/ci/skills/ci-fix
+harnessy.lock 0644
+  | sources:
+  | - repo: file://$REPO
+  |   ref: $COMMIT0
+  |   commit: $COMMIT0
+  |   paths:
+  |     plugins/ci/skills/ci-fix: sha256:ab76cf661559e5c6000f622779b329f0165b1a16171f6af3eb07b130ec2b332c

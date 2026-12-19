@@ -17,10 +17,17 @@ import (
 // RawOptions are the options as given on the command line.
 type RawOptions struct {
 	ConfigDir string
-	// Repo names the source update pins; empty for every source.
+	// Repo names the source update pins, empty for every source, or the
+	// marketplace repo import reads.
 	Repo string
 	// LockOnly lets update lock each source's ref instead of moving it.
 	LockOnly bool
+	// Plugin names the plugin import reads.
+	Plugin string
+	// Ref pins the repo import reads.
+	Ref string
+	// As are import's renames, each kind:name=new.
+	As []string
 }
 
 // ValidatedOptions carry the resolved dirs.
@@ -33,6 +40,13 @@ type ValidatedOptions struct {
 	Home     string
 	Repo     string
 	LockOnly bool
+	Plugin   string
+	Ref      string
+	// SkillAs, AgentAs and MCPAs map a name import reads to its catalog
+	// name.
+	SkillAs map[string]string
+	AgentAs map[string]string
+	MCPAs   map[string]string
 	// Store is the source cache below the home dir.
 	Store source.Store
 }
@@ -69,6 +83,10 @@ func (o *RawOptions) Validate() (*ValidatedOptions, error) {
 	if !info.IsDir() {
 		return nil, fmt.Errorf("config dir %s is not a dir", dir)
 	}
+	skillAs, agentAs, mcpAs, err := parseRenames(o.As)
+	if err != nil {
+		return nil, err
+	}
 	return &ValidatedOptions{
 		ConfigDir: dir,
 		StateDir:  filepath.Join(home, ".local", "state", "harnessy"),
@@ -76,6 +94,11 @@ func (o *RawOptions) Validate() (*ValidatedOptions, error) {
 		Home:      home,
 		Repo:      o.Repo,
 		LockOnly:  o.LockOnly,
+		Plugin:    o.Plugin,
+		Ref:       o.Ref,
+		SkillAs:   skillAs,
+		AgentAs:   agentAs,
+		MCPAs:     mcpAs,
 		Store:     source.Store{Dir: filepath.Join(home, ".cache", "harnessy")},
 	}, nil
 }

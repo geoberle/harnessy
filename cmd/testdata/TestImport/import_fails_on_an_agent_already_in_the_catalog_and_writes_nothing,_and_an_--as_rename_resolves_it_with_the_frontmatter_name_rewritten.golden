@@ -1,0 +1,22 @@
+$ harnessy import file://$REPO ci
+error: plugin ci: agent "ci-reviewer": already in the catalog; rename it with --as agent:ci-reviewer=<name>
+$ harnessy import --as agent:ci-reviewer=upstream-ci-reviewer file://$REPO ci
+imported plugin ci from file://$REPO at ref $COMMIT0, commit $COMMIT0
+agent upstream-ci-reviewer: renamed from ci-reviewer
+$ harnessy check
+--- config
+catalog/ 0755
+catalog/agents/ 0755
+catalog/agents/ci-reviewer.md 0644
+  | ---
+  | name: ci-reviewer
+  | description: My reviewer
+  | ---
+  | Mine.
+catalog/agents/upstream-ci-reviewer.md 0644
+  | ---
+  | # Upstream reviewer.
+  | name: upstream-ci-reviewer
+  | description: Reviews CI
+  | ---
+  | Review.

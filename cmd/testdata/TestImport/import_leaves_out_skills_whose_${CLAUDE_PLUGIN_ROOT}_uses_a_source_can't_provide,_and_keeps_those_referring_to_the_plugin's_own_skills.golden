@@ -1,0 +1,25 @@
+$ harnessy import file://$REPO ci
+imported plugin ci from file://$REPO at ref $COMMIT0, commit $COMMIT0
+skill ci-fix: path plugins/ci/skills/ci-fix
+skill ci-lib: path plugins/ci/skills/ci-lib
+not imported: skill plugins/ci/skills/ci-script (SKILL.md: ${CLAUDE_PLUGIN_ROOT}/scripts/run.sh points outside the plugin's skill dirs, but only the skill dirs a source declares are in the cache; refer to one of those instead)
+not imported: skill plugins/ci/extra/ci-extra (it uses ${CLAUDE_PLUGIN_ROOT}, but its path is not <plugin root>/skills/<name>, so its plugin root is unknown; only a plugin's skills, at <plugin root>/skills/<name>, can use it)
+not imported: skill plugins/ci/skills/ci-chained (SKILL.md: ${CLAUDE_PLUGIN_ROOT}/skills/ci-script/SKILL.md points into plugins/ci/skills/ci-script, which source file://$REPO does not declare; declare it in catalog/sources.yaml)
+$ harnessy check
+--- config
+catalog/ 0755
+catalog/sources.yaml 0644
+  | sources:
+  | - repo: file://$REPO
+  |   ref: $COMMIT0
+  |   paths:
+  |   - path: plugins/ci/skills/ci-fix
+  |   - path: plugins/ci/skills/ci-lib
+harnessy.lock 0644
+  | sources:
+  | - repo: file://$REPO
+  |   ref: $COMMIT0
+  |   commit: $COMMIT0
+  |   paths:
+  |     plugins/ci/skills/ci-fix: sha256:e549b052ab65a2b8bb0a6c6446056f5159fac5a763bdb32bfaf56d1628e5b85c
+  |     plugins/ci/skills/ci-lib: sha256:750f1aeae06835559a08a1b052aee21ec124ee18e9c4a5fee82c612ee6c40e28

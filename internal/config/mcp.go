@@ -23,14 +23,14 @@ const (
 type MCPServer struct {
 	Type MCPType `yaml:"type"`
 	// URL is set for an http server.
-	URL string `yaml:"url"`
+	URL string `yaml:"url,omitempty"`
 	// BearerTokenEnv optionally names the env var an http server's bearer
 	// token is read from at launch. The token itself is never written.
-	BearerTokenEnv string `yaml:"bearerTokenEnv"`
+	BearerTokenEnv string `yaml:"bearerTokenEnv,omitempty"`
 	// Command, Args and Env are set for a stdio server.
-	Command string            `yaml:"command"`
-	Args    []string          `yaml:"args"`
-	Env     map[string]string `yaml:"env"`
+	Command string            `yaml:"command,omitempty"`
+	Args    []string          `yaml:"args,omitempty"`
+	Env     map[string]string `yaml:"env,omitempty"`
 }
 
 // envName is what each runtime's env reference syntax accepts as a name.

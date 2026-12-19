@@ -1,0 +1,16 @@
+$ harnessy import file://$REPO ci
+imported plugin ci from file://$REPO at ref $COMMIT0, commit $COMMIT0
+mcp server ci-ok: stdio ci-mcp --stdio
+not imported: mcp server "" (not a valid name)
+not imported: mcp server "ci-\x1b[2K" (not a valid name)
+not imported: mcp server ci-cwd (json: unknown field "cwd")
+not imported: mcp server ci-root (its command, args or env use ${...} substitution, which catalog/mcp.yaml can't express)
+$ harnessy check
+--- config
+catalog/ 0755
+catalog/mcp.yaml 0644
+  | ci-ok:
+  |   type: stdio
+  |   command: ci-mcp
+  |   args:
+  |   - --stdio

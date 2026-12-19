@@ -1,0 +1,18 @@
+$ harnessy import file://$REPO ci
+imported plugin ci from file://$REPO at ref $COMMIT0, commit $COMMIT0
+mcp server ci-file: http https://file.example.com/mcp
+mcp server ci-inline: stdio inline-mcp
+mcp server ci-local: stdio replaced-mcp
+$ harnessy check
+--- config
+catalog/ 0755
+catalog/mcp.yaml 0644
+  | ci-file:
+  |   type: http
+  |   url: https://file.example.com/mcp
+  | ci-inline:
+  |   type: stdio
+  |   command: inline-mcp
+  | ci-local:
+  |   type: stdio
+  |   command: replaced-mcp

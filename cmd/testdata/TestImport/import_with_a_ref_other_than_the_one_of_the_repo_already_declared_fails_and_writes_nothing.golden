@@ -1,0 +1,17 @@
+$ harnessy import --ref $COMMIT1 file://$REPO ci
+error: source file://$REPO: declared at ref $COMMIT0, not $COMMIT1; import at that ref, or run harnessy update file://$REPO first
+--- config
+catalog/ 0755
+catalog/sources.yaml 0644
+  | sources:
+  | - repo: file://$REPO
+  |   ref: $COMMIT0
+  |   paths:
+  |   - path: skills/foo
+harnessy.lock 0644
+  | sources:
+  | - repo: file://$REPO
+  |   ref: $COMMIT0
+  |   commit: $COMMIT0
+  |   paths:
+  |     skills/foo: sha256:56e01dff5a10bcbb82b5792c6a707e9410b40f6a5953e476681b3693ec0553c7

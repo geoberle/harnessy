@@ -1,0 +1,3 @@
+$ harnessy import file://$REPO ci
+error: plugin ci: skill "ci-fix": provided twice by the plugin, under the same name, so --as can't tell them apart
+--- config

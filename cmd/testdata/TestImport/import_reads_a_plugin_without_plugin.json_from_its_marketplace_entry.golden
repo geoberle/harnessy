@@ -1,0 +1,25 @@
+$ harnessy import file://$REPO ci
+imported plugin ci from file://$REPO at ref $COMMIT0, commit $COMMIT0
+skill ci-extra: path plugins/ci/extra/ci-extra
+mcp server ci-local: stdio ci-mcp
+not imported: commands (the manifest)
+$ harnessy check
+--- config
+catalog/ 0755
+catalog/mcp.yaml 0644
+  | ci-local:
+  |   type: stdio
+  |   command: ci-mcp
+catalog/sources.yaml 0644
+  | sources:
+  | - repo: file://$REPO
+  |   ref: $COMMIT0
+  |   paths:
+  |   - path: plugins/ci/extra/ci-extra
+harnessy.lock 0644
+  | sources:
+  | - repo: file://$REPO
+  |   ref: $COMMIT0
+  |   commit: $COMMIT0
+  |   paths:
+  |     plugins/ci/extra/ci-extra: sha256:a4a17422f17790f8d42ea543c11db4d3ee56abf26ea2aae660623cb188f9ac26
