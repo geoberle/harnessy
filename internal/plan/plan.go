@@ -52,11 +52,9 @@ type Harness struct {
 	// BackupDir keeps a copy of every existing file the rollout replaces,
 	// at its path relative to the harness dir.
 	BackupDir string
-	// T3Dir is T3 Code's state dir, which T3EntryOps and T3FileOps act on:
-	// the entries in its settings file and its secret slots.
+	// T3Dir is T3 Code's state dir, where T3EntryOps update settings.
 	T3Dir      string
 	T3EntryOps []EntryOp
-	T3FileOps  []FileOp
 	// T3BackupDir keeps a copy of every existing file in T3Dir the
 	// rollout replaces, at its path relative to T3Dir.
 	T3BackupDir string
@@ -127,9 +125,6 @@ type EntryOp struct {
 	// Reset marks the update of an owned entry changed since the last
 	// rollout, which plan shows as such.
 	Reset bool
-	// Secret marks the update of a secret env var, whose current value plan
-	// doesn't show.
-	Secret bool
 	// PlannedHash is the content hash the entry must still have when update
 	// acts on it.
 	PlannedHash string
@@ -384,67 +379,17 @@ func makeHarness(harness config.Harness, catalog config.Catalog, configDir, stat
 	return planned, nil
 }
 
-// planT3 plans the harness's T3 provider instance: its entries in T3's
-// settings file and its secret slots, which a moved harness dir leaves
-// owned. A harness without a t3 block forgets its instance, which stays in
-// T3 as it is, as does the slot of an env var it no longer declares; the
-// slot of one that is no longer read from a file is removed.
+// planT3 leaves the instance in place when the harness drops its t3 block.
 func planT3(planned *Harness, desired runtime.State, record *Record) error {
 	if planned.T3 == nil {
 		for _, entry := range record.T3Entries {
 			planned.T3EntryOps = append(planned.T3EntryOps, EntryOp{Kind: Forget, Entry: entry})
 		}
-		for _, file := range record.T3Files {
-			planned.T3FileOps = append(planned.T3FileOps, FileOp{Kind: Forget, Path: file.Path, Hash: file.Hash})
-		}
 		return nil
 	}
 	var err error
-	if planned.T3EntryOps, planned.Record.T3Entries, err = planEntries(planned.T3Dir, desired.T3Entries, record.T3Entries, false, planned.T3Dir); err != nil {
-		return err
-	}
-	for _, file := range desired.T3Files {
-		planned.Record.T3Files = append(planned.Record.T3Files, FileRecord{Path: file.Path, Hash: Hash(file.Content)})
-		var owned *FileRecord
-		if i := slices.IndexFunc(record.T3Files, func(f FileRecord) bool { return f.Path == file.Path }); i >= 0 {
-			owned = &record.T3Files[i]
-		}
-		if err := RefuseSymlinkedParent(planned.T3Dir, file.Path); err != nil {
-			return err
-		}
-		// T3 keeps its secrets dir private; a slot in a dir others can
-		// read would not be.
-		dir := filepath.Join(planned.T3Dir, filepath.Dir(file.Path))
-		if info, err := os.Lstat(dir); err == nil && info.Mode().Perm()&0077 != 0 {
-			return fmt.Errorf("%s has mode %04o and is open to group or others, want 0700", dir, info.Mode().Perm())
-		} else if err != nil && !errors.Is(err, fs.ErrNotExist) {
-			return err
-		}
-		op, err := planFile(planned.T3Dir, file, owned)
-		if err != nil {
-			return err
-		}
-		if op != nil {
-			planned.T3FileOps = append(planned.T3FileOps, *op)
-		}
-	}
-	var nowLiteral []FileRecord
-	for _, owned := range record.T3Files {
-		if slices.ContainsFunc(desired.T3Files, func(file runtime.File) bool { return file.Path == owned.Path }) {
-			continue
-		}
-		if slices.ContainsFunc(planned.Env, func(env config.EnvVar) bool { return runtime.T3SecretSlot(planned.Name, env.Name) == owned.Path }) {
-			nowLiteral = append(nowLiteral, owned)
-			continue
-		}
-		planned.T3FileOps = append(planned.T3FileOps, FileOp{Kind: Forget, Path: owned.Path, Hash: owned.Hash})
-	}
-	ops, err := fileRemovals(planned.T3Dir, nowLiteral)
-	if err != nil {
-		return err
-	}
-	planned.T3FileOps = append(planned.T3FileOps, ops...)
-	return nil
+	planned.T3EntryOps, planned.Record.T3Entries, err = planEntries(planned.T3Dir, desired.T3Entries, record.T3Entries, false, planned.T3Dir)
+	return err
 }
 
 // dirRemovals plans removing the owned dirs of skill copies from root:
@@ -703,7 +648,7 @@ func planEntries(dir string, desired []runtime.Entry, record []EntryRecord, move
 				ops = append(ops, EntryOp{Kind: Adopt, Entry: want, Current: value})
 			}
 		case i >= 0:
-			ops = append(ops, EntryOp{Kind: Update, Entry: want, Value: entry.Value, Current: value, Reset: current != owned[i].Hash, Secret: entry.Secret, PlannedHash: current})
+			ops = append(ops, EntryOp{Kind: Update, Entry: want, Value: entry.Value, Current: value, Reset: current != owned[i].Hash, PlannedHash: current})
 		default:
 			return nil, nil, fmt.Errorf("%s: %s %s exists and differs from the declared one", path, entryNoun(want), name)
 		}
@@ -876,7 +821,7 @@ func (p Plan) Print(out io.Writer) error {
 		if _, err := fmt.Fprintf(out, "harness %s: runtime %s, dir %s\n", harness.Name, harness.Runtime, harness.Dir); err != nil {
 			return err
 		}
-		if !harness.CreateDir && len(harness.Ops) == 0 && len(harness.FileOps) == 0 && len(harness.EntryOps) == 0 && len(harness.DirOps) == 0 && len(harness.Pending) == 0 && len(harness.T3EntryOps) == 0 && len(harness.T3FileOps) == 0 {
+		if !harness.CreateDir && len(harness.Ops) == 0 && len(harness.FileOps) == 0 && len(harness.EntryOps) == 0 && len(harness.DirOps) == 0 && len(harness.Pending) == 0 && len(harness.T3EntryOps) == 0 {
 			if _, err := fmt.Fprintln(out, "  no changes"); err != nil {
 				return err
 			}
@@ -917,19 +862,8 @@ func (p Plan) Print(out io.Writer) error {
 				return err
 			}
 		}
-		// A secret slot shows no content, and an env var read from a file
-		// shows only the redacted entry T3's settings file holds.
-		for _, op := range harness.T3FileOps {
-			if _, err := fmt.Fprintf(out, "  %s t3 secret slot %s\n", op.Kind, filepath.Join(harness.T3Dir, op.Path)); err != nil {
-				return err
-			}
-		}
 		for _, op := range harness.T3EntryOps {
-			change, err := settingChange(op)
-			if err != nil {
-				return err
-			}
-			if _, err := fmt.Fprintf(out, "  %s t3 %s %s in %s%s%s\n", op.Kind, entryNoun(op.Entry), native.MatchPath(op.Entry.Key, op.Entry.Match), filepath.Join(harness.T3Dir, op.Entry.Path), change, resetNote(op)); err != nil {
+			if _, err := fmt.Fprintf(out, "  %s t3 %s %s in %s%s\n", op.Kind, entryNoun(op.Entry), native.MatchPath(op.Entry.Key, op.Entry.Match), filepath.Join(harness.T3Dir, op.Entry.Path), resetNote(op)); err != nil {
 				return err
 			}
 		}
@@ -985,9 +919,7 @@ func resetNote(op EntryOp) string {
 // settingChange shows the values an operation on a setting acts on, as
 // compact JSON with sorted keys: the new one for create, the old and new
 // one for update, and the one in the file for adopt and remove. A change
-// then reads as a change of value, never of formatting. The value a secret
-// env var's update replaces shows as (redacted), and other entries show no
-// values.
+// then reads as a change of value, never of formatting.
 func settingChange(op EntryOp) (string, error) {
 	if !op.Entry.Setting {
 		return "", nil
@@ -1012,9 +944,6 @@ func settingChange(op EntryOp) (string, error) {
 			return "", err
 		}
 		rendered = append(rendered, strings.TrimSuffix(out.String(), "\n"))
-	}
-	if op.Secret {
-		rendered[0] = "(redacted)"
 	}
 	return ": " + strings.Join(rendered, " → "), nil
 }

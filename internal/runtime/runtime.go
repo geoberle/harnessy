@@ -64,16 +64,10 @@
 // environment merged into its own (packages/provider-opencode/src/server/
 // driver.ts), so an OpenCode instance gets the XDG base dirs of
 // OpenCodeXDGDirs and OPENCODE_DISABLE_CLAUDE_CODE=1 there (OpenCode
-// v2.0.32, packages/cli/src/server-process.ts). A value read from a file
-// goes into T3's secret slot for the variable, the file T3SecretSlot names
-// (mode 0600, apps/server/src/settingsSecrets.ts and
-// apps/server/src/auth/ServerSecretStore.ts), and its environment
-// entry holds only the redacted marker, as T3 itself stores one
-// (apps/server/src/settingsSecrets.ts).
+// v2.0.32, packages/cli/src/server-process.ts).
 package runtime
 
 import (
-	"encoding/base64"
 	"fmt"
 	"io/fs"
 	"maps"
@@ -122,14 +116,9 @@ type Entry struct {
 	// Key addresses the value in the file.
 	Key   []string
 	Value any
-	// Setting marks an entry from the harness's settings, or a T3 env var
-	// the harness declares: it stays in place once the harness no longer
-	// declares it, and plan shows its values.
+	// Setting marks a native setting. It stays in place when dropped,
+	// and plan shows its values.
 	Setting bool
-	// Secret marks a T3 env var read from a file, whose value is T3's
-	// redacted marker: plan doesn't show a value it replaces, which may
-	// hold the secret.
-	Secret bool
 	// Delete marks a setting declared null: the key must not be in the
 	// file, and nobody owns it.
 	Delete bool
@@ -167,20 +156,10 @@ type State struct {
 	// T3Entries are the entries in T3 Code's settings file, with paths
 	// relative to T3's state dir, sorted by key, then match.
 	T3Entries []Entry
-	// T3Files are T3's secret slots for the env values read from files,
-	// with paths relative to T3's state dir, sorted by path.
-	T3Files []File
 }
 
 // T3SettingsFile is T3 Code's settings file, relative to its state dir.
 const T3SettingsFile = "settings.json"
-
-// T3SecretSlot is the path, relative to T3's state dir, of the secret slot
-// that holds the value of env var name of provider instance id.
-func T3SecretSlot(id, name string) string {
-	encode := base64.RawURLEncoding.EncodeToString
-	return filepath.Join("secrets", "provider-env-"+encode([]byte(id))+"-"+encode([]byte(name))+".bin")
-}
 
 // t3Drivers maps each runtime to its T3 Code driver.
 var t3Drivers = map[config.Runtime]string{
@@ -291,14 +270,13 @@ func Desired(harness config.Harness, catalog config.Catalog) (State, error) {
 		return slices.Compare(a.Key, b.Key) < 0
 	})
 	if harness.T3 != nil {
-		state.T3Entries, state.T3Files = t3State(harness)
+		state.T3Entries = t3State(harness)
 	}
 	return state, nil
 }
 
-// t3State maps a harness to its T3 provider instance: the entries in T3's
-// settings file and the secret slots.
-func t3State(harness config.Harness) ([]Entry, []File) {
+// t3State maps a harness to entries in T3's settings file.
+func t3State(harness config.Harness) []Entry {
 	id := harness.Name
 	instance := []string{"providerInstances", id}
 	entry := func(value any, key ...string) Entry {
@@ -324,19 +302,6 @@ func t3State(harness config.Harness) ([]Entry, []File) {
 		}
 		entries = append(entries, variable("OPENCODE_DISABLE_CLAUDE_CODE", "1"))
 	}
-	var files []File
-	for _, env := range harness.Env {
-		// A declared variable stays in T3 once the harness no longer
-		// declares it, like a setting.
-		declared := variable(env.Name, env.Value)
-		declared.Setting = true
-		if env.Secret {
-			declared.Value = map[string]any{"name": env.Name, "value": "", "sensitive": true, "valueRedacted": true}
-			declared.Secret = true
-			files = append(files, File{Path: T3SecretSlot(id, env.Name), Content: []byte(env.Value), Mode: 0600})
-		}
-		entries = append(entries, declared)
-	}
 	if len(harness.T3.HiddenModels) > 0 {
 		entries = append(entries, Entry{Path: T3SettingsFile, Key: []string{"providerModelPreferences", id, "hiddenModels"}, Value: harness.T3.HiddenModels})
 	}
@@ -350,8 +315,7 @@ func t3State(harness config.Harness) ([]Entry, []File) {
 		}
 		return native.MatchPath(a.Key, a.Match) < native.MatchPath(b.Key, b.Match)
 	})
-	sort.Slice(files, func(i, j int) bool { return files[i].Path < files[j].Path })
-	return entries, files
+	return entries
 }
 
 // convertAgent renders a catalog agent as the native agent file of a Codex

@@ -34,8 +34,7 @@ type RawOptions struct {
 type ValidatedOptions struct {
 	ConfigDir string
 	StateDir  string
-	// T3Dir is T3 Code's state dir, which holds its settings file and
-	// secret slots.
+	// T3Dir is T3 Code's state dir.
 	T3Dir    string
 	Home     string
 	Repo     string

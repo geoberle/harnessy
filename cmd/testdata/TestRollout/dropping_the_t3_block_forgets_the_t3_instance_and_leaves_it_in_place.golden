@@ -1,11 +1,9 @@
 $ harnessy plan
 harness claude-test: runtime claude, dir $HOME/.claude-test
-  forget t3 secret slot $HOME/.t3/userdata/secrets/provider-env-Y2xhdWRlLXRlc3Q-QVBJX1RPS0VO.bin
   forget t3 entry providerInstances.claude-test.driver in $HOME/.t3/userdata/settings.json
   forget t3 setting providerInstances.claude-test.environment[name=API_TOKEN] in $HOME/.t3/userdata/settings.json
 $ harnessy apply
 harness claude-test: runtime claude, dir $HOME/.claude-test
-  forget t3 secret slot $HOME/.t3/userdata/secrets/provider-env-Y2xhdWRlLXRlc3Q-QVBJX1RPS0VO.bin
   forget t3 entry providerInstances.claude-test.driver in $HOME/.t3/userdata/settings.json
   forget t3 setting providerInstances.claude-test.environment[name=API_TOKEN] in $HOME/.t3/userdata/settings.json
 $ harnessy plan

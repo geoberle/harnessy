@@ -28,11 +28,8 @@ type Record struct {
 	// CopyDirs hold the copies of rewritten skills, relative to the
 	// harness dir.
 	CopyDirs []string `json:"copyDirs,omitempty"`
-	// T3Entries are the owned entries in T3 Code's settings file, and
-	// T3Files the owned secret slots, with paths relative to T3's state
-	// dir.
+	// T3Entries are the owned entries in T3 Code's settings file.
 	T3Entries []EntryRecord `json:"t3Entries,omitempty"`
-	T3Files   []FileRecord  `json:"t3Files,omitempty"`
 }
 
 // FileRecord is a file Harnessy generated, with the content hash it wrote.
@@ -114,14 +111,6 @@ func loadRecord(path string) (*Record, error) {
 		}
 		if err := checkEntryRecord(entry); err != nil {
 			return nil, err
-		}
-	}
-	for _, file := range record.T3Files {
-		if !filepath.IsLocal(file.Path) {
-			return nil, fmt.Errorf("t3 file path %q must lie inside T3's state dir", file.Path)
-		}
-		if !strings.HasPrefix(file.Hash, "sha256:") {
-			return nil, fmt.Errorf("t3 file hash %q must be a sha256 hash", file.Hash)
 		}
 	}
 	for _, entry := range record.T3Entries {

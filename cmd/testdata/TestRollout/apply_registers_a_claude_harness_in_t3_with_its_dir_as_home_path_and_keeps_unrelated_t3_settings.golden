@@ -1,32 +1,34 @@
 $ harnessy plan
 harness claude-test: runtime claude, dir $HOME/.claude-test
   create dir
-  create t3 secret slot $HOME/.t3/userdata/secrets/provider-env-Y2xhdWRlLXRlc3Q-QVBJX1RPS0VO.bin
+  create setting env.LOG_LEVEL in settings.json: "debug"
   create t3 entry favorites[model=claude-opus-4-6,provider=claude-test] in $HOME/.t3/userdata/settings.json
   create t3 entry providerInstances.claude-test.config.customModels in $HOME/.t3/userdata/settings.json
   create t3 entry providerInstances.claude-test.config.homePath in $HOME/.t3/userdata/settings.json
   create t3 entry providerInstances.claude-test.displayName in $HOME/.t3/userdata/settings.json
   create t3 entry providerInstances.claude-test.driver in $HOME/.t3/userdata/settings.json
-  create t3 setting providerInstances.claude-test.environment[name=API_TOKEN] in $HOME/.t3/userdata/settings.json: {"name":"API_TOKEN","sensitive":true,"value":"","valueRedacted":true}
-  create t3 setting providerInstances.claude-test.environment[name=LOG_LEVEL] in $HOME/.t3/userdata/settings.json: {"name":"LOG_LEVEL","sensitive":false,"value":"debug"}
   create t3 entry providerModelPreferences.claude-test.hiddenModels in $HOME/.t3/userdata/settings.json
 $ harnessy apply
 harness claude-test: runtime claude, dir $HOME/.claude-test
   create dir
-  create t3 secret slot $HOME/.t3/userdata/secrets/provider-env-Y2xhdWRlLXRlc3Q-QVBJX1RPS0VO.bin
+  create setting env.LOG_LEVEL in settings.json: "debug"
   create t3 entry favorites[model=claude-opus-4-6,provider=claude-test] in $HOME/.t3/userdata/settings.json
   create t3 entry providerInstances.claude-test.config.customModels in $HOME/.t3/userdata/settings.json
   create t3 entry providerInstances.claude-test.config.homePath in $HOME/.t3/userdata/settings.json
   create t3 entry providerInstances.claude-test.displayName in $HOME/.t3/userdata/settings.json
   create t3 entry providerInstances.claude-test.driver in $HOME/.t3/userdata/settings.json
-  create t3 setting providerInstances.claude-test.environment[name=API_TOKEN] in $HOME/.t3/userdata/settings.json: {"name":"API_TOKEN","sensitive":true,"value":"","valueRedacted":true}
-  create t3 setting providerInstances.claude-test.environment[name=LOG_LEVEL] in $HOME/.t3/userdata/settings.json: {"name":"LOG_LEVEL","sensitive":false,"value":"debug"}
   create t3 entry providerModelPreferences.claude-test.hiddenModels in $HOME/.t3/userdata/settings.json
 $ harnessy plan
 harness claude-test: runtime claude, dir $HOME/.claude-test
   no changes
 --- home
 .claude-test/ 0755
+.claude-test/settings.json 0600
+  | {
+  |   "env": {
+  |     "LOG_LEVEL": "debug"
+  |   }
+  | }
 .local/ 0755
 .local/state/ 0755
 .local/state/harnessy/ 0755
@@ -35,6 +37,17 @@ harness claude-test: runtime claude, dir $HOME/.claude-test
   | {
   |   "configDir": "$CONFIG",
   |   "dir": "$HOME/.claude-test",
+  |   "entries": [
+  |     {
+  |       "path": "settings.json",
+  |       "key": [
+  |         "env",
+  |         "LOG_LEVEL"
+  |       ],
+  |       "hash": "sha256:2c5943c559a125bf3745c6dc0e019944c34298b0b7a375763414965ed6b7be5a",
+  |       "setting": true
+  |     }
+  |   ],
   |   "t3Entries": [
   |     {
   |       "path": "settings.json",
@@ -88,43 +101,11 @@ harness claude-test: runtime claude, dir $HOME/.claude-test
   |     {
   |       "path": "settings.json",
   |       "key": [
-  |         "providerInstances",
-  |         "claude-test",
-  |         "environment"
-  |       ],
-  |       "match": {
-  |         "name": "API_TOKEN"
-  |       },
-  |       "hash": "sha256:2911866b3d5b51a5d537dcaf3f40d3d1257f034c0a087919711c1835e1bf349c",
-  |       "setting": true
-  |     },
-  |     {
-  |       "path": "settings.json",
-  |       "key": [
-  |         "providerInstances",
-  |         "claude-test",
-  |         "environment"
-  |       ],
-  |       "match": {
-  |         "name": "LOG_LEVEL"
-  |       },
-  |       "hash": "sha256:2d7f523042f498caa058bbe7c6ae980bd9efe0648389f35e1622d7bbee346dff",
-  |       "setting": true
-  |     },
-  |     {
-  |       "path": "settings.json",
-  |       "key": [
   |         "providerModelPreferences",
   |         "claude-test",
   |         "hiddenModels"
   |       ],
   |       "hash": "sha256:394648ad4722d1f8b39bf525c160aca80b222f058c7aa6c21260c5ed6d05f424"
-  |     }
-  |   ],
-  |   "t3Files": [
-  |     {
-  |       "path": "secrets/provider-env-Y2xhdWRlLXRlc3Q-QVBJX1RPS0VO.bin",
-  |       "hash": "sha256:746b4ad1ca9129e1caf080bf9406d43531b8bbf97f42cc1597ee4f3d4663938e"
   |     }
   |   ]
   | }
@@ -134,9 +115,6 @@ harness claude-test: runtime claude, dir $HOME/.claude-test
   | {"favorites": [{"provider": "codex", "model": "gpt-5"}], "providerInstances": {"codex": {"driver": "codex", "enabled": false}}, "providerModelPreferences": {"codex": {"hiddenModels": ["gpt-4"]}}, "worktreesDirectory": "~/worktrees"}
 .t3/ 0755
 .t3/userdata/ 0755
-.t3/userdata/secrets/ 0700
-.t3/userdata/secrets/provider-env-Y2xhdWRlLXRlc3Q-QVBJX1RPS0VO.bin 0600
-  | sk-secret
 .t3/userdata/settings.json 0644
   | {
   |   "favorites": [
@@ -158,20 +136,7 @@ harness claude-test: runtime claude, dir $HOME/.claude-test
   |         "homePath": "$HOME/.claude-test"
   |       },
   |       "displayName": "Claude test",
-  |       "driver": "claudeAgent",
-  |       "environment": [
-  |         {
-  |           "name": "API_TOKEN",
-  |           "sensitive": true,
-  |           "value": "",
-  |           "valueRedacted": true
-  |         },
-  |         {
-  |           "name": "LOG_LEVEL",
-  |           "sensitive": false,
-  |           "value": "debug"
-  |         }
-  |       ]
+  |       "driver": "claudeAgent"
   |     },
   |     "codex": {
   |       "driver": "codex",
@@ -192,5 +157,3 @@ harness claude-test: runtime claude, dir $HOME/.claude-test
   |   },
   |   "worktreesDirectory": "~/worktrees"
   | }
-token 0600
-  | sk-secret

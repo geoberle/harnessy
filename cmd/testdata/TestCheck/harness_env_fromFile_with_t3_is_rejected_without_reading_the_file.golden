@@ -1,0 +1,3 @@
+$ harnessy check
+error: harness file $CONFIG/harnesses/codex-test.yaml: yaml: unmarshal errors:
+  line 3: field env not found in type config.harnessFile

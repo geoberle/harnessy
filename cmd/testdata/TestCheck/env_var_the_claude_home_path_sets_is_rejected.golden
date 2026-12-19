@@ -1,2 +1,0 @@
-$ harnessy check
-error: harness file $CONFIG/harnesses/claude-test.yaml: env: CLAUDE_CONFIG_DIR: set by the t3 registration of runtime claude

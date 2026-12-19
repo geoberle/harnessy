@@ -1,2 +1,0 @@
-$ harnessy check
-error: harness file $CONFIG/harnesses/codex-test.yaml: env: CODEX_HOME: set by the t3 registration of runtime codex

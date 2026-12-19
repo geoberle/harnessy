@@ -551,18 +551,6 @@ func TestCheck(t *testing.T) {
 			},
 		},
 		{
-			name: "env literals, a private secret file and a t3 block pass",
-			config: map[string]string{
-				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nenv:\n  LOG_LEVEL: debug\n  API_TOKEN:\n    fromFile: ~/token\nt3:\n  displayName: Claude test\n  favorites: [claude-opus-4-6]\n  customModels: [claude-custom]\n  hiddenModels: [claude-haiku-4-5]\n",
-			},
-			home: map[string]string{
-				"token": "sk-secret\n",
-			},
-			modes: map[string]os.FileMode{
-				"token": 0600,
-			},
-		},
-		{
 			name: "empty t3 block passes",
 			config: map[string]string{
 				"harnesses/codex-test.yaml": "runtime: codex\ndir: ~/.codex-test\nt3: {}\n",
@@ -575,111 +563,15 @@ func TestCheck(t *testing.T) {
 			},
 		},
 		{
-			name: "missing secret file is rejected",
+			name: "literal harness env with t3 is rejected without its value",
 			config: map[string]string{
-				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nenv:\n  API_TOKEN:\n    fromFile: ~/token\nt3: {}\n",
+				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nenv:\n  TOKEN: sk-secret\nt3: {}\n",
 			},
 		},
 		{
-			name: "empty secret file is rejected",
+			name: "harness env fromFile with t3 is rejected without reading the file",
 			config: map[string]string{
-				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nenv:\n  API_TOKEN:\n    fromFile: ~/token\nt3: {}\n",
-			},
-			home: map[string]string{
-				"token": "",
-			},
-			modes: map[string]os.FileMode{
-				"token": 0600,
-			},
-		},
-		{
-			name: "secret file holding only newlines is rejected",
-			config: map[string]string{
-				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nenv:\n  API_TOKEN:\n    fromFile: ~/token\nt3: {}\n",
-			},
-			home: map[string]string{
-				"token": "\n\n",
-			},
-			modes: map[string]os.FileMode{
-				"token": 0600,
-			},
-		},
-		{
-			name: "secret file with invalid utf-8 is rejected",
-			config: map[string]string{
-				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nenv:\n  API_TOKEN:\n    fromFile: ~/token\nt3: {}\n",
-			},
-			home: map[string]string{
-				"token": "sk-\xff\n",
-			},
-			modes: map[string]os.FileMode{
-				"token": 0600,
-			},
-		},
-		{
-			name: "secret file with a nul byte is rejected",
-			config: map[string]string{
-				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nenv:\n  API_TOKEN:\n    fromFile: ~/token\nt3: {}\n",
-			},
-			home: map[string]string{
-				"token": "sk-\x00secret\n",
-			},
-			modes: map[string]os.FileMode{
-				"token": 0600,
-			},
-		},
-		{
-			name: "secret file readable by others is rejected",
-			config: map[string]string{
-				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nenv:\n  API_TOKEN:\n    fromFile: ~/token\nt3: {}\n",
-			},
-			home: map[string]string{
-				"token": "sk-secret\n",
-			},
-			modes: map[string]os.FileMode{
-				"token": 0644,
-			},
-		},
-		{
-			name: "relative secret file is rejected",
-			config: map[string]string{
-				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nenv:\n  API_TOKEN:\n    fromFile: token\nt3: {}\n",
-			},
-		},
-		{
-			name: "env value that is not a string is rejected",
-			config: map[string]string{
-				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nenv:\n  RETRIES: 3\nt3: {}\n",
-			},
-		},
-		{
-			name: "env value with an unknown field is rejected",
-			config: map[string]string{
-				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nenv:\n  API_TOKEN:\n    fromEnv: TOKEN\nt3: {}\n",
-			},
-		},
-		{
-			name: "env var name that is not a valid name is rejected",
-			config: map[string]string{
-				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nenv:\n  1BAD: x\nt3: {}\n",
-			},
-		},
-		{
-			name: "env var the claude home path sets is rejected",
-			config: map[string]string{
-				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nenv:\n  CLAUDE_CONFIG_DIR: ~/.claude\nt3: {}\n",
-			},
-		},
-		{
-			name: "env var the codex home path sets is rejected",
-			config: map[string]string{
-				"harnesses/codex-test.yaml": "runtime: codex\ndir: ~/.codex-test\nenv:\n  CODEX_HOME: ~/.codex\nt3: {}\n",
-			},
-		},
-		{
-			name: "env var harnessy sets for an opencode harness is rejected",
-			config: map[string]string{
-				"harnesses/opencode-test.yaml": "runtime: opencode\ndir: ~/.opencode-test\nenv:\n  XDG_DATA_HOME: ~/.local/share\nt3: {}\n",
+				"harnesses/codex-test.yaml": "runtime: codex\ndir: ~/.codex-test\nenv:\n  TOKEN: {fromFile: ~/missing}\nt3: {}\n",
 			},
 		},
 		{
