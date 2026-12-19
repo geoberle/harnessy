@@ -16,7 +16,7 @@ It finds the plugin by name in `.claude-plugin/marketplace.json`. The plugin's `
 
 - **Skills** become paths of the repo's source in `catalog/sources.yaml`, and the lock records their hashes. import takes every `<name>/SKILL.md` dir in `skills/`, plus each dir the manifest's `skills` lists, which is a skill dir itself or holds skill dirs. A plugin with only a `SKILL.md` at its root is one skill, named after the plugin dir. A skill that uses `${CLAUDE_PLUGIN_ROOT}` is imported only where a source can [rewrite it](sources.md): at `<plugin dir>/skills/<name>`, referring only to the plugin's skills that import takes too.
 - **Agents** are copied into `catalog/agents/<name>.md`, named after their frontmatter `name`. They are ordinary own agents from then on: neither pinned nor hashed, and `update` doesn't refresh them. import takes the `.md` files the manifest's `agents` lists, or else every `.md` file below `agents/`.
-- **MCP servers** from `.mcp.json`, then from the manifest's `mcpServers` (inline, or a JSON file), become entries of `catalog/mcp.yaml`; a server declared later replaces one of the same name. An http server keeps its `url`, and an `Authorization: Bearer ${VAR}` header becomes `bearerTokenEnv: VAR`. A stdio server keeps its `command`, `args` and `env`. import prints the url or the command line of each, since upstream chose what it runs.
+- **MCP servers** from `.mcp.json`, then from the manifest's `mcpServers` (inline, or a JSON file), become entries of `catalog/mcp.yaml`; a server declared later replaces one of the same name. An http server keeps its `url`. A stdio server keeps its `command`, `args` and literal `env` values. import prints the url or the command line of each, since upstream chose what it runs.
 
 Comments in `sources.yaml` and `mcp.yaml` survive, but the files are written back in a canonical layout.
 
@@ -26,7 +26,7 @@ import reports, and doesn't import:
 
 - commands, hooks, LSP servers and output styles, which the catalog has no kind for;
 - a skill that uses `${CLAUDE_PLUGIN_ROOT}` where a source can't rewrite it;
-- an MCP server the catalog can't express: a type other than http or stdio (such as sse), a field other than those above, a header other than `Authorization: Bearer ${VAR}`, `headersHelper`, any `${...}` substitution in a url, command, args or env, `${CLAUDE_PLUGIN_ROOT}` included, or a name that is empty or holds control characters;
+- an MCP server the catalog can't express: a type other than http or stdio (such as sse), a field other than those above, any header (including `Authorization: Bearer ${VAR}`), `headersHelper`, any `${...}` substitution in a url, command, args or env, `${CLAUDE_PLUGIN_ROOT}` included, or a name that is empty or holds control characters;
 - an agent the catalog doesn't accept (without a name, description or body), or one that relies on what Claude does only for plugin agents: it sets `hooks`, `mcpServers`, `permissionMode` or `initialPrompt`, which Claude ignores for plugin agents but would honour for a catalog agent, or it uses `${CLAUDE_PLUGIN_ROOT}` or `${user_config...}`.
 
 ## Name collisions

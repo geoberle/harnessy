@@ -209,7 +209,7 @@ func Load(dir, home string, store source.Store) (Config, error) {
 	}
 	sort.Strings(files)
 	mcpFile := filepath.Join(dir, "catalog", "mcp.yaml")
-	mcp, err := loadMCP(mcpFile)
+	mcp, err := loadMCP(mcpFile, home)
 	if err != nil {
 		return Config{}, fmt.Errorf("mcp file %s: %w", mcpFile, err)
 	}

@@ -1,0 +1,2 @@
+$ harnessy check
+error: mcp file $CONFIG/catalog/mcp.yaml: mcp server "github": bearerTokenFile: $HOME/token must hold one non-empty UTF-8 line without control characters, double quotes or backslashes

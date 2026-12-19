@@ -392,7 +392,7 @@ func TestRollout(t *testing.T) {
 			name: "apply merges mcp servers into a claude harness and keeps unowned entries",
 			config: map[string]string{
 				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nmcp: [github, local]\n",
-				"catalog/mcp.yaml":           "github:\n  type: http\n  url: https://api.example.com/mcp\n  bearerTokenEnv: GITHUB_TOKEN\nlocal:\n  type: stdio\n  command: local-mcp\n  args: [--verbose]\n  env:\n    LOG_LEVEL: debug\n",
+				"catalog/mcp.yaml":           "github:\n  type: http\n  url: https://api.example.com/mcp\nlocal:\n  type: stdio\n  command: local-mcp\n  args: [--verbose]\n  env:\n    LOG_LEVEL: debug\n",
 			},
 			home: map[string]string{
 				".claude-test/.claude.json": `{"numStartups": 3, "mcpServers": {"hand-made": {"type": "stdio", "command": "hand-made-mcp"}}, "userID": "abc"}` + "\n",
@@ -403,7 +403,7 @@ func TestRollout(t *testing.T) {
 			name: "apply merges mcp servers into a codex harness and keeps unowned entries",
 			config: map[string]string{
 				"harnesses/codex-test.yaml": "runtime: codex\ndir: ~/.codex-test\nmcp: [github, local]\n",
-				"catalog/mcp.yaml":          "github:\n  type: http\n  url: https://api.example.com/mcp\n  bearerTokenEnv: GITHUB_TOKEN\nlocal:\n  type: stdio\n  command: local-mcp\n  args: [--verbose]\n  env:\n    LOG_LEVEL: debug\n",
+				"catalog/mcp.yaml":          "github:\n  type: http\n  url: https://api.example.com/mcp\nlocal:\n  type: stdio\n  command: local-mcp\n  args: [--verbose]\n  env:\n    LOG_LEVEL: debug\n",
 			},
 			home: map[string]string{
 				".codex-test/config.toml": "model = \"gpt-5\"\n\n# hand-made\n[mcp_servers.hand-made]\ncommand = \"hand-made-mcp\"\n",
@@ -414,7 +414,7 @@ func TestRollout(t *testing.T) {
 			name: "apply merges mcp servers into an opencode harness and keeps unowned entries",
 			config: map[string]string{
 				"harnesses/opencode-test.yaml": "runtime: opencode\ndir: ~/.opencode-test\nmcp: [github, local]\n",
-				"catalog/mcp.yaml":             "github:\n  type: http\n  url: https://api.example.com/mcp\n  bearerTokenEnv: GITHUB_TOKEN\nlocal:\n  type: stdio\n  command: local-mcp\n  args: [--verbose]\n  env:\n    LOG_LEVEL: debug\n",
+				"catalog/mcp.yaml":             "github:\n  type: http\n  url: https://api.example.com/mcp\nlocal:\n  type: stdio\n  command: local-mcp\n  args: [--verbose]\n  env:\n    LOG_LEVEL: debug\n",
 			},
 			home: map[string]string{
 				".opencode-test/config/opencode/opencode.json": `{"$schema": "https://opencode.ai/config.json", "mcp": {"servers": {"hand-made": {"type": "local", "command": ["hand-made-mcp"]}}}}` + "\n",
@@ -426,31 +426,55 @@ func TestRollout(t *testing.T) {
 			config: map[string]string{
 				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nbundles: [base]\nmcp: [local]\n",
 				"catalog/bundles.yaml":       "base:\n  mcp: [github, local]\n",
-				"catalog/mcp.yaml":           "github:\n  type: http\n  url: https://api.example.com/mcp\n  bearerTokenEnv: GITHUB_TOKEN\nlocal:\n  type: stdio\n  command: local-mcp\n  args: [--verbose]\n  env:\n    LOG_LEVEL: debug\n",
+				"catalog/mcp.yaml":           "github:\n  type: http\n  url: https://api.example.com/mcp\nlocal:\n  type: stdio\n  command: local-mcp\n  args: [--verbose]\n  env:\n    LOG_LEVEL: debug\n",
 			},
 			commands: [][]string{{"apply"}},
 		},
 		{
-			name: "stdio mcp env values from the env are rendered as env references in a claude harness",
+			name: "mcp secrets from files in a claude harness",
 			config: map[string]string{
-				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nmcp: [literal, from-env, mixed]\n",
-				"catalog/mcp.yaml":           "literal:\n  type: stdio\n  command: literal-mcp\n  env:\n    LOG_LEVEL: debug\nfrom-env:\n  type: stdio\n  command: from-env-mcp\n  env:\n    GITHUB_TOKEN: {fromEnv: GITHUB_TOKEN}\nmixed:\n  type: stdio\n  command: mixed-mcp\n  env:\n    LOG_LEVEL: debug\n    API_KEY: {fromEnv: API_KEY}\n    GITHUB_TOKEN: {fromEnv: GITHUB_TOKEN}\n",
+				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nmcp: [github, literal, from-file, mixed]\n",
+				"catalog/mcp.yaml":           "github:\n  type: http\n  url: https://api.example.com/mcp\n  bearerTokenFile: ~/it's private\nliteral:\n  type: stdio\n  command: literal-mcp\n  env:\n    LOG_LEVEL: debug\nfrom-file:\n  type: stdio\n  command: local-mcp\n  env:\n    GITHUB_TOKEN: {fromFile: ~/it's private}\nmixed:\n  type: stdio\n  command: mixed-mcp\n  args: [--verbose, hello world]\n  env:\n    LOG_LEVEL: debug\n    GITHUB_TOKEN: {fromFile: ~/it's private}\n    API_KEY: {fromFile: $HOME/key}\n",
+			},
+			home:    map[string]string{"it's private": "sk-private-token\n", "key": "sk-private-key"},
+			modes:   map[string]os.FileMode{"it's private": 0600, "key": 0600},
+			secrets: []string{"sk-private-token", "sk-private-key"},
+			hashedJSON: []string{
+				`{"headersHelper":"token=$(cat '$HOME/it'\\''s private') \u0026\u0026 printf '{\"Authorization\":\"Bearer %s\"}\\n' \"$token\"","type":"http","url":"https://api.example.com/mcp"}`,
+				`{"args":["-c","GITHUB_TOKEN=$(cat '$HOME/it'\\''s private') || exit 1; export GITHUB_TOKEN; exec \"$0\" \"$@\"","local-mcp"],"command":"/bin/sh","type":"stdio"}`,
+				`{"args":["-c","API_KEY=$(cat '$HOME/key') || exit 1; export API_KEY; GITHUB_TOKEN=$(cat '$HOME/it'\\''s private') || exit 1; export GITHUB_TOKEN; exec \"$0\" \"$@\"","mixed-mcp","--verbose","hello world"],"command":"/bin/sh","env":{"LOG_LEVEL":"debug"},"type":"stdio"}`,
 			},
 			commands: [][]string{{"apply"}, {"plan"}},
 		},
 		{
-			name: "stdio mcp env values from the env are rendered as env references in a codex harness",
+			name: "mcp secrets from files in a codex harness",
 			config: map[string]string{
-				"harnesses/codex-test.yaml": "runtime: codex\ndir: ~/.codex-test\nmcp: [literal, from-env, mixed]\n",
-				"catalog/mcp.yaml":          "literal:\n  type: stdio\n  command: literal-mcp\n  env:\n    LOG_LEVEL: debug\nfrom-env:\n  type: stdio\n  command: from-env-mcp\n  env:\n    GITHUB_TOKEN: {fromEnv: GITHUB_TOKEN}\nmixed:\n  type: stdio\n  command: mixed-mcp\n  env:\n    LOG_LEVEL: debug\n    API_KEY: {fromEnv: API_KEY}\n    GITHUB_TOKEN: {fromEnv: GITHUB_TOKEN}\n",
+				"harnesses/codex-test.yaml": "runtime: codex\ndir: ~/.codex-test\nmcp: [github, literal, from-file, mixed]\n",
+				"catalog/mcp.yaml":          "github:\n  type: http\n  url: https://api.example.com/mcp\n  bearerTokenFile: ~/it's private\nliteral:\n  type: stdio\n  command: literal-mcp\n  env:\n    LOG_LEVEL: debug\nfrom-file:\n  type: stdio\n  command: local-mcp\n  env:\n    GITHUB_TOKEN: {fromFile: ~/it's private}\nmixed:\n  type: stdio\n  command: mixed-mcp\n  args: [--verbose, hello world]\n  env:\n    LOG_LEVEL: debug\n    GITHUB_TOKEN: {fromFile: ~/it's private}\n    API_KEY: {fromFile: $HOME/key}\n",
+			},
+			home:    map[string]string{"it's private": "sk-private-token\n", "key": "sk-private-key"},
+			modes:   map[string]os.FileMode{"it's private": 0600, "key": 0600},
+			secrets: []string{"sk-private-token", "sk-private-key"},
+			hashedJSON: []string{
+				`{"http_headers_helper":"token=$(cat '$HOME/it'\\''s private') \u0026\u0026 printf '{\"Authorization\":\"Bearer %s\"}\\n' \"$token\"","url":"https://api.example.com/mcp"}`,
+				`{"args":["-c","GITHUB_TOKEN=$(cat '$HOME/it'\\''s private') || exit 1; export GITHUB_TOKEN; exec \"$0\" \"$@\"","local-mcp"],"command":"/bin/sh"}`,
+				`{"args":["-c","API_KEY=$(cat '$HOME/key') || exit 1; export API_KEY; GITHUB_TOKEN=$(cat '$HOME/it'\\''s private') || exit 1; export GITHUB_TOKEN; exec \"$0\" \"$@\"","mixed-mcp","--verbose","hello world"],"command":"/bin/sh","env":{"LOG_LEVEL":"debug"}}`,
 			},
 			commands: [][]string{{"apply"}, {"plan"}},
 		},
 		{
-			name: "stdio mcp env values from the env are rendered as env references in an opencode harness",
+			name: "mcp secrets from files in an opencode harness",
 			config: map[string]string{
-				"harnesses/opencode-test.yaml": "runtime: opencode\ndir: ~/.opencode-test\nmcp: [literal, from-env, mixed]\n",
-				"catalog/mcp.yaml":             "literal:\n  type: stdio\n  command: literal-mcp\n  env:\n    LOG_LEVEL: debug\nfrom-env:\n  type: stdio\n  command: from-env-mcp\n  env:\n    GITHUB_TOKEN: {fromEnv: GITHUB_TOKEN}\nmixed:\n  type: stdio\n  command: mixed-mcp\n  env:\n    LOG_LEVEL: debug\n    API_KEY: {fromEnv: API_KEY}\n    GITHUB_TOKEN: {fromEnv: GITHUB_TOKEN}\n",
+				"harnesses/opencode-test.yaml": "runtime: opencode\ndir: ~/.opencode-test\nmcp: [github, literal, from-file, mixed]\n",
+				"catalog/mcp.yaml":             "github:\n  type: http\n  url: https://api.example.com/mcp\n  bearerTokenFile: ~/it's private\nliteral:\n  type: stdio\n  command: literal-mcp\n  env:\n    LOG_LEVEL: debug\nfrom-file:\n  type: stdio\n  command: local-mcp\n  env:\n    GITHUB_TOKEN: {fromFile: ~/it's private}\nmixed:\n  type: stdio\n  command: mixed-mcp\n  args: [--verbose, hello world]\n  env:\n    LOG_LEVEL: debug\n    GITHUB_TOKEN: {fromFile: ~/it's private}\n    API_KEY: {fromFile: $HOME/key}\n",
+			},
+			home:    map[string]string{"it's private": "sk-private-token\n", "key": "sk-private-key"},
+			modes:   map[string]os.FileMode{"it's private": 0600, "key": 0600},
+			secrets: []string{"sk-private-token", "sk-private-key"},
+			hashedJSON: []string{
+				`{"headers":{"Authorization":"Bearer {file:$HOME/it's private}"},"type":"remote","url":"https://api.example.com/mcp"}`,
+				`{"command":["local-mcp"],"environment":{"GITHUB_TOKEN":"{file:$HOME/it's private}"},"type":"local"}`,
+				`{"command":["mixed-mcp","--verbose","hello world"],"environment":{"API_KEY":"{file:$HOME/key}","GITHUB_TOKEN":"{file:$HOME/it's private}","LOG_LEVEL":"debug"},"type":"local"}`,
 			},
 			commands: [][]string{{"apply"}, {"plan"}},
 		},
@@ -540,7 +564,7 @@ func TestRollout(t *testing.T) {
 			name: "unowned mcp entry that differs stops the rollout of an opencode harness",
 			config: map[string]string{
 				"harnesses/opencode-test.yaml": "runtime: opencode\ndir: ~/.opencode-test\nmcp: [local]\n",
-				"catalog/mcp.yaml":             "github:\n  type: http\n  url: https://api.example.com/mcp\n  bearerTokenEnv: GITHUB_TOKEN\nlocal:\n  type: stdio\n  command: local-mcp\n  args: [--verbose]\n  env:\n    LOG_LEVEL: debug\n",
+				"catalog/mcp.yaml":             "github:\n  type: http\n  url: https://api.example.com/mcp\nlocal:\n  type: stdio\n  command: local-mcp\n  args: [--verbose]\n  env:\n    LOG_LEVEL: debug\n",
 			},
 			home: map[string]string{
 				".opencode-test/config/opencode/opencode.json": `{"mcp": {"servers": {"local": {"type": "local", "command": ["hand-made-mcp"]}}}}` + "\n",
@@ -574,7 +598,7 @@ func TestRollout(t *testing.T) {
 			name: "native file that is not valid json stops the rollout",
 			config: map[string]string{
 				"harnesses/opencode-test.yaml": "runtime: opencode\ndir: ~/.opencode-test\nmcp: [local]\n",
-				"catalog/mcp.yaml":             "github:\n  type: http\n  url: https://api.example.com/mcp\n  bearerTokenEnv: GITHUB_TOKEN\nlocal:\n  type: stdio\n  command: local-mcp\n  args: [--verbose]\n  env:\n    LOG_LEVEL: debug\n",
+				"catalog/mcp.yaml":             "github:\n  type: http\n  url: https://api.example.com/mcp\nlocal:\n  type: stdio\n  command: local-mcp\n  args: [--verbose]\n  env:\n    LOG_LEVEL: debug\n",
 			},
 			home: map[string]string{
 				".opencode-test/config/opencode/opencode.json": "{\n  // a comment\n}\n",
@@ -585,7 +609,7 @@ func TestRollout(t *testing.T) {
 			name: "mcp servers key that is not a map stops the rollout",
 			config: map[string]string{
 				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nmcp: [local]\n",
-				"catalog/mcp.yaml":           "github:\n  type: http\n  url: https://api.example.com/mcp\n  bearerTokenEnv: GITHUB_TOKEN\nlocal:\n  type: stdio\n  command: local-mcp\n  args: [--verbose]\n  env:\n    LOG_LEVEL: debug\n",
+				"catalog/mcp.yaml":           "github:\n  type: http\n  url: https://api.example.com/mcp\nlocal:\n  type: stdio\n  command: local-mcp\n  args: [--verbose]\n  env:\n    LOG_LEVEL: debug\n",
 			},
 			home: map[string]string{
 				".claude-test/.claude.json": `{"mcpServers": []}` + "\n",
@@ -596,7 +620,7 @@ func TestRollout(t *testing.T) {
 			name: "apply logs each mcp entry operation at verbosity 1",
 			config: map[string]string{
 				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nmcp: [local]\n",
-				"catalog/mcp.yaml":           "github:\n  type: http\n  url: https://api.example.com/mcp\n  bearerTokenEnv: GITHUB_TOKEN\nlocal:\n  type: stdio\n  command: local-mcp\n  args: [--verbose]\n  env:\n    LOG_LEVEL: debug\n",
+				"catalog/mcp.yaml":           "github:\n  type: http\n  url: https://api.example.com/mcp\nlocal:\n  type: stdio\n  command: local-mcp\n  args: [--verbose]\n  env:\n    LOG_LEVEL: debug\n",
 			},
 			home: map[string]string{
 				".claude-test/.claude.json":                      `{"mcpServers": {"old": {"type": "stdio", "command": "old-mcp"}}}` + "\n",
@@ -632,7 +656,7 @@ func TestRollout(t *testing.T) {
 			name: "unowned mcp entry that differs stops the rollout of a claude harness",
 			config: map[string]string{
 				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nmcp: [local]\n",
-				"catalog/mcp.yaml":           "github:\n  type: http\n  url: https://api.example.com/mcp\n  bearerTokenEnv: GITHUB_TOKEN\nlocal:\n  type: stdio\n  command: local-mcp\n  args: [--verbose]\n  env:\n    LOG_LEVEL: debug\n",
+				"catalog/mcp.yaml":           "github:\n  type: http\n  url: https://api.example.com/mcp\nlocal:\n  type: stdio\n  command: local-mcp\n  args: [--verbose]\n  env:\n    LOG_LEVEL: debug\n",
 			},
 			home: map[string]string{
 				".claude-test/.claude.json": `{"mcpServers": {"local": {"type": "stdio", "command": "hand-made-mcp"}}}` + "\n",
@@ -643,7 +667,7 @@ func TestRollout(t *testing.T) {
 			name: "unowned mcp entry that differs stops the rollout of a codex harness",
 			config: map[string]string{
 				"harnesses/codex-test.yaml": "runtime: codex\ndir: ~/.codex-test\nmcp: [local]\n",
-				"catalog/mcp.yaml":          "github:\n  type: http\n  url: https://api.example.com/mcp\n  bearerTokenEnv: GITHUB_TOKEN\nlocal:\n  type: stdio\n  command: local-mcp\n  args: [--verbose]\n  env:\n    LOG_LEVEL: debug\n",
+				"catalog/mcp.yaml":          "github:\n  type: http\n  url: https://api.example.com/mcp\nlocal:\n  type: stdio\n  command: local-mcp\n  args: [--verbose]\n  env:\n    LOG_LEVEL: debug\n",
 			},
 			home: map[string]string{
 				".codex-test/config.toml": "[mcp_servers.local]\ncommand = \"hand-made-mcp\"\n",
@@ -1909,7 +1933,7 @@ func TestReapplyChangesNothing(t *testing.T) {
 			name: "claude mcp servers",
 			config: map[string]string{
 				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nmcp: [github, local]\n",
-				"catalog/mcp.yaml":           "github:\n  type: http\n  url: https://api.example.com/mcp\n  bearerTokenEnv: GITHUB_TOKEN\nlocal:\n  type: stdio\n  command: local-mcp\n  args: [--verbose]\n  env:\n    LOG_LEVEL: debug\n",
+				"catalog/mcp.yaml":           "github:\n  type: http\n  url: https://api.example.com/mcp\nlocal:\n  type: stdio\n  command: local-mcp\n  args: [--verbose]\n  env:\n    LOG_LEVEL: debug\n",
 			},
 			home: map[string]string{
 				".claude-test/.claude.json": `{"mcpServers": {"hand-made": {"type": "stdio", "command": "hand-made-mcp"}}, "userID": "abc"}` + "\n",
@@ -1919,7 +1943,7 @@ func TestReapplyChangesNothing(t *testing.T) {
 			name: "codex mcp servers",
 			config: map[string]string{
 				"harnesses/codex-test.yaml": "runtime: codex\ndir: ~/.codex-test\nmcp: [github, local]\n",
-				"catalog/mcp.yaml":          "github:\n  type: http\n  url: https://api.example.com/mcp\n  bearerTokenEnv: GITHUB_TOKEN\nlocal:\n  type: stdio\n  command: local-mcp\n  args: [--verbose]\n  env:\n    LOG_LEVEL: debug\n",
+				"catalog/mcp.yaml":          "github:\n  type: http\n  url: https://api.example.com/mcp\nlocal:\n  type: stdio\n  command: local-mcp\n  args: [--verbose]\n  env:\n    LOG_LEVEL: debug\n",
 			},
 			home: map[string]string{
 				".codex-test/config.toml": "model = \"gpt-5\"\n\n# hand-made\n[mcp_servers.hand-made]\ncommand = \"hand-made-mcp\"\n",
@@ -1929,7 +1953,7 @@ func TestReapplyChangesNothing(t *testing.T) {
 			name: "opencode mcp servers",
 			config: map[string]string{
 				"harnesses/opencode-test.yaml": "runtime: opencode\ndir: ~/.opencode-test\nmcp: [github, local]\n",
-				"catalog/mcp.yaml":             "github:\n  type: http\n  url: https://api.example.com/mcp\n  bearerTokenEnv: GITHUB_TOKEN\nlocal:\n  type: stdio\n  command: local-mcp\n  args: [--verbose]\n  env:\n    LOG_LEVEL: debug\n",
+				"catalog/mcp.yaml":             "github:\n  type: http\n  url: https://api.example.com/mcp\nlocal:\n  type: stdio\n  command: local-mcp\n  args: [--verbose]\n  env:\n    LOG_LEVEL: debug\n",
 			},
 			home: map[string]string{
 				".opencode-test/config/opencode/opencode.json": `{"mcp": {"servers": {"hand-made": {"type": "local", "command": ["hand-made-mcp"]}}}}` + "\n",

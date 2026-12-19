@@ -8,29 +8,33 @@ MCP servers are declared once in the catalog and referenced by name from harness
 github:
   type: http
   url: https://api.githubcopilot.com/mcp/
-  bearerTokenEnv: GITHUB_TOKEN   # optional: env var holding the bearer token
+  bearerTokenFile: ~/.secrets/github  # optional
 local:
   type: stdio
   command: local-mcp
-  args: [--verbose]              # optional
-  env:                           # optional
-    LOG_LEVEL: debug             # a literal
-    GITHUB_TOKEN: {fromEnv: GITHUB_TOKEN}   # passed on from the launch env
+  args: [--verbose]                   # optional
+  env:                                # optional
+    LOG_LEVEL: debug
+    API_KEY: {fromFile: ~/.secrets/local}
 ```
 
-An `http` server needs `url` and takes no `command`, `args` or `env`; a `stdio` server needs `command` and takes no `url` or `bearerTokenEnv`. `bearerTokenEnv` must be an env var name. There is no target list: a harness gets the servers it names in `mcp:`, plus the `mcp` members of its bundles.
+An `http` server needs `url` and can use `bearerTokenFile` for authentication. A `stdio` server needs `command` and can take `args` and `env`. A harness gets the servers it names in `mcp:` plus the `mcp` members of its bundles.
 
-An `env` value is a string or `fromEnv`; quote numbers and bools to make them strings. A `fromEnv` value must name its own key, since Codex passes a variable on only under its own name: to hand a server `GH_TOKEN`, set `GH_TOKEN` in the harness [env](t3.md#env), for instance `GH_TOKEN: {fromFile: ~/.secrets/github}`.
+An `env` value is a literal string or a `fromFile` reference. Quote numbers and bools to make them strings. Literals go straight into the native file, so use `fromFile` for secrets. Its key must be a shell variable name.
 
-The bearer token and `fromEnv` values are never read or written. Each runtime gets a reference to the env var in its own syntax, and reads the value from its launch env:
+## Secret files
 
-| Runtime  | Native file                             | Entry                       | Bearer token                                   | `VAR: {fromEnv: VAR}`            |
-| -------- | --------------------------------------- | --------------------------- | ---------------------------------------------- | -------------------------------- |
-| claude   | `<dir>/.claude.json`                    | `mcpServers.<name>`         | header `Authorization: Bearer ${VAR}`          | `env` `VAR: "${VAR}"`            |
-| codex    | `<dir>/config.toml`                     | `[mcp_servers.<name>]`      | `bearer_token_env_var = "VAR"`                 | `env_vars = ["VAR"]`             |
-| opencode | `<dir>/config/opencode/opencode.json`   | `mcp.servers.<name>`        | header `Authorization: Bearer {env:VAR}`       | `environment` `VAR: "{env:VAR}"` |
+Use an absolute path or one starting with `~/`. Harnessy checks that each file is regular, non-empty and inaccessible to group and others (for example, mode 0600). It must hold one non-empty UTF-8 line, optionally ending in a single LF. Control characters, double quotes and backslashes would make the header helper's JSON unsafe and are rejected for both kinds of secret.
 
-Literal `env` values are written as they are, so keep secrets in `fromEnv`.
+Harnessy reads the file to validate it. Only the absolute path goes into the native config. Secret values stay out of command output and rollout records.
+
+| Runtime  | Native file and entry | HTTP bearer token | Stdio secret |
+| -------- | --------------------- | ----------------- | ------------ |
+| claude   | `<dir>/.claude.json` → `mcpServers.<name>` | `headersHelper` | `/bin/sh` wrapper |
+| codex    | `<dir>/config.toml` → `[mcp_servers.<name>]` | `http_headers_helper` | `/bin/sh` wrapper |
+| opencode | `<dir>/config/opencode/opencode.json` → `mcp.servers.<name>` | `Authorization: Bearer {file:<path>}` | `environment` value `{file:<path>}` |
+
+The header helper reads the token and prints the Authorization header as JSON when the runtime connects. The wrapper reads each file, exports the variable and runs the original command with its arguments. A server with only literal values runs directly.
 
 ## Ownership
 
