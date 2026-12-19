@@ -1,0 +1,2 @@
+$ harnessy check
+error: harness file $HOME/parent/config/harnesses/one.yaml: dir: $HOME/alias contains the config dir $HOME/parent/config

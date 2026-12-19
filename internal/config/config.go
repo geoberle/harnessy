@@ -226,8 +226,7 @@ func Load(dir, home string, store source.Store) (Config, error) {
 		{label: "cache dir", path: store.Dir},
 	}
 	for i := range dirs {
-		dirs[i].resolved, err = resolveDir(dirs[i].path)
-		if err != nil {
+		if err := dirs[i].resolve(); err != nil {
 			return Config{}, fmt.Errorf("%s: %w", dirs[i].label, err)
 		}
 	}
@@ -237,8 +236,7 @@ func Load(dir, home string, store source.Store) (Config, error) {
 			return Config{}, fmt.Errorf("harness file %s: %w", file, err)
 		}
 		current := directory{label: "dir of harness " + harness.Name, path: harness.Dir, harness: true}
-		current.resolved, err = resolveDir(harness.Dir)
-		if err != nil {
+		if err := current.resolve(); err != nil {
 			return Config{}, fmt.Errorf("harness file %s: dir: %w", file, err)
 		}
 		for _, other := range dirs {

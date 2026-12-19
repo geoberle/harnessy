@@ -811,6 +811,14 @@ func TestCheck(t *testing.T) {
 			home: map[string]string{".cache": "-> real", "real/file": ""},
 		},
 		{
+			name: "alias containing linked config is rejected",
+			config: map[string]string{
+				"harnesses/one.yaml": "runtime: codex\ndir: ~/alias\n",
+			},
+			home: map[string]string{"parent/config": "-> $CONFIG", "alias": "-> parent"},
+			env:  map[string]string{"HARNESSY_CONFIG": "$HOME/parent/config"},
+		},
+		{
 			name: "sources and their lock pass without fetching",
 			config: map[string]string{
 				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nskills: [foo, baz]\n",

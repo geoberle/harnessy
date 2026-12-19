@@ -15,6 +15,7 @@ func StateDir(home string) string {
 type directory struct {
 	label, path, resolved  string
 	allowChildren, harness bool
+	linkParents            []string
 }
 
 func (d directory) check(current directory) error {
@@ -25,12 +26,25 @@ func (d directory) check(current directory) error {
 			return fmt.Errorf("%s is also the %s", dir, d.label)
 		}
 		return fmt.Errorf("%s is the %s", dir, d.label)
-	case within(d.path, dir) || within(d.resolved, current.resolved):
+	case d.inside(current):
 		return fmt.Errorf("%s contains the %s %s", dir, d.label, d.path)
-	case !d.allowChildren && (within(dir, d.path) || within(current.resolved, d.resolved)):
+	case !d.allowChildren && current.inside(d):
 		return fmt.Errorf("%s is inside the %s %s", dir, d.label, d.path)
 	}
 	return nil
+}
+
+func (d directory) inside(parent directory) bool {
+	if within(d.path, parent.path) || within(d.resolved, parent.resolved) {
+		return true
+	}
+	// A link itself can be inside the other dir even when its target is outside.
+	for _, dir := range d.linkParents {
+		if within(dir, parent.resolved) {
+			return true
+		}
+	}
+	return false
 }
 
 // within reports whether path is parent or below it, comparing cleaned
@@ -40,12 +54,12 @@ func within(path, parent string) bool {
 	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
 }
 
-// resolveDir follows links even when their targets don't exist yet.
+// resolve follows links even when their targets don't exist yet.
 // Keep the original spelling for rollout and diagnostics.
-func resolveDir(path string) (string, error) {
+func (d *directory) resolve() error {
+	path := d.path
 	const root = string(filepath.Separator)
 	dir := root
-	links := 0
 	for len(path) > 0 {
 		var part string
 		part, path, _ = strings.Cut(path, root)
@@ -59,10 +73,11 @@ func resolveDir(path string) (string, error) {
 			if caseInsensitive(dir) {
 				suffix = strings.ToLower(suffix)
 			}
-			return filepath.Join(dir, suffix), nil
+			d.resolved = filepath.Join(dir, suffix)
+			return nil
 		}
 		if err != nil {
-			return "", err
+			return err
 		}
 		if info.Mode()&os.ModeSymlink == 0 {
 			if lower := strings.ToLower(part); lower != part {
@@ -74,18 +89,19 @@ func resolveDir(path string) (string, error) {
 			dir = next
 			continue
 		}
-		links++
-		if links > 255 {
-			return "", fmt.Errorf("too many symlinks at %s", next)
+		d.linkParents = append(d.linkParents, dir)
+		if len(d.linkParents) > 255 {
+			return fmt.Errorf("too many symlinks at %s", next)
 		}
 		target, err := os.Readlink(next)
 		if err != nil {
-			return "", err
+			return err
 		}
 		if filepath.IsAbs(target) {
 			dir = root
 		}
 		path = target + root + path
 	}
-	return dir, nil
+	d.resolved = dir
+	return nil
 }
