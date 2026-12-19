@@ -1,0 +1,2 @@
+$ harnessy check
+error: bundles file $CONFIG/catalog/bundles.yaml: bundle "all": bundles: a bundle must not reference another bundle

@@ -75,6 +75,101 @@ func TestCheck(t *testing.T) {
 			},
 		},
 		{
+			name: "harness with bundles passes",
+			config: map[string]string{
+				"harnesses/claude-test.yaml":  "runtime: claude\ndir: ~/.claude-test\nbundles: [base]\nskills: [foo]\n",
+				"catalog/bundles.yaml":        "base:\n  skills: [foo, bar]\n",
+				"catalog/skills/foo/SKILL.md": "foo\n",
+				"catalog/skills/bar/SKILL.md": "bar\n",
+			},
+		},
+		{
+			name: "unknown bundle is rejected",
+			config: map[string]string{
+				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nbundles: [missing]\n",
+			},
+		},
+		{
+			name: "duplicate bundle reference is rejected",
+			config: map[string]string{
+				"harnesses/claude-test.yaml":  "runtime: claude\ndir: ~/.claude-test\nbundles: [base, base]\n",
+				"catalog/bundles.yaml":        "base:\n  skills: [foo]\n",
+				"catalog/skills/foo/SKILL.md": "foo\n",
+			},
+		},
+		{
+			name: "unknown bundle member is rejected",
+			config: map[string]string{
+				"catalog/bundles.yaml":        "base:\n  skills: [foo, missing]\n",
+				"catalog/skills/foo/SKILL.md": "foo\n",
+			},
+		},
+		{
+			name: "duplicate bundle member is rejected",
+			config: map[string]string{
+				"catalog/bundles.yaml":        "base:\n  skills: [foo, foo]\n",
+				"catalog/skills/foo/SKILL.md": "foo\n",
+			},
+		},
+		{
+			name: "bundle referencing another bundle is rejected",
+			config: map[string]string{
+				"catalog/bundles.yaml":        "base:\n  skills: [foo]\nall:\n  bundles: [base]\n",
+				"catalog/skills/foo/SKILL.md": "foo\n",
+			},
+		},
+		{
+			name: "bundle naming another bundle as a skill is rejected",
+			config: map[string]string{
+				"catalog/bundles.yaml":        "base:\n  skills: [foo]\nall:\n  skills: [base]\n",
+				"catalog/skills/foo/SKILL.md": "foo\n",
+			},
+		},
+		{
+			name: "bundle with agents is rejected until agents are supported",
+			config: map[string]string{
+				"catalog/bundles.yaml": "base:\n  agents: [david]\n",
+			},
+		},
+		{
+			name: "bundle with mcp servers is rejected until mcp servers are supported",
+			config: map[string]string{
+				"catalog/bundles.yaml": "base:\n  mcp: [github]\n",
+			},
+		},
+		{
+			name: "unknown bundle field is rejected",
+			config: map[string]string{
+				"catalog/bundles.yaml": "base:\n  skill: [foo]\n",
+			},
+		},
+		{
+			name: "duplicate bundle name is rejected",
+			config: map[string]string{
+				"catalog/bundles.yaml":        "base:\n  skills: [foo]\nbase:\n  skills: [foo]\n",
+				"catalog/skills/foo/SKILL.md": "foo\n",
+			},
+		},
+		{
+			name:   "empty bundles file passes",
+			config: map[string]string{"catalog/bundles.yaml": ""},
+		},
+		{
+			name: "bundle without members passes",
+			config: map[string]string{
+				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nbundles: [base]\n",
+				"catalog/bundles.yaml":       "base:\n",
+			},
+		},
+		{
+			name:   "bundle without a name is rejected",
+			config: map[string]string{"catalog/bundles.yaml": "\"\":\n  skills: []\n"},
+		},
+		{
+			name:   "bundles file that is not a mapping is rejected",
+			config: map[string]string{"catalog/bundles.yaml": "- base\n"},
+		},
+		{
 			name: "two harnesses sharing a dir are rejected",
 			config: map[string]string{
 				"harnesses/a.yaml": "runtime: claude\ndir: ~/.claude-test\n",

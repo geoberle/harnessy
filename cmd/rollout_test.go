@@ -60,6 +60,28 @@ func TestRollout(t *testing.T) {
 			commands: [][]string{{"apply"}},
 		},
 		{
+			name: "apply rolls out the skills of a bundle plus individual skills once each",
+			config: map[string]string{
+				"harnesses/claude-test.yaml":     "runtime: claude\ndir: ~/.claude-test\nbundles: [base, review]\nskills: [foo, qux]\n",
+				"catalog/bundles.yaml":           "base:\n  skills: [foo, bar]\nreview:\n  skills: [bar, baz]\n",
+				"catalog/skills/foo/SKILL.md":    "foo\n",
+				"catalog/skills/bar/SKILL.md":    "bar\n",
+				"catalog/skills/baz/SKILL.md":    "baz\n",
+				"catalog/skills/qux/SKILL.md":    "qux\n",
+				"catalog/skills/unused/SKILL.md": "unused\n",
+			},
+			commands: [][]string{{"apply"}},
+		},
+		{
+			name: "apply rolls out a bundle to a codex harness without individual skills",
+			config: map[string]string{
+				"harnesses/codex-test.yaml":   "runtime: codex\ndir: ~/.codex-test\nbundles: [base]\n",
+				"catalog/bundles.yaml":        "base:\n  skills: [foo]\n",
+				"catalog/skills/foo/SKILL.md": "foo\n",
+			},
+			commands: [][]string{{"apply"}},
+		},
+		{
 			name: "apply logs each operation at verbosity 1",
 			config: map[string]string{
 				"harnesses/claude-test.yaml":  "runtime: claude\ndir: ~/.claude-test\nskills: [foo]\n",

@@ -1,0 +1,3 @@
+$ harnessy check
+error: bundles file $CONFIG/catalog/bundles.yaml: yaml: unmarshal errors:
+  line 2: field skill not found in type config.bundleEntry

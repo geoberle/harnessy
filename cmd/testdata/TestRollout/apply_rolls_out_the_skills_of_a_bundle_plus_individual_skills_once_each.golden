@@ -1,0 +1,40 @@
+$ harnessy apply
+harness claude-test: runtime claude, dir $HOME/.claude-test
+  create dir
+  create link skills/bar -> $CONFIG/catalog/skills/bar
+  create link skills/baz -> $CONFIG/catalog/skills/baz
+  create link skills/foo -> $CONFIG/catalog/skills/foo
+  create link skills/qux -> $CONFIG/catalog/skills/qux
+--- home
+.claude-test/ 0755
+.claude-test/skills/ 0755
+.claude-test/skills/bar -> $CONFIG/catalog/skills/bar
+.claude-test/skills/baz -> $CONFIG/catalog/skills/baz
+.claude-test/skills/foo -> $CONFIG/catalog/skills/foo
+.claude-test/skills/qux -> $CONFIG/catalog/skills/qux
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
+.local/state/harnessy/records/ 0755
+.local/state/harnessy/records/claude-test.json 0600
+  | {
+  |   "dir": "$HOME/.claude-test",
+  |   "links": [
+  |     {
+  |       "path": "skills/bar",
+  |       "target": "$CONFIG/catalog/skills/bar"
+  |     },
+  |     {
+  |       "path": "skills/baz",
+  |       "target": "$CONFIG/catalog/skills/baz"
+  |     },
+  |     {
+  |       "path": "skills/foo",
+  |       "target": "$CONFIG/catalog/skills/foo"
+  |     },
+  |     {
+  |       "path": "skills/qux",
+  |       "target": "$CONFIG/catalog/skills/qux"
+  |     }
+  |   ]
+  | }

@@ -38,6 +38,25 @@ type Config struct {
 type Catalog struct {
 	// Skills maps a skill name to the absolute path of its dir.
 	Skills map[string]string
+	// Bundles maps a bundle name to its members, each present in the
+	// catalog.
+	Bundles map[string]Bundle
+}
+
+// Bundle is a named group of catalog resources that a harness references
+// as one unit.
+type Bundle struct {
+	Skills []string
+}
+
+type bundleEntry struct {
+	Skills []string `yaml:"skills"`
+	// Agents and MCP are parsed so that a bundle naming them fails with a
+	// clear message until those kinds exist.
+	Agents []string `yaml:"agents"`
+	MCP    []string `yaml:"mcp"`
+	// Bundles is parsed only to reject nesting with a clear message.
+	Bundles []string `yaml:"bundles"`
 }
 
 // Harness is one harness file, named after the file.
@@ -46,13 +65,16 @@ type Harness struct {
 	Runtime Runtime
 	// Dir is absolute, with a leading ~/ expanded to the home dir.
 	Dir string
-	// Skills are the referenced skill names, each present in the catalog.
+	// Skills is the effective skill set: the individual skills plus the
+	// skills of every referenced bundle, each once and present in the
+	// catalog.
 	Skills []string
 }
 
 type harnessFile struct {
 	Runtime Runtime  `yaml:"runtime"`
 	Dir     string   `yaml:"dir"`
+	Bundles []string `yaml:"bundles"`
 	Skills  []string `yaml:"skills"`
 }
 
@@ -80,7 +102,12 @@ func Load(dir, home string) (Config, error) {
 		return Config{}, err
 	}
 	sort.Strings(files)
-	cfg := Config{Catalog: Catalog{Skills: skills}}
+	bundlesFile := filepath.Join(dir, "catalog", "bundles.yaml")
+	bundles, err := loadBundles(bundlesFile, skills)
+	if err != nil {
+		return Config{}, fmt.Errorf("bundles file %s: %w", bundlesFile, err)
+	}
+	cfg := Config{Catalog: Catalog{Skills: skills, Bundles: bundles}}
 	dirs := map[string]string{}
 	for _, file := range files {
 		harness, err := loadHarness(file, dir, home, cfg.Catalog)
@@ -113,6 +140,90 @@ func loadSkills(dir string) (map[string]string, error) {
 	return skills, nil
 }
 
+func loadBundles(file string, skills map[string]string) (map[string]Bundle, error) {
+	data, err := os.ReadFile(file)
+	if errors.Is(err, fs.ErrNotExist) {
+		return map[string]Bundle{}, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var raw map[string]bundleEntry
+	if err := decodeStrict(data, &raw); err != nil {
+		return nil, err
+	}
+	names := make([]string, 0, len(raw))
+	for name := range raw {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	bundles := map[string]Bundle{}
+	for _, name := range names {
+		bundle := raw[name]
+		if len(name) == 0 {
+			return nil, fmt.Errorf("bundle name: must not be empty")
+		}
+		if len(bundle.Bundles) > 0 {
+			return nil, fmt.Errorf("bundle %q: bundles: a bundle must not reference another bundle", name)
+		}
+		if len(bundle.Agents) > 0 {
+			return nil, fmt.Errorf("bundle %q: agents: not supported yet", name)
+		}
+		if len(bundle.MCP) > 0 {
+			return nil, fmt.Errorf("bundle %q: mcp: not supported yet", name)
+		}
+		if err := checkReferences("skill", bundle.Skills, skills); err != nil {
+			return nil, fmt.Errorf("bundle %q: skills: %w", name, err)
+		}
+		bundles[name] = Bundle{Skills: bundle.Skills}
+	}
+	return bundles, nil
+}
+
+// checkReferences fails on a name that is not in known or appears twice.
+func checkReferences[T any](kind string, names []string, known map[string]T) error {
+	seen := map[string]bool{}
+	for _, name := range names {
+		if _, ok := known[name]; !ok {
+			return fmt.Errorf("unknown %s %q", kind, name)
+		}
+		if seen[name] {
+			return fmt.Errorf("duplicate %s %q", kind, name)
+		}
+		seen[name] = true
+	}
+	return nil
+}
+
+// union returns every name of the lists once, in order of first appearance.
+func union(lists ...[]string) []string {
+	var names []string
+	seen := map[string]bool{}
+	for _, list := range lists {
+		for _, name := range list {
+			if !seen[name] {
+				seen[name] = true
+				names = append(names, name)
+			}
+		}
+	}
+	return names
+}
+
+// decodeStrict decodes a single YAML document, rejecting unknown and
+// duplicate fields. An empty document leaves out untouched.
+func decodeStrict(data []byte, out any) error {
+	decoder := yaml.NewDecoder(bytes.NewReader(data))
+	decoder.KnownFields(true)
+	if err := decoder.Decode(out); err != nil && !errors.Is(err, io.EOF) {
+		return err
+	}
+	if err := decoder.Decode(&yaml.Node{}); !errors.Is(err, io.EOF) {
+		return fmt.Errorf("must hold a single YAML document")
+	}
+	return nil
+}
+
 func loadHarness(file, configDir, home string, catalog Catalog) (Harness, error) {
 	name := strings.TrimSuffix(filepath.Base(file), ".yaml")
 	if len(name) == 0 {
@@ -123,13 +234,8 @@ func loadHarness(file, configDir, home string, catalog Catalog) (Harness, error)
 		return Harness{}, err
 	}
 	var raw harnessFile
-	decoder := yaml.NewDecoder(bytes.NewReader(data))
-	decoder.KnownFields(true)
-	if err := decoder.Decode(&raw); err != nil && !errors.Is(err, io.EOF) {
+	if err := decodeStrict(data, &raw); err != nil {
 		return Harness{}, err
-	}
-	if err := decoder.Decode(&yaml.Node{}); !errors.Is(err, io.EOF) {
-		return Harness{}, fmt.Errorf("must hold a single YAML document")
 	}
 	switch raw.Runtime {
 	case Claude, Codex, OpenCode:
@@ -154,21 +260,21 @@ func loadHarness(file, configDir, home string, catalog Catalog) (Harness, error)
 	if within(dir, configDir) {
 		return Harness{}, fmt.Errorf("dir: %s is inside the config dir %s", dir, configDir)
 	}
-	seen := map[string]bool{}
-	for _, skill := range raw.Skills {
-		if _, ok := catalog.Skills[skill]; !ok {
-			return Harness{}, fmt.Errorf("skills: unknown skill %q", skill)
-		}
-		if seen[skill] {
-			return Harness{}, fmt.Errorf("skills: duplicate skill %q", skill)
-		}
-		seen[skill] = true
+	if err := checkReferences("bundle", raw.Bundles, catalog.Bundles); err != nil {
+		return Harness{}, fmt.Errorf("bundles: %w", err)
+	}
+	if err := checkReferences("skill", raw.Skills, catalog.Skills); err != nil {
+		return Harness{}, fmt.Errorf("skills: %w", err)
+	}
+	skills := [][]string{raw.Skills}
+	for _, bundle := range raw.Bundles {
+		skills = append(skills, catalog.Bundles[bundle].Skills)
 	}
 	return Harness{
 		Name:    name,
 		Runtime: raw.Runtime,
 		Dir:     dir,
-		Skills:  raw.Skills,
+		Skills:  union(skills...),
 	}, nil
 }
 
