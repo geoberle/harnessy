@@ -720,8 +720,12 @@ func convert(raw json.RawMessage) (config.MCPServer, string) {
 			return config.MCPServer{}, "no command"
 		}
 		values := append([]string{e.Command}, e.Args...)
-		for _, v := range e.Env {
-			values = append(values, v)
+		for _, name := range sortedKeys(e.Env) {
+			value := e.Env[name]
+			if err := config.CheckMCPEnvLiteral(name, value); err != nil {
+				return config.MCPServer{}, err.Error()
+			}
+			values = append(values, value)
 		}
 		if slices.ContainsFunc(values, func(v string) bool { return strings.Contains(v, "${") }) {
 			return config.MCPServer{}, "its command, args or env use ${...} substitution, which catalog/mcp.yaml can't express"

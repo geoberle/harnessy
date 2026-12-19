@@ -70,6 +70,16 @@ func (v MCPEnvValue) MarshalYAML() (any, error) {
 // envName is a shell variable name safe to use in an assignment.
 var envName = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 
+var runtimeReference = regexp.MustCompile(`(\$\{|\{env:|\{file:)[^}]*\}`)
+
+// CheckMCPEnvLiteral rejects references that runtimes expand differently.
+func CheckMCPEnvLiteral(key, value string) error {
+	if runtimeReference.MatchString(value) {
+		return fmt.Errorf("env %q: literal must not contain runtime references", key)
+	}
+	return nil
+}
+
 func loadMCP(file, home string) (map[string]MCPServer, error) {
 	data, err := os.ReadFile(file)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -132,6 +142,9 @@ func checkMCPServer(server *MCPServer, home string) error {
 				return fmt.Errorf("env %q: must be a string or {fromFile: path}; quote a number or bool to make it a string", key)
 			}
 			if len(value.FromFile) == 0 {
+				if err := CheckMCPEnvLiteral(key, value.Literal); err != nil {
+					return err
+				}
 				continue
 			}
 			if !envName.MatchString(key) {

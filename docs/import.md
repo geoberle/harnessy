@@ -26,7 +26,7 @@ import reports, and doesn't import:
 
 - commands, hooks, LSP servers and output styles, which the catalog has no kind for;
 - a skill that uses `${CLAUDE_PLUGIN_ROOT}` where a source can't rewrite it;
-- an MCP server the catalog can't express: a type other than http or stdio (such as sse), a field other than those above, any header (including `Authorization: Bearer ${VAR}`), `headersHelper`, any `${...}` substitution in a url, command, args or env, `${CLAUDE_PLUGIN_ROOT}` included, or a name that is empty or holds control characters;
+- an MCP server the catalog can't express: a type other than http or stdio (such as sse), a field other than those above, any header (including `Authorization: Bearer ${VAR}`), `headersHelper`, any `${...}` substitution in a url, command, args or env, `${CLAUDE_PLUGIN_ROOT}` included, any `{env:...}` or `{file:...}` reference in env, or a name that is empty or holds control characters;
 - an agent the catalog doesn't accept (without a name, description or body), or one that relies on what Claude does only for plugin agents: it sets `hooks`, `mcpServers`, `permissionMode` or `initialPrompt`, which Claude ignores for plugin agents but would honour for a catalog agent, or it uses `${CLAUDE_PLUGIN_ROOT}` or `${user_config...}`.
 
 ## Name collisions

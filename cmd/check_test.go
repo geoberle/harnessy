@@ -332,6 +332,24 @@ func TestCheck(t *testing.T) {
 			},
 		},
 		{
+			name: "stdio mcp env literal with dollar reference is rejected",
+			config: map[string]string{
+				"catalog/mcp.yaml": "local:\n  type: stdio\n  command: local-mcp\n  env:\n    TOKEN: 'prefix-${SECRET}-suffix'\n",
+			},
+		},
+		{
+			name: "stdio mcp env literal with env reference is rejected",
+			config: map[string]string{
+				"catalog/mcp.yaml": "local:\n  type: stdio\n  command: local-mcp\n  env:\n    TOKEN: 'Bearer {env:SECRET}'\n",
+			},
+		},
+		{
+			name: "stdio mcp env literal with file reference is rejected",
+			config: map[string]string{
+				"catalog/mcp.yaml": "local:\n  type: stdio\n  command: local-mcp\n  env:\n    TOKEN: '{file:/private/token}'\n",
+			},
+		},
+		{
 			name: "stdio mcp env value with removed fromEnv is rejected",
 			config: map[string]string{
 				"catalog/mcp.yaml": "local:\n  type: stdio\n  command: local-mcp\n  env:\n    GH_TOKEN: {fromEnv: GH_TOKEN}\n",
