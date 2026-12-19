@@ -72,9 +72,9 @@ type Kind string
 const (
 	// Create makes a link, file or entry that does not exist yet.
 	Create Kind = "create"
-	// Update replaces the content of an owned file, the target of an owned
-	// link, or the value of an owned entry, that is unchanged since the last
-	// rollout.
+	// Update replaces the content of an owned file or the target of an
+	// owned link that is unchanged since the last rollout, or the value of
+	// an owned entry.
 	Update Kind = "update"
 	// Adopt takes an identical link, file or entry Harnessy does not own into the
 	// record.
@@ -124,9 +124,15 @@ type EntryOp struct {
 	// Current is the value in the file when the plan was made, for update,
 	// adopt and remove.
 	Current any
-	// OwnedHash is the content hash the entry must still have when update
+	// Reset marks the update of an owned entry changed since the last
+	// rollout, which plan shows as such.
+	Reset bool
+	// Secret marks the update of a secret env var, whose current value plan
+	// doesn't show.
+	Secret bool
+	// PlannedHash is the content hash the entry must still have when update
 	// acts on it.
-	OwnedHash string
+	PlannedHash string
 	// Null marks the remove or forget of a key declared null, which acts
 	// on the harness dir even after a move.
 	Null bool
@@ -650,10 +656,10 @@ func fileRemovals(dir string, owned []FileRecord) ([]FileOp, error) {
 // planEntries plans the entries desired in the native files below dir, and
 // the removal from removeDir of the owned entries in record that are no
 // longer declared, or all of them when moved: the entries then are in the
-// harness's previous dir. An entry that is there already must be
-// identical, or owned and unchanged since the last rollout; anything else
-// is an error, since Harnessy would overwrite a value it didn't write. It
-// returns the operations and the entries to record.
+// harness's previous dir. An owned entry that differs is reset to the
+// declaration, even one changed since the last rollout; an unowned one
+// that differs is an error, since Harnessy would overwrite a value it
+// didn't write. It returns the operations and the entries to record.
 func planEntries(dir string, desired []runtime.Entry, record []EntryRecord, moved bool, removeDir string) ([]EntryOp, []EntryRecord, error) {
 	docs := nativeDocs{}
 	var ops []EntryOp
@@ -696,10 +702,8 @@ func planEntries(dir string, desired []runtime.Entry, record []EntryRecord, move
 			if i < 0 || owned[i].Hash != want.Hash {
 				ops = append(ops, EntryOp{Kind: Adopt, Entry: want, Current: value})
 			}
-		case i >= 0 && current == owned[i].Hash:
-			ops = append(ops, EntryOp{Kind: Update, Entry: want, Value: entry.Value, Current: value, OwnedHash: owned[i].Hash})
 		case i >= 0:
-			return nil, nil, fmt.Errorf("%s: %s %s changed since the last rollout", path, entryNoun(want), name)
+			ops = append(ops, EntryOp{Kind: Update, Entry: want, Value: entry.Value, Current: value, Reset: current != owned[i].Hash, Secret: entry.Secret, PlannedHash: current})
 		default:
 			return nil, nil, fmt.Errorf("%s: %s %s exists and differs from the declared one", path, entryNoun(want), name)
 		}
@@ -909,7 +913,7 @@ func (p Plan) Print(out io.Writer) error {
 			if err != nil {
 				return err
 			}
-			if _, err := fmt.Fprintf(out, "  %s %s %s in %s%s\n", op.Kind, entryNoun(op.Entry), native.MatchPath(op.Entry.Key, op.Entry.Match), path, change); err != nil {
+			if _, err := fmt.Fprintf(out, "  %s %s %s in %s%s%s\n", op.Kind, entryNoun(op.Entry), native.MatchPath(op.Entry.Key, op.Entry.Match), path, change, resetNote(op)); err != nil {
 				return err
 			}
 		}
@@ -925,7 +929,7 @@ func (p Plan) Print(out io.Writer) error {
 			if err != nil {
 				return err
 			}
-			if _, err := fmt.Fprintf(out, "  %s t3 %s %s in %s%s\n", op.Kind, entryNoun(op.Entry), native.MatchPath(op.Entry.Key, op.Entry.Match), filepath.Join(harness.T3Dir, op.Entry.Path), change); err != nil {
+			if _, err := fmt.Fprintf(out, "  %s t3 %s %s in %s%s%s\n", op.Kind, entryNoun(op.Entry), native.MatchPath(op.Entry.Key, op.Entry.Match), filepath.Join(harness.T3Dir, op.Entry.Path), change, resetNote(op)); err != nil {
 				return err
 			}
 		}
@@ -969,11 +973,21 @@ func entryNoun(entry EntryRecord) string {
 	return "entry"
 }
 
+// resetNote marks the update of an owned entry changed since the last
+// rollout, which overwrites someone else's edit.
+func resetNote(op EntryOp) string {
+	if !op.Reset {
+		return ""
+	}
+	return " (changed since the last rollout)"
+}
+
 // settingChange shows the values an operation on a setting acts on, as
 // compact JSON with sorted keys: the new one for create, the old and new
 // one for update, and the one in the file for adopt and remove. A change
-// then reads as a change of value, never of formatting. Other entries show
-// no values.
+// then reads as a change of value, never of formatting. The value a secret
+// env var's update replaces shows as (redacted), and other entries show no
+// values.
 func settingChange(op EntryOp) (string, error) {
 	if !op.Entry.Setting {
 		return "", nil
@@ -998,6 +1012,9 @@ func settingChange(op EntryOp) (string, error) {
 			return "", err
 		}
 		rendered = append(rendered, strings.TrimSuffix(out.String(), "\n"))
+	}
+	if op.Secret {
+		rendered[0] = "(redacted)"
 	}
 	return ": " + strings.Join(rendered, " → "), nil
 }

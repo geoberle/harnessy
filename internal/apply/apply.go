@@ -252,7 +252,7 @@ func runFileEntries(logger logr.Logger, dir, rel, backupDir string, ops []plan.E
 			changed = true
 			logger.V(1).Info("created entry", "path", path, "key", key)
 		case plan.Update:
-			if !ok || current != op.OwnedHash {
+			if !ok || current != op.PlannedHash {
 				return changedSincePlan
 			}
 			if err := native.Set(doc, op.Entry.Key, op.Entry.Match, op.Value); err != nil {

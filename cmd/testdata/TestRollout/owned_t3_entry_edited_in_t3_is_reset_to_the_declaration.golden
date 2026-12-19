@@ -1,0 +1,80 @@
+$ harnessy plan
+harness claude-test: runtime claude, dir $HOME/.claude-test
+  adopt t3 entry providerInstances.claude-test.config.homePath in $HOME/.t3/userdata/settings.json
+  adopt t3 entry providerInstances.claude-test.driver in $HOME/.t3/userdata/settings.json
+  update t3 entry providerModelPreferences.claude-test.hiddenModels in $HOME/.t3/userdata/settings.json (changed since the last rollout)
+$ harnessy apply
+harness claude-test: runtime claude, dir $HOME/.claude-test
+  adopt t3 entry providerInstances.claude-test.config.homePath in $HOME/.t3/userdata/settings.json
+  adopt t3 entry providerInstances.claude-test.driver in $HOME/.t3/userdata/settings.json
+  update t3 entry providerModelPreferences.claude-test.hiddenModels in $HOME/.t3/userdata/settings.json (changed since the last rollout)
+$ harnessy plan
+harness claude-test: runtime claude, dir $HOME/.claude-test
+  no changes
+--- home
+.claude-test/ 0755
+.claude-test/keep 0644
+  | 
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
+.local/state/harnessy/records/ 0755
+.local/state/harnessy/records/claude-test.json 0600
+  | {
+  |   "configDir": "$CONFIG",
+  |   "dir": "$HOME/.claude-test",
+  |   "t3Entries": [
+  |     {
+  |       "path": "settings.json",
+  |       "key": [
+  |         "providerInstances",
+  |         "claude-test",
+  |         "config",
+  |         "homePath"
+  |       ],
+  |       "hash": "hash("$HOME/.claude-test")"
+  |     },
+  |     {
+  |       "path": "settings.json",
+  |       "key": [
+  |         "providerInstances",
+  |         "claude-test",
+  |         "driver"
+  |       ],
+  |       "hash": "sha256:88bc07c6de1b48f0e391665e2df848004808321b1887b25a3ec4d4c6150a11cf"
+  |     },
+  |     {
+  |       "path": "settings.json",
+  |       "key": [
+  |         "providerModelPreferences",
+  |         "claude-test",
+  |         "hiddenModels"
+  |       ],
+  |       "hash": "sha256:394648ad4722d1f8b39bf525c160aca80b222f058c7aa6c21260c5ed6d05f424"
+  |     }
+  |   ]
+  | }
+.local/state/harnessy/t3/ 0755
+.local/state/harnessy/t3/backups/ 0755
+.local/state/harnessy/t3/backups/settings.json.1 0600
+  | {"providerInstances": {"claude-test": {"driver": "claudeAgent", "config": {"homePath": "$HOME/.claude-test"}}}, "providerModelPreferences": {"claude-test": {"hiddenModels": ["claude-haiku-4-5", "claude-sonnet-4-5"]}}}
+.t3/ 0755
+.t3/userdata/ 0755
+.t3/userdata/settings.json 0644
+  | {
+  |   "providerInstances": {
+  |     "claude-test": {
+  |       "config": {
+  |         "homePath": "$HOME/.claude-test"
+  |       },
+  |       "driver": "claudeAgent"
+  |     }
+  |   },
+  |   "providerModelPreferences": {
+  |     "claude-test": {
+  |       "hiddenModels": [
+  |         "claude-haiku-4-5"
+  |       ]
+  |     }
+  |   }
+  | }

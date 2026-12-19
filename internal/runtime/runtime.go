@@ -126,6 +126,10 @@ type Entry struct {
 	// the harness declares: it stays in place once the harness no longer
 	// declares it, and plan shows its values.
 	Setting bool
+	// Secret marks a T3 env var read from a file, whose value is T3's
+	// redacted marker: plan doesn't show a value it replaces, which may
+	// hold the secret.
+	Secret bool
 	// Delete marks a setting declared null: the key must not be in the
 	// file, and nobody owns it.
 	Delete bool
@@ -328,6 +332,7 @@ func t3State(harness config.Harness) ([]Entry, []File) {
 		declared.Setting = true
 		if env.Secret {
 			declared.Value = map[string]any{"name": env.Name, "value": "", "sensitive": true, "valueRedacted": true}
+			declared.Secret = true
 			files = append(files, File{Path: T3SecretSlot(id, env.Name), Content: []byte(env.Value), Mode: 0600})
 		}
 		entries = append(entries, declared)

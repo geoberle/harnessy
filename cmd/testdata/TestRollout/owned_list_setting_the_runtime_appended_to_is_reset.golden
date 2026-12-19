@@ -1,0 +1,44 @@
+$ harnessy plan
+harness claude-test: runtime claude, dir $HOME/.claude-test
+  update setting permissions.allow in settings.json: ["Read","Bash(ls)"] → ["Read"] (changed since the last rollout)
+$ harnessy apply
+harness claude-test: runtime claude, dir $HOME/.claude-test
+  update setting permissions.allow in settings.json: ["Read","Bash(ls)"] → ["Read"] (changed since the last rollout)
+$ harnessy plan
+harness claude-test: runtime claude, dir $HOME/.claude-test
+  no changes
+--- home
+.claude-test/ 0755
+.claude-test/settings.json 0644
+  | {
+  |   "permissions": {
+  |     "allow": [
+  |       "Read"
+  |     ]
+  |   },
+  |   "theme": "dark"
+  | }
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
+.local/state/harnessy/backups/ 0755
+.local/state/harnessy/backups/claude-test/ 0755
+.local/state/harnessy/backups/claude-test/settings.json.1 0600
+  | {"permissions": {"allow": ["Read", "Bash(ls)"]}, "theme": "dark"}
+.local/state/harnessy/records/ 0755
+.local/state/harnessy/records/claude-test.json 0600
+  | {
+  |   "configDir": "$CONFIG",
+  |   "dir": "$HOME/.claude-test",
+  |   "entries": [
+  |     {
+  |       "path": "settings.json",
+  |       "key": [
+  |         "permissions",
+  |         "allow"
+  |       ],
+  |       "hash": "sha256:fd3226ebfe0637690c23e8d6b13336b1efc88897a7368308ba8903904ab7133d",
+  |       "setting": true
+  |     }
+  |   ]
+  | }
