@@ -28,7 +28,7 @@ Nested maps merge key by key, while strings, numbers, bools and lists replace wh
 
 A key dropped from `settings` stops being managed and stays in the file with its last value, as do the settings in the old dir when a harness dir moves. To clear a key, declare it `null` instead. Declaring `null` for one rollout is also how a key changes between a map and another value, since a rollout never replaces a value it doesn't own as a whole.
 
-`plan` groups settings by file and shows recognized safe values as compact JSON, such as `~ model  "sonnet" → "opus"` or `- permissions.deny  ["WebFetch"]`. Reformatting alone produces no change. Environment values, unknown keys’ values and unexpected value shapes appear as `<redacted>`, including when the runtime changed them or `null` removes them. Keep secrets out of settings.
+`plan` groups settings by file and shows recognized safe values as compact JSON, such as `~ model  "sonnet" → "opus"` or `- permissions.deny  ["WebFetch"]`. Reformatting alone produces no change. Permission rules show tool names and replace arguments with `(…)`. Environment values, values of unknown keys and unexpected value shapes appear as `<redacted>`, including when the runtime changed them or `null` removes them. Keep secrets out of settings.
 
 The key MCP servers live under can't be set here, since MCP servers come from the catalog: `mcpServers` (claude), `mcp_servers` (codex) and `mcp` (opencode). Keys must be non-empty strings, and a map must not be empty, since it would declare nothing. A list can't hold `null`, even inside a map in it, numbers must be finite 64-bit values, and a value YAML reads as a timestamp must be quoted.
 

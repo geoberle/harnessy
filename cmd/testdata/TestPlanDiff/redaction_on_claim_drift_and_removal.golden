@@ -9,6 +9,7 @@ work · ~/.work
   + hooks  <redacted>
   + model  "opus"
   + permissions.allow  ["Read"]
+  + permissions.deny  ["Write","Bash(…)"]
   + "permissions.allow"  <redacted>
   = token  <redacted>
   T3 · ~/.t3/userdata/settings.json
@@ -27,6 +28,7 @@ work · ~/.work
   + hooks  <redacted>
   + model  "opus"
   + permissions.allow  ["Read"]
+  + permissions.deny  ["Write","Bash(…)"]
   + "permissions.allow"  <redacted>
   = token  <redacted>
   T3 · ~/.t3/userdata/settings.json
@@ -43,9 +45,10 @@ work · ~/.work
   + hooks  <redacted>
   ~ model  "sonnet" → "opus"
   ~ permissions.allow  <redacted> → ["Read"]
+  ~ permissions.deny  ["Read","Bash(…)"] → ["Write","Bash(…)"]
   + "permissions.allow"  <redacted>
   + token  <redacted>
-  ! changed since the last rollout: env.FOO, model, permissions.allow
+  ! changed since the last rollout: env.FOO, model, permissions.allow, permissions.deny
   T3 · ~/.t3/userdata/settings.json
   + homePath  ~/.work
   ~ displayName  <redacted> → "Work"
@@ -61,9 +64,10 @@ work · ~/.work
   + hooks  <redacted>
   ~ model  "sonnet" → "opus"
   ~ permissions.allow  <redacted> → ["Read"]
+  ~ permissions.deny  ["Read","Bash(…)"] → ["Write","Bash(…)"]
   + "permissions.allow"  <redacted>
   + token  <redacted>
-  ! changed since the last rollout: env.FOO, model, permissions.allow
+  ! changed since the last rollout: env.FOO, model, permissions.allow, permissions.deny
   T3 · ~/.t3/userdata/settings.json
   + homePath  ~/.work
   ~ displayName  <redacted> → "Work"
@@ -79,6 +83,7 @@ work · ~/.work
   settings.json
   - env  <redacted>
   - hooks  <redacted>
+  - permissions.deny  ["Write","Bash(…)"]
   - token  <redacted>
   forget env.FOO
   forget model
@@ -98,6 +103,7 @@ work · ~/.work
   settings.json
   - env  <redacted>
   - hooks  <redacted>
+  - permissions.deny  ["Write","Bash(…)"]
   - token  <redacted>
   forget env.FOO
   forget model

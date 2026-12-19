@@ -157,7 +157,11 @@ func (p *planPrinter) t3Entries(h plan.Harness) {
 				field = native.MatchPath([]string{field}, op.Entry.Match)
 			}
 			if op.Reset {
-				p.drift = append(p.drift, field)
+				name := field
+				if field == "favorites" {
+					name += "[" + modelName(op.Entry.Match["model"]) + "]"
+				}
+				p.drift = append(p.drift, name)
 			}
 			switch field {
 			case "favorites":
@@ -175,14 +179,14 @@ func (p *planPrinter) t3Entries(h plan.Harness) {
 			p.entry(op, field, true)
 		}
 		if len(claims) > 0 {
-			fmt.Fprintf(p, "  %s favorites  %s\n", p.markers[plan.Adopt], printable(strings.Join(claims, ", ")))
+			fmt.Fprintf(p, "  %s favorites  %s\n", p.markers[plan.Adopt], modelList(claims))
 		}
 		if len(changes) > 0 {
 			p.WriteString("    favorites\n")
 			for _, kind := range []plan.Kind{plan.Forget, plan.Remove, plan.Update, plan.Create} {
 				for _, op := range changes {
 					if op.Kind == kind {
-						fmt.Fprintf(p, "    %s %s\n", p.markers[kind], printable(op.Entry.Match["model"]))
+						fmt.Fprintf(p, "    %s %s\n", p.markers[kind], modelName(op.Entry.Match["model"]))
 					}
 				}
 			}
@@ -243,20 +247,17 @@ func (p *planPrinter) modelDiff(field string, op plan.EntryOp) bool {
 		fmt.Fprintf(p, "    %s\n", field)
 	}
 	for _, m := range removed {
-		fmt.Fprintf(p, "    %s %s\n", p.markers[plan.Remove], printable(m))
+		fmt.Fprintf(p, "    %s %s\n", p.markers[plan.Remove], modelName(m))
 	}
 	for _, m := range added {
-		fmt.Fprintf(p, "    %s %s\n", p.markers[plan.Create], printable(m))
+		fmt.Fprintf(p, "    %s %s\n", p.markers[plan.Create], modelName(m))
 	}
 	return true
 }
 
 func (p *planPrinter) value(field string, t3 bool, op plan.EntryOp, value any) string {
-	if !t3 && op.Entry.Setting && safeSetting(op.Entry.Key, value) {
-		data, err := json.Marshal(value)
-		if err == nil {
-			return string(data)
-		}
+	if !t3 && op.Entry.Setting {
+		return settingValue(op.Entry.Key, value)
 	}
 	if t3 {
 		switch field {
@@ -274,11 +275,29 @@ func (p *planPrinter) value(field string, t3 bool, op plan.EntryOp, value any) s
 			}
 		case "customModels", "hiddenModels":
 			if list, ok := stringList(value); ok {
-				return printable(strings.Join(list, ", "))
+				return modelList(list)
 			}
 		}
 	}
 	return "<redacted>"
+}
+
+func modelName(name string) string {
+	if len(name) == 0 || strings.ContainsAny(name, ",\"\\") || name != strings.TrimSpace(name) {
+		return strconv.Quote(name)
+	}
+	return printable(name)
+}
+
+func modelList(list []string) string {
+	if len(list) == 0 {
+		return "[]"
+	}
+	names := make([]string, len(list))
+	for i, name := range list {
+		names[i] = modelName(name)
+	}
+	return strings.Join(names, ", ")
 }
 
 func stringList(v any) ([]string, bool) {
@@ -302,27 +321,52 @@ func stringList(v any) ([]string, bool) {
 
 // Native settings are open-ended. Only render known keys with their
 // expected shape, including when drift or null exposes an old subtree.
-func safeSetting(key []string, value any) bool {
+func settingValue(key []string, value any) string {
+	const hidden = "<redacted>"
 	for _, part := range key {
 		if strings.Contains(part, ".") {
-			return false
+			return hidden
 		}
 	}
 	switch native.Path(key) {
 	case "model", "model_reasoning_effort", "approval_policy", "theme", "share", "sandbox_mode":
-		_, ok := value.(string)
-		return ok
+		if _, ok := value.(string); !ok {
+			return hidden
+		}
 	case "permissions.allow", "permissions.deny", "permissions.ask":
-		_, ok := stringList(value)
-		return ok
+		rules, ok := stringList(value)
+		if !ok {
+			return hidden
+		}
+		// A rule may contain a complete shell command with inline credentials.
+		tools := make([]string, len(rules))
+		for i, rule := range rules {
+			name, _, args := strings.Cut(rule, "(")
+			if strings.ContainsAny(name, " =\t\n") {
+				return hidden
+			}
+			tools[i] = name
+			if args {
+				tools[i] += "(…)"
+			}
+		}
+		value = tools
 	case "autoupdate", "features.web_search_request":
-		_, ok := value.(bool)
-		return ok
+		if _, ok := value.(bool); !ok {
+			return hidden
+		}
 	case "tui.scroll_speed":
 		switch value.(type) {
 		case int, int64, float64, json.Number:
-			return true
+		default:
+			return hidden
 		}
+	default:
+		return hidden
 	}
-	return false
+	data, err := json.Marshal(value)
+	if err != nil {
+		return hidden
+	}
+	return string(data)
 }

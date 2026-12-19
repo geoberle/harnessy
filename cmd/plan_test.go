@@ -49,6 +49,13 @@ t3:
 			},
 		},
 		{
+			name: "drifted favorites and model names with commas",
+			rollouts: []rollout{
+				{config: map[string]string{"harnesses/work.yaml": "runtime: codex\ndir: ~/.work\nt3: {favorites: ['a, b', c], customModels: ['a, b']}\n"}},
+				{home: map[string]string{".t3/userdata/settings.json": `{"favorites":[{"provider":"work","model":"a, b","extra":"sentinel-first"},{"provider":"work","model":"c","extra":"sentinel-second"}]}`}},
+			},
+		},
+		{
 			name: "redaction on claim drift and removal",
 			rollouts: []rollout{
 				{
@@ -62,17 +69,17 @@ settings:
   token: sentinel-token
   "permissions.allow": [sentinel-dotted]
   hooks: [{env: {ANY: sentinel-nested}}]
-  permissions: {allow: [Read]}
+  permissions: {allow: [Read], deny: [Write, "Bash(KEY=sentinel-new tool)"]}
   model: opus
 t3: {displayName: Work, hiddenModels: [small]}
 `},
 					home: map[string]string{".work/settings.json": `{"token":"sentinel-token"}`},
 				},
 				{home: map[string]string{
-					".work/settings.json":        `{"env":{"FOO":"sentinel-old"},"permissions":{"allow":[{"env":{"ANY":"sentinel-list"}}]},"model":"sonnet"}`,
+					".work/settings.json":        `{"env":{"FOO":"sentinel-old"},"permissions":{"allow":[{"env":{"ANY":"sentinel-list"}}],"deny":["Read","Bash(KEY=sentinel-drift tool)"]},"model":"sonnet"}`,
 					".t3/userdata/settings.json": `{"providerInstances":{"work":{"displayName":{"value":"sentinel-display"}}},"providerModelPreferences":{"work":{"hiddenModels":[{"token":"sentinel-model"}]}}}`,
 				}},
-				{config: map[string]string{"harnesses/work.yaml": "runtime: claude\ndir: ~/.work\nsettings: {env: null, token: null, hooks: null}\n"}},
+				{config: map[string]string{"harnesses/work.yaml": "runtime: claude\ndir: ~/.work\nsettings: {env: null, token: null, hooks: null, permissions: {deny: null}}\n"}},
 			},
 		},
 	} {

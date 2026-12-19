@@ -3,14 +3,14 @@ $ harnessy plan
 
 claude-test · ~/.claude-test
   settings.json
-  ~ permissions.allow  ["Read","Bash(ls)"] → ["Read"]
+  ~ permissions.allow  ["Read","Bash(…)"] → ["Read"]
   ! changed since the last rollout: permissions.allow
 $ harnessy apply
 + create   - remove   ~ update   = claim (already matches)   ! warning
 
 claude-test · ~/.claude-test
   settings.json
-  ~ permissions.allow  ["Read","Bash(ls)"] → ["Read"]
+  ~ permissions.allow  ["Read","Bash(…)"] → ["Read"]
   ! changed since the last rollout: permissions.allow
 $ harnessy plan
 claude-test · ~/.claude-test
