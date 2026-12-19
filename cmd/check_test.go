@@ -735,6 +735,82 @@ func TestCheck(t *testing.T) {
 			},
 		},
 		{
+			name: "dir containing home is rejected",
+			config: map[string]string{
+				"harnesses/test.yaml": "runtime: codex\ndir: /\n",
+			},
+		},
+		{
+			name: "dir containing config is rejected",
+			config: map[string]string{
+				"harnesses/one.yaml": "runtime: codex\ndir: ~/parent\n",
+			},
+			home: map[string]string{"parent/config": "-> $CONFIG"},
+			env:  map[string]string{"HARNESSY_CONFIG": "$HOME/parent/config"},
+		},
+		{
+			name: "dir containing state is rejected",
+			config: map[string]string{
+				"harnesses/one.yaml": "runtime: codex\ndir: ~/.local\n",
+			},
+		},
+		{
+			name: "dir inside cache is rejected",
+			config: map[string]string{
+				"harnesses/one.yaml": "runtime: codex\ndir: ~/.cache/harnessy/new\n",
+			},
+		},
+		{
+			name: "nested harness dirs are rejected",
+			config: map[string]string{
+				"harnesses/one.yaml": "runtime: codex\ndir: ~/new\n",
+				"harnesses/two.yaml": "runtime: codex\ndir: ~/new/sub\n",
+			},
+		},
+		{
+			name: "parent harness declared last is rejected",
+			config: map[string]string{
+				"harnesses/one.yaml": "runtime: codex\ndir: ~/new/sub\n",
+				"harnesses/two.yaml": "runtime: codex\ndir: ~/new\n",
+			},
+		},
+		{
+			name: "alias of home is rejected",
+			config: map[string]string{
+				"harnesses/one.yaml": "runtime: codex\ndir: ~/alias\n",
+			},
+			home: map[string]string{"alias": "-> ."},
+		},
+		{
+			name: "missing dir below config alias is rejected",
+			config: map[string]string{
+				"harnesses/one.yaml": "runtime: codex\ndir: ~/alias/new\n",
+			},
+			home: map[string]string{"alias": "-> $CONFIG"},
+		},
+		{
+			name: "alias of missing state is rejected",
+			config: map[string]string{
+				"harnesses/one.yaml": "runtime: codex\ndir: ~/alias\n",
+			},
+			home: map[string]string{"alias": "-> .local/state/harnessy"},
+		},
+		{
+			name: "harness nested via symlink is rejected",
+			config: map[string]string{
+				"harnesses/one.yaml": "runtime: codex\ndir: ~/real/new\n",
+				"harnesses/two.yaml": "runtime: codex\ndir: ~/alias/new/sub\n",
+			},
+			home: map[string]string{"alias": "-> real", "real/file": ""},
+		},
+		{
+			name: "cache reached through symlink is rejected",
+			config: map[string]string{
+				"harnesses/one.yaml": "runtime: codex\ndir: ~/real/harnessy\n",
+			},
+			home: map[string]string{".cache": "-> real", "real/file": ""},
+		},
+		{
 			name: "sources and their lock pass without fetching",
 			config: map[string]string{
 				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nskills: [foo, baz]\n",
@@ -885,4 +961,19 @@ func TestCheck(t *testing.T) {
 			assertGolden(t, out)
 		})
 	}
+}
+
+func TestCheckDirCase(t *testing.T) {
+	s := newSandbox(t, map[string]string{
+		"harnesses/one.yaml": "runtime: codex\ndir: ~/Real/New\n",
+		"harnesses/two.yaml": "runtime: codex\ndir: ~/real/new/sub\n",
+	})
+	s.populate(map[string]string{"Real/file": ""})
+	name := "insensitive"
+	if _, err := os.Stat(filepath.Join(s.home, "real")); os.IsNotExist(err) {
+		name = "sensitive"
+	} else if err != nil {
+		t.Fatal(err)
+	}
+	t.Run(name, func(t *testing.T) { assertGolden(t, s.run("check")) })
 }

@@ -1,0 +1,2 @@
+$ harnessy check
+error: harness file $CONFIG/harnesses/two.yaml: dir: $HOME/alias/new/sub is inside the dir of harness one $HOME/real/new

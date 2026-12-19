@@ -1,0 +1,2 @@
+$ harnessy check
+error: harness file $CONFIG/harnesses/one.yaml: dir: $HOME/alias is the state dir

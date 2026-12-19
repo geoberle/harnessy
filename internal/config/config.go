@@ -219,16 +219,34 @@ func Load(dir, home string, store source.Store) (Config, error) {
 		return Config{}, fmt.Errorf("bundles file %s: %w", bundlesFile, err)
 	}
 	cfg := Config{Catalog: Catalog{Skills: skills, Agents: agents, Bundles: bundles, Sources: sources, MCP: mcp, SourceSkills: sourceSkills}}
-	dirs := map[string]string{}
+	dirs := []directory{
+		{label: "home dir", path: home, allowChildren: true},
+		{label: "config dir", path: dir},
+		{label: "state dir", path: StateDir(home)},
+		{label: "cache dir", path: store.Dir},
+	}
+	for i := range dirs {
+		dirs[i].resolved, err = resolveDir(dirs[i].path)
+		if err != nil {
+			return Config{}, fmt.Errorf("%s: %w", dirs[i].label, err)
+		}
+	}
 	for _, file := range files {
 		harness, err := loadHarness(file, dir, home, cfg.Catalog)
 		if err != nil {
 			return Config{}, fmt.Errorf("harness file %s: %w", file, err)
 		}
-		if other, ok := dirs[harness.Dir]; ok {
-			return Config{}, fmt.Errorf("harness file %s: dir: %s is also the dir of harness %s", file, harness.Dir, other)
+		current := directory{label: "dir of harness " + harness.Name, path: harness.Dir, harness: true}
+		current.resolved, err = resolveDir(harness.Dir)
+		if err != nil {
+			return Config{}, fmt.Errorf("harness file %s: dir: %w", file, err)
 		}
-		dirs[harness.Dir] = harness.Name
+		for _, other := range dirs {
+			if err := other.check(current); err != nil {
+				return Config{}, fmt.Errorf("harness file %s: dir: %w", file, err)
+			}
+		}
+		dirs = append(dirs, current)
 		cfg.Harnesses = append(cfg.Harnesses, harness)
 	}
 	return cfg, nil
@@ -455,15 +473,6 @@ func loadHarness(file, configDir, home string, catalog Catalog) (Harness, error)
 	if err != nil {
 		return Harness{}, fmt.Errorf("dir: %w", err)
 	}
-	if dir == home {
-		return Harness{}, fmt.Errorf("dir: %s is the home dir", dir)
-	}
-	if dir == configDir {
-		return Harness{}, fmt.Errorf("dir: %s is the config dir", dir)
-	}
-	if within(dir, configDir) {
-		return Harness{}, fmt.Errorf("dir: %s is inside the config dir %s", dir, configDir)
-	}
 	if err := checkReferences("bundle", raw.Bundles, catalog.Bundles); err != nil {
 		return Harness{}, fmt.Errorf("bundles: %w", err)
 	}
@@ -641,11 +650,4 @@ func expandDir(dir, home string) (string, error) {
 		return "", fmt.Errorf("%q must be absolute or start with ~/", dir)
 	}
 	return filepath.Clean(dir), nil
-}
-
-// within reports whether path is parent or below it, comparing cleaned
-// absolute paths without resolving symlinks.
-func within(path, parent string) bool {
-	rel, err := filepath.Rel(parent, path)
-	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
 }
