@@ -1,0 +1,13 @@
+$ harnessy apply
+error: harness claude-test: skills/bar is in the rollout record but no longer declared, and removal is not supported yet
+--- home
+.claude-test/ 0755
+.claude-test/skills/ 0755
+.claude-test/skills/bar -> $CONFIG/catalog/skills/bar
+.claude-test/skills/foo -> $CONFIG/catalog/skills/foo
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
+.local/state/harnessy/records/ 0755
+.local/state/harnessy/records/claude-test.json 0644
+  | {"dir": "$HOME/.claude-test", "links": [{"path": "skills/bar", "target": "$CONFIG/catalog/skills/bar"}, {"path": "skills/foo", "target": "$CONFIG/catalog/skills/foo"}]}

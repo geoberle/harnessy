@@ -1,0 +1,3 @@
+$ harnessy plan
+harness env: runtime claude, dir $HOME/.claude-test
+  create dir
