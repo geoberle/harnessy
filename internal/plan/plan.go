@@ -39,6 +39,13 @@ type Harness struct {
 	PreviousDir string
 	Ops         []Op
 	FileOps     []FileOp
+	DirOps      []DirOp
+	// Rewritten reports the skills copied with ${CLAUDE_PLUGIN_ROOT}
+	// rewritten.
+	Rewritten []runtime.RewrittenSkill
+	// Pending lists the skill dirs of source skills the cache does not
+	// hold yet; apply fetches them before it plans.
+	Pending []string
 	// Dropped reports the agent fields the runtime's conversion leaves out.
 	Dropped []runtime.DroppedFields
 	// EntryOps are the operations on entries in native files.
@@ -104,6 +111,15 @@ type EntryOp struct {
 	OwnedHash string
 }
 
+// DirOp is one operation on the dir of a rewritten skill's copy that is no
+// longer one: remove once its owned files are gone, or forget when it is
+// gone already or holds anything else, which stays.
+type DirOp struct {
+	Kind Kind
+	// Path is relative to the harness dir.
+	Path string
+}
+
 // Make plans the rollout of every harness in cfg, keeping rollout records
 // under stateDir.
 func Make(cfg config.Config, stateDir string) (Plan, error) {
@@ -149,6 +165,9 @@ func Make(cfg config.Config, stateDir string) (Plan, error) {
 			removing.EntryOps = slices.DeleteFunc(removing.EntryOps, func(op EntryOp) bool {
 				return (op.Kind == Remove || op.Kind == Forget) && slices.ContainsFunc(other.Record.Entries, func(entry EntryRecord) bool { return sameEntry(entry, op.Entry) })
 			})
+			removing.DirOps = slices.DeleteFunc(removing.DirOps, func(op DirOp) bool {
+				return slices.Contains(other.Record.CopyDirs, op.Path)
+			})
 		}
 	}
 	return p, nil
@@ -177,12 +196,17 @@ func makeTeardown(name, recordPath string) (Harness, error) {
 	if err != nil {
 		return Harness{}, err
 	}
+	dirOps, err := dirRemovals(record.Dir, record.CopyDirs, record.Files)
+	if err != nil {
+		return Harness{}, err
+	}
 	return Harness{
 		Harness:    config.Harness{Name: name, Dir: record.Dir},
 		Teardown:   true,
 		Ops:        ops,
 		FileOps:    fileOps,
 		EntryOps:   entryOps,
+		DirOps:     dirOps,
 		RecordPath: recordPath,
 	}, nil
 }
@@ -199,12 +223,27 @@ func makeHarness(harness config.Harness, catalog config.Catalog, stateDir string
 	}
 	planned := Harness{
 		Harness:    harness,
+		Rewritten:  desired.Rewritten,
+		Pending:    desired.Pending,
 		Dropped:    desired.Dropped,
 		RecordPath: recordPath,
-		Record:     Record{Dir: harness.Dir, Links: desired.Links},
+		Record:     Record{Dir: harness.Dir, Links: desired.Links, CopyDirs: desired.CopyDirs},
 	}
 	if record != nil && record.Dir != harness.Dir && !sameDir(record.Dir, harness.Dir) {
 		planned.PreviousDir = record.Dir
+	}
+	// What the record owns in a pending skill dir is left out of the plan:
+	// what the skill becomes is unknown until apply fetched it, and
+	// package apply refuses a plan with pending skills.
+	if record != nil && len(planned.PreviousDir) == 0 && len(desired.Pending) > 0 {
+		pending := func(path string) bool {
+			return slices.ContainsFunc(desired.Pending, func(dir string) bool { return under(path, dir) })
+		}
+		kept := *record
+		kept.Links = slices.DeleteFunc(slices.Clone(record.Links), func(link runtime.Link) bool { return pending(link.Path) })
+		kept.Files = slices.DeleteFunc(slices.Clone(record.Files), func(file FileRecord) bool { return pending(file.Path) })
+		kept.CopyDirs = slices.DeleteFunc(slices.Clone(record.CopyDirs), pending)
+		record = &kept
 	}
 	if _, err := os.Lstat(harness.Dir); errors.Is(err, fs.ErrNotExist) {
 		planned.CreateDir = true
@@ -220,6 +259,18 @@ func makeHarness(harness config.Harness, catalog config.Catalog, stateDir string
 		}
 		if err != nil {
 			return Harness{}, err
+		}
+		if info.IsDir() && record != nil && len(planned.PreviousDir) == 0 && slices.Contains(record.CopyDirs, link.Path) {
+			// The copy of a skill that is linked again: it goes first.
+			copyOnly, err := holdsOnly(harness.Dir, link.Path, record.Files)
+			if err != nil {
+				return Harness{}, err
+			}
+			if !copyOnly {
+				return Harness{}, fmt.Errorf("%s holds files Harnessy doesn't own next to the skill's copy, so the link to %s can't replace it", path, link.Target)
+			}
+			planned.Ops = append(planned.Ops, Op{Kind: Create, Link: link})
+			continue
 		}
 		if info.Mode()&fs.ModeSymlink == 0 {
 			return Harness{}, fmt.Errorf("%s exists and differs from the link to %s", path, link.Target)
@@ -244,9 +295,18 @@ func makeHarness(harness config.Harness, catalog config.Catalog, stateDir string
 	if record != nil {
 		var undeclared []runtime.Link
 		for _, owned := range record.Links {
-			if len(planned.PreviousDir) > 0 || !slices.ContainsFunc(desired.Links, func(link runtime.Link) bool { return link.Path == owned.Path }) {
-				undeclared = append(undeclared, owned)
+			if len(planned.PreviousDir) == 0 && slices.ContainsFunc(desired.Links, func(link runtime.Link) bool { return link.Path == owned.Path }) {
+				continue
 			}
+			// A link already replaced by the dir of its skill's copy, as by
+			// an interrupted rollout, is gone.
+			if len(planned.PreviousDir) == 0 && slices.Contains(desired.CopyDirs, owned.Path) {
+				if info, err := os.Lstat(filepath.Join(harness.Dir, owned.Path)); err == nil && info.IsDir() {
+					planned.Ops = append(planned.Ops, Op{Kind: Forget, Link: owned})
+					continue
+				}
+			}
+			undeclared = append(undeclared, owned)
 		}
 		ops, err := removals(record.Dir, undeclared)
 		if err != nil {
@@ -262,9 +322,24 @@ func makeHarness(harness config.Harness, catalog config.Catalog, stateDir string
 				owned = &record.Files[i]
 			}
 		}
-		op, err := planFile(harness.Dir, file, owned)
+		parent, err := SymlinkedParent(harness.Dir, file.Path)
 		if err != nil {
 			return Harness{}, err
+		}
+		var op *FileOp
+		switch {
+		case len(parent) > 0 && record != nil && len(planned.PreviousDir) == 0 && slices.ContainsFunc(record.Links, func(link runtime.Link) bool {
+			return link.Path == parent && !slices.Contains(desired.Links, link)
+		}):
+			// A file of a skill that is copied now, not linked: its owned
+			// link goes first.
+			op = &FileOp{Kind: Create, Path: file.Path, Content: file.Content, Mode: file.Mode}
+		case len(parent) > 0:
+			return Harness{}, fmt.Errorf("%s is a symlink, and Harnessy doesn't write through it", filepath.Join(harness.Dir, parent))
+		default:
+			if op, err = planFile(harness.Dir, file, owned); err != nil {
+				return Harness{}, err
+			}
 		}
 		if op != nil {
 			planned.FileOps = append(planned.FileOps, *op)
@@ -282,11 +357,100 @@ func makeHarness(harness config.Harness, catalog config.Catalog, stateDir string
 			return Harness{}, err
 		}
 		planned.FileOps = append(planned.FileOps, fileOps...)
+		var undeclaredDirs []string
+		for _, dir := range record.CopyDirs {
+			if len(planned.PreviousDir) > 0 || !slices.Contains(desired.CopyDirs, dir) {
+				undeclaredDirs = append(undeclaredDirs, dir)
+			}
+		}
+		dirOps, err := dirRemovals(record.Dir, undeclaredDirs, record.Files)
+		if err != nil {
+			return Harness{}, err
+		}
+		planned.DirOps = dirOps
 	}
 	if err := planEntries(&planned, desired.Entries, record); err != nil {
 		return Harness{}, err
 	}
 	return planned, nil
+}
+
+// dirRemovals plans removing the owned dirs of skill copies from root:
+// remove for those holding only owned files, which are removed first, and
+// empty dirs; forget for those already gone or holding anything else.
+func dirRemovals(root string, owned []string, files []FileRecord) ([]DirOp, error) {
+	var ops []DirOp
+	for _, dir := range owned {
+		copyOnly, err := holdsOnly(root, dir, files)
+		if err != nil {
+			return nil, err
+		}
+		kind := Forget
+		if copyOnly {
+			kind = Remove
+		}
+		ops = append(ops, DirOp{Kind: kind, Path: dir})
+	}
+	return ops, nil
+}
+
+// errForeign stops the walk of holdsOnly at the first entry it doesn't own.
+var errForeign = errors.New("foreign entry")
+
+// holdsOnly reports whether dir, relative to root, is a dir that holds
+// nothing but dirs and the given files.
+func holdsOnly(root, dir string, files []FileRecord) (bool, error) {
+	if _, err := os.Lstat(filepath.Join(root, dir)); errors.Is(err, fs.ErrNotExist) {
+		return false, nil
+	}
+	if parent, err := SymlinkedParent(root, dir); err != nil || len(parent) > 0 {
+		return false, err
+	}
+	err := filepath.WalkDir(filepath.Join(root, dir), func(path string, entry fs.DirEntry, err error) error {
+		if err != nil || entry.IsDir() {
+			return err
+		}
+		rel, err := filepath.Rel(root, path)
+		if err != nil {
+			return err
+		}
+		if !entry.Type().IsRegular() || !slices.ContainsFunc(files, func(file FileRecord) bool { return file.Path == rel }) {
+			return errForeign
+		}
+		return nil
+	})
+	if errors.Is(err, errForeign) {
+		return false, nil
+	}
+	return err == nil, err
+}
+
+// SymlinkedParent returns the first dir on the way from root to rel, both
+// excluded and rel relative to root, that is a symlink, or "" when there is
+// none: a write to rel would go through it, possibly outside root.
+func SymlinkedParent(root, rel string) (string, error) {
+	var dirs []string
+	for dir := filepath.Dir(rel); dir != "."; dir = filepath.Dir(dir) {
+		dirs = append(dirs, dir)
+	}
+	for i := len(dirs) - 1; i >= 0; i-- {
+		info, err := os.Lstat(filepath.Join(root, dirs[i]))
+		if errors.Is(err, fs.ErrNotExist) {
+			return "", nil
+		}
+		if err != nil {
+			return "", err
+		}
+		if info.Mode()&fs.ModeSymlink != 0 {
+			return dirs[i], nil
+		}
+	}
+	return "", nil
+}
+
+// under reports whether path is dir or lies below it.
+func under(path, dir string) bool {
+	return path == dir || strings.HasPrefix(path, dir+string(filepath.Separator))
 }
 
 // planFile returns the operation that brings file in line in dir, or nil
@@ -331,8 +495,14 @@ func fileRemovals(dir string, owned []FileRecord) ([]FileOp, error) {
 	var ops []FileOp
 	for _, file := range owned {
 		path := filepath.Join(dir, file.Path)
+		// Behind a symlinked dir, such as the link that replaced a skill's
+		// copy, the file is no longer Harnessy's.
+		parent, err := SymlinkedParent(dir, file.Path)
+		if err != nil {
+			return nil, err
+		}
 		info, err := os.Lstat(path)
-		if errors.Is(err, fs.ErrNotExist) {
+		if errors.Is(err, fs.ErrNotExist) || len(parent) > 0 {
 			ops = append(ops, FileOp{Kind: Forget, Path: file.Path, Hash: file.Hash})
 			continue
 		}
@@ -545,7 +715,7 @@ func (p Plan) Print(out io.Writer) error {
 		} else if _, err := fmt.Fprintf(out, "harness %s: runtime %s, dir %s\n", harness.Name, harness.Runtime, harness.Dir); err != nil {
 			return err
 		}
-		if !harness.Teardown && !harness.CreateDir && len(harness.Ops) == 0 && len(harness.FileOps) == 0 && len(harness.EntryOps) == 0 {
+		if !harness.Teardown && !harness.CreateDir && len(harness.Ops) == 0 && len(harness.FileOps) == 0 && len(harness.EntryOps) == 0 && len(harness.DirOps) == 0 && len(harness.Pending) == 0 {
 			if _, err := fmt.Fprintln(out, "  no changes"); err != nil {
 				return err
 			}
@@ -582,13 +752,33 @@ func (p Plan) Print(out io.Writer) error {
 				return err
 			}
 		}
+		for _, op := range harness.DirOps {
+			path := op.Path
+			if len(harness.PreviousDir) > 0 {
+				path = filepath.Join(harness.PreviousDir, path)
+			}
+			if _, err := fmt.Fprintf(out, "  %s dir %s\n", op.Kind, path); err != nil {
+				return err
+			}
+		}
+		for _, path := range harness.Pending {
+			if _, err := fmt.Fprintf(out, "  pending fetch %s\n", path); err != nil {
+				return err
+			}
+		}
 		if harness.Teardown {
 			if _, err := fmt.Fprintln(out, "  delete rollout record"); err != nil {
 				return err
 			}
 		}
-		// Dropped fields show on every run, not only when a file changes,
-		// so what a runtime does not get stays visible.
+		// Rewritten skills and dropped fields show on every run, not only
+		// when a file changes, so what a runtime gets differently stays
+		// visible.
+		for _, rewritten := range harness.Rewritten {
+			if _, err := fmt.Fprintf(out, "  skill %s is a copy with ${CLAUDE_PLUGIN_ROOT} rewritten to %s\n", rewritten.Skill, rewritten.PluginRoot); err != nil {
+				return err
+			}
+		}
 		for _, dropped := range harness.Dropped {
 			if _, err := fmt.Fprintf(out, "  agent %s drops %s\n", dropped.Agent, strings.Join(dropped.Fields, ", ")); err != nil {
 				return err

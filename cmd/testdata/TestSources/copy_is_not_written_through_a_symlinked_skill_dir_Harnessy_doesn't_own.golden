@@ -1,0 +1,22 @@
+$ harnessy apply
+error: harness claude-test: $HOME/.claude-test/skills/foo is a symlink, and Harnessy doesn't write through it
+--- home
+.cache/ 0755
+.cache/harnessy/ 0755
+.cache/harnessy/sources/ 0755
+.cache/harnessy/sources/$KEY/ 0755
+.cache/harnessy/sources/$KEY/$COMMIT0/ 0755
+.cache/harnessy/sources/$KEY/$COMMIT0/.git/
+.cache/harnessy/sources/$KEY/$COMMIT0/skills/ 0755
+.cache/harnessy/sources/$KEY/$COMMIT0/skills/foo/ 0755
+.cache/harnessy/sources/$KEY/$COMMIT0/skills/foo/SKILL.md 0644
+  | Read ${CLAUDE_PLUGIN_ROOT}/skills/foo/ref/notes.md.
+.cache/harnessy/sources/$KEY/$COMMIT0/skills/foo/ref/ 0755
+.cache/harnessy/sources/$KEY/$COMMIT0/skills/foo/ref/notes.md 0644
+  | notes
+.claude-test/ 0755
+.claude-test/skills/ 0755
+.claude-test/skills/foo -> $HOME/elsewhere
+elsewhere/ 0755
+elsewhere/other.md 0644
+  | other

@@ -50,6 +50,8 @@ type Catalog struct {
 	Sources []source.Source
 	// MCP maps an MCP server name to its declaration.
 	MCP map[string]MCPServer
+	// SourceSkills maps each source skill to what the cache holds of it.
+	SourceSkills map[string]source.Skill
 }
 
 // Bundle is a named group of catalog resources that a harness references
@@ -121,7 +123,8 @@ func ResolveDir(flag, env, home string) string {
 }
 
 // Load reads the catalog and harness files from dir. Source skills point at
-// their dirs in store, whether or not they have been fetched yet.
+// their dirs in store, whether or not they have been fetched yet; the
+// fetched ones are read from store, without using the network.
 func Load(dir, home string, store source.Store) (Config, error) {
 	skills, err := loadSkills(filepath.Join(dir, "catalog", "skills"))
 	if err != nil {
@@ -132,6 +135,7 @@ func Load(dir, home string, store source.Store) (Config, error) {
 		return Config{}, err
 	}
 	providers := map[string]string{}
+	sourceSkills := map[string]source.Skill{}
 	for _, src := range sources {
 		for _, p := range src.Paths {
 			name := p.Name()
@@ -143,7 +147,12 @@ func Load(dir, home string, store source.Store) (Config, error) {
 				}
 				return Config{}, fmt.Errorf("skill %q: provided by %s and by %s", name, other, provider)
 			}
+			skill, err := store.Skill(src, p)
+			if err != nil {
+				return Config{}, fmt.Errorf("skill %q from %s: %w", name, provider, err)
+			}
 			skills[name] = store.SkillDir(src, p)
+			sourceSkills[name] = skill
 			providers[name] = provider
 		}
 	}
@@ -166,7 +175,7 @@ func Load(dir, home string, store source.Store) (Config, error) {
 	if err != nil {
 		return Config{}, fmt.Errorf("bundles file %s: %w", bundlesFile, err)
 	}
-	cfg := Config{Catalog: Catalog{Skills: skills, Agents: agents, Bundles: bundles, Sources: sources, MCP: mcp}}
+	cfg := Config{Catalog: Catalog{Skills: skills, Agents: agents, Bundles: bundles, Sources: sources, MCP: mcp, SourceSkills: sourceSkills}}
 	dirs := map[string]string{}
 	for _, file := range files {
 		harness, err := loadHarness(file, dir, home, cfg.Catalog)

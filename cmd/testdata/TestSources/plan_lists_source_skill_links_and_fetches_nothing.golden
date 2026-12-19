@@ -1,5 +1,0 @@
-$ harnessy plan
-harness claude-test: runtime claude, dir $HOME/.claude-test
-  create dir
-  create link skills/foo -> $HOME/.cache/harnessy/sources/$KEY/$COMMIT0/skills/foo
---- home

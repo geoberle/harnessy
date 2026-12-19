@@ -35,45 +35,50 @@ func Run(ctx context.Context, p plan.Plan) error {
 }
 
 func runHarness(logger logr.Logger, harness plan.Harness) error {
+	// A plan with pending skills leaves out what the record owns in their
+	// dirs, so storing its record would lose them.
+	if len(harness.Pending) > 0 {
+		return fmt.Errorf("skill dir %s is pending a fetch of its source", harness.Pending[0])
+	}
 	if harness.CreateDir {
 		if err := os.MkdirAll(harness.Dir, 0755); err != nil {
 			return err
 		}
 		logger.V(1).Info("created dir", "path", harness.Dir)
 	}
+	// Removals go first, so that a skill switching between link and copy
+	// finds its path free.
 	for _, op := range harness.Ops {
-		path := filepath.Join(harness.Dir, op.Link.Path)
-		switch op.Kind {
-		case plan.Create:
-			if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
+		if op.Kind == plan.Remove || op.Kind == plan.Forget {
+			if err := runLink(logger, harness, op); err != nil {
 				return err
 			}
-			if err := os.Symlink(op.Link.Target, path); err != nil {
-				return err
-			}
-			logger.V(1).Info("created link", "path", path, "target", op.Link.Target)
-		case plan.Update:
-			if err := replaceLink(path, op.Link.Target, op.Owned); err != nil {
-				return err
-			}
-			logger.V(1).Info("updated link", "path", path, "target", op.Link.Target)
-		case plan.Adopt:
-			logger.V(1).Info("adopted link", "path", path, "target", op.Link.Target)
-		case plan.Remove:
-			path = filepath.Join(harness.RemoveDir(), op.Link.Path)
-			if err := removeLink(path, op.Link.Target); err != nil {
-				return err
-			}
-			logger.V(1).Info("removed link", "path", path, "target", op.Link.Target)
-		case plan.Forget:
-			logger.V(1).Info("forgot link", "path", filepath.Join(harness.RemoveDir(), op.Link.Path), "target", op.Link.Target)
-		default:
-			return fmt.Errorf("unknown operation %q", op.Kind)
 		}
 	}
 	for _, op := range harness.FileOps {
-		if err := runFile(logger, harness, op); err != nil {
+		if op.Kind == plan.Remove || op.Kind == plan.Forget {
+			if err := runFile(logger, harness, op); err != nil {
+				return err
+			}
+		}
+	}
+	for _, op := range harness.DirOps {
+		if err := runDir(logger, harness, op); err != nil {
 			return err
+		}
+	}
+	for _, op := range harness.Ops {
+		if op.Kind != plan.Remove && op.Kind != plan.Forget {
+			if err := runLink(logger, harness, op); err != nil {
+				return err
+			}
+		}
+	}
+	for _, op := range harness.FileOps {
+		if op.Kind != plan.Remove && op.Kind != plan.Forget {
+			if err := runFile(logger, harness, op); err != nil {
+				return err
+			}
 		}
 	}
 	if err := runEntries(logger, harness); err != nil {
@@ -111,6 +116,38 @@ func runEntries(logger logr.Logger, harness plan.Harness) error {
 		if err := runFileEntries(logger, path, byPath[path]); err != nil {
 			return err
 		}
+	}
+	return nil
+}
+
+func runLink(logger logr.Logger, harness plan.Harness, op plan.Op) error {
+	path := filepath.Join(harness.Dir, op.Link.Path)
+	switch op.Kind {
+	case plan.Create:
+		if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
+			return err
+		}
+		if err := os.Symlink(op.Link.Target, path); err != nil {
+			return err
+		}
+		logger.V(1).Info("created link", "path", path, "target", op.Link.Target)
+	case plan.Update:
+		if err := replaceLink(path, op.Link.Target, op.Owned); err != nil {
+			return err
+		}
+		logger.V(1).Info("updated link", "path", path, "target", op.Link.Target)
+	case plan.Adopt:
+		logger.V(1).Info("adopted link", "path", path, "target", op.Link.Target)
+	case plan.Remove:
+		path = filepath.Join(harness.RemoveDir(), op.Link.Path)
+		if err := removeLink(path, op.Link.Target); err != nil {
+			return err
+		}
+		logger.V(1).Info("removed link", "path", path, "target", op.Link.Target)
+	case plan.Forget:
+		logger.V(1).Info("forgot link", "path", filepath.Join(harness.RemoveDir(), op.Link.Path), "target", op.Link.Target)
+	default:
+		return fmt.Errorf("unknown operation %q", op.Kind)
 	}
 	return nil
 }
@@ -200,6 +237,45 @@ func runFileEntries(logger logr.Logger, path string, ops []plan.EntryOp) error {
 	return writeTemp(path, data, perm, func(tmp string) error { return os.Rename(tmp, path) })
 }
 
+// runDir removes the dir of a skill copy, whose owned files are gone by
+// now, and the empty dirs below it. A file that appeared in it since the
+// plan makes the removal fail, so the file stays.
+func runDir(logger logr.Logger, harness plan.Harness, op plan.DirOp) error {
+	path := filepath.Join(harness.RemoveDir(), op.Path)
+	switch op.Kind {
+	case plan.Remove:
+		var dirs []string
+		err := filepath.WalkDir(path, func(dir string, entry fs.DirEntry, err error) error {
+			if err != nil {
+				return err
+			}
+			if !entry.IsDir() {
+				return fmt.Errorf("%s appeared since the plan", dir)
+			}
+			dirs = append(dirs, dir)
+			return nil
+		})
+		if errors.Is(err, fs.ErrNotExist) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		// Children come after their parents in walk order.
+		for i := len(dirs) - 1; i >= 0; i-- {
+			if err := os.Remove(dirs[i]); err != nil {
+				return err
+			}
+		}
+		logger.V(1).Info("removed dir", "path", path)
+	case plan.Forget:
+		logger.V(1).Info("forgot dir", "path", path)
+	default:
+		return fmt.Errorf("unknown operation %q on dir %s", op.Kind, path)
+	}
+	return nil
+}
+
 // removeLink deletes an owned link after checking again that it still
 // points at the target the rollout record lists, so nothing else is deleted
 // in its place. A link already gone needs no removal.
@@ -252,6 +328,17 @@ func replaceLink(path, target, owned string) error {
 
 func runFile(logger logr.Logger, harness plan.Harness, op plan.FileOp) error {
 	path := filepath.Join(harness.Dir, op.Path)
+	if op.Kind == plan.Create || op.Kind == plan.Update {
+		// A dir on the way that became a symlink since the plan would
+		// lead the write elsewhere.
+		parent, err := plan.SymlinkedParent(harness.Dir, op.Path)
+		if err != nil {
+			return err
+		}
+		if len(parent) > 0 {
+			return fmt.Errorf("%s became a symlink since the plan", filepath.Join(harness.Dir, parent))
+		}
+	}
 	switch op.Kind {
 	case plan.Create:
 		if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {

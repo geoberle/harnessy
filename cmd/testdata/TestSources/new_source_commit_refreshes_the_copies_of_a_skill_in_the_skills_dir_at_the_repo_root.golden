@@ -1,0 +1,83 @@
+$ harnessy apply
+harness claude-test: runtime claude, dir $HOME/.claude-test
+  create dir
+  create file skills/foo/SKILL.md
+  create file skills/foo/run.sh
+  skill foo is a copy with ${CLAUDE_PLUGIN_ROOT} rewritten to $HOME/.cache/harnessy/sources/$KEY/$COMMIT0
+$ harnessy apply --config $HOME/other-config
+harness claude-test: runtime claude, dir $HOME/.claude-test
+  update file skills/foo/SKILL.md
+  update file skills/foo/run.sh
+  skill foo is a copy with ${CLAUDE_PLUGIN_ROOT} rewritten to $HOME/.cache/harnessy/sources/$KEY/$COMMIT1
+--- home
+.cache/ 0755
+.cache/harnessy/ 0755
+.cache/harnessy/sources/ 0755
+.cache/harnessy/sources/$KEY/ 0755
+.cache/harnessy/sources/$KEY/$COMMIT0/ 0755
+.cache/harnessy/sources/$KEY/$COMMIT0/.git/
+.cache/harnessy/sources/$KEY/$COMMIT0/skills/ 0755
+.cache/harnessy/sources/$KEY/$COMMIT0/skills/foo/ 0755
+.cache/harnessy/sources/$KEY/$COMMIT0/skills/foo/SKILL.md 0644
+  | Run ${CLAUDE_PLUGIN_ROOT}/skills/foo/run.sh.
+.cache/harnessy/sources/$KEY/$COMMIT0/skills/foo/run.sh 0755
+  | #!/bin/sh
+  | echo v1
+.cache/harnessy/sources/$KEY/$COMMIT1/ 0755
+.cache/harnessy/sources/$KEY/$COMMIT1/.git/
+.cache/harnessy/sources/$KEY/$COMMIT1/skills/ 0755
+.cache/harnessy/sources/$KEY/$COMMIT1/skills/foo/ 0755
+.cache/harnessy/sources/$KEY/$COMMIT1/skills/foo/SKILL.md 0644
+  | Run ${CLAUDE_PLUGIN_ROOT}/skills/foo/run.sh.
+.cache/harnessy/sources/$KEY/$COMMIT1/skills/foo/run.sh 0755
+  | #!/bin/sh
+  | echo v2
+.claude-test/ 0755
+.claude-test/skills/ 0755
+.claude-test/skills/foo/ 0755
+.claude-test/skills/foo/SKILL.md 0644
+  | Run $HOME/.cache/harnessy/sources/$KEY/$COMMIT1/skills/foo/run.sh.
+.claude-test/skills/foo/run.sh 0755
+  | #!/bin/sh
+  | echo v2
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
+.local/state/harnessy/records/ 0755
+.local/state/harnessy/records/claude-test.json 0600
+  | {
+  |   "dir": "$HOME/.claude-test",
+  |   "files": [
+  |     {
+  |       "path": "skills/foo/SKILL.md",
+  |       "hash": "sha256:35185775947ed0941b761d53d95c85a23fdadec43405d938cbacc972fa669028"
+  |     },
+  |     {
+  |       "path": "skills/foo/run.sh",
+  |       "hash": "sha256:268005d39f7e216d686f4e63ed1e4b4a1b6a06552b5ca4d1a17e1a176e3ce249"
+  |     }
+  |   ],
+  |   "copyDirs": [
+  |     "skills/foo"
+  |   ]
+  | }
+other-config/ 0755
+other-config/catalog/ 0755
+other-config/catalog/sources.yaml 0644
+  | sources:
+  | - repo: file://$REPO
+  |   ref: $COMMIT1
+  |   paths:
+  |   - path: skills/foo
+other-config/harnesses/ 0755
+other-config/harnesses/claude-test.yaml 0644
+  | runtime: claude
+  | dir: ~/.claude-test
+  | skills: [foo]
+other-config/harnessy.lock 0644
+  | sources:
+  | - repo: file://$REPO
+  |   ref: $COMMIT1
+  |   commit: $COMMIT1
+  |   paths:
+  |     skills/foo: sha256:a61c2405e6850ed007f5324684e03624a44ed22be8f3733e1594686d2d9b2731

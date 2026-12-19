@@ -1,0 +1,26 @@
+$ harnessy apply
+error: harness claude-test: $HOME/.claude-test/skills/foo holds files Harnessy doesn't own next to the skill's copy, so the link to $HOME/.cache/harnessy/sources/$KEY/$COMMIT0/skills/foo can't replace it
+--- home
+.cache/ 0755
+.cache/harnessy/ 0755
+.cache/harnessy/sources/ 0755
+.cache/harnessy/sources/$KEY/ 0755
+.cache/harnessy/sources/$KEY/$COMMIT0/ 0755
+.cache/harnessy/sources/$KEY/$COMMIT0/.git/
+.cache/harnessy/sources/$KEY/$COMMIT0/skills/ 0755
+.cache/harnessy/sources/$KEY/$COMMIT0/skills/foo/ 0755
+.cache/harnessy/sources/$KEY/$COMMIT0/skills/foo/SKILL.md 0644
+  | foo
+.claude-test/ 0755
+.claude-test/skills/ 0755
+.claude-test/skills/foo/ 0755
+.claude-test/skills/foo/SKILL.md 0644
+  | foo
+.claude-test/skills/foo/mine.md 0644
+  | mine
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
+.local/state/harnessy/records/ 0755
+.local/state/harnessy/records/claude-test.json 0644
+  | {"dir": "$HOME/.claude-test", "copyDirs": ["skills/foo"], "files": [{"path": "skills/foo/SKILL.md", "hash": "sha256:b5bb9d8014a0f9b1d61e21e796d78dccdf1352f23cd32812f4850b878ae4944c"}]}

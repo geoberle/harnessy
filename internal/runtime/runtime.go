@@ -33,6 +33,9 @@
 //     (packages/core/src/config/variable.ts).
 //
 // An http server's bearer token is passed only as such an env reference.
+//
+// A source skill that uses ${CLAUDE_PLUGIN_ROOT} is copied into the skills
+// dir with the variable rewritten, instead of linked.
 package runtime
 
 import (
@@ -83,12 +86,28 @@ type Entry struct {
 	Value any
 }
 
+// RewrittenSkill is a skill copied with ${CLAUDE_PLUGIN_ROOT} rewritten.
+type RewrittenSkill struct {
+	Skill string
+	// PluginRoot is what the variable is rewritten to.
+	PluginRoot string
+}
+
 // State is the native state a harness should have.
 type State struct {
 	// Links are sorted by path.
 	Links []Link
 	// Files are sorted by path.
 	Files []File
+	// CopyDirs hold the copies of rewritten skills, sorted; each is
+	// removed once it no longer is one and holds nothing else.
+	CopyDirs []string
+	// Rewritten is sorted by skill.
+	Rewritten []RewrittenSkill
+	// Pending holds the skill dir paths of source skills the cache does
+	// not hold yet, sorted: whether they are linked or copied is known only
+	// once apply fetched them.
+	Pending []string
 	// Dropped is sorted by agent.
 	Dropped []DroppedFields
 	// Entries are sorted by path, then key.
@@ -130,7 +149,20 @@ func Desired(harness config.Harness, catalog config.Catalog) (State, error) {
 	}
 	var state State
 	for _, skill := range harness.Skills {
-		state.Links = append(state.Links, Link{Path: filepath.Join(skillsDir, skill), Target: catalog.Skills[skill]})
+		path := filepath.Join(skillsDir, skill)
+		sourceSkill, ok := catalog.SourceSkills[skill]
+		switch {
+		case ok && !sourceSkill.Fetched:
+			state.Pending = append(state.Pending, path)
+		case len(sourceSkill.PluginRoot) > 0:
+			for _, file := range sourceSkill.Files {
+				state.Files = append(state.Files, File{Path: filepath.Join(path, filepath.FromSlash(file.Path)), Content: file.Content, Mode: file.Mode})
+			}
+			state.CopyDirs = append(state.CopyDirs, path)
+			state.Rewritten = append(state.Rewritten, RewrittenSkill{Skill: skill, PluginRoot: sourceSkill.PluginRoot})
+		default:
+			state.Links = append(state.Links, Link{Path: path, Target: catalog.Skills[skill]})
+		}
 	}
 	for _, name := range harness.Agents {
 		agent := catalog.Agents[name]
@@ -149,6 +181,9 @@ func Desired(harness config.Harness, catalog config.Catalog) (State, error) {
 	}
 	sort.Slice(state.Links, func(i, j int) bool { return state.Links[i].Path < state.Links[j].Path })
 	sort.Slice(state.Files, func(i, j int) bool { return state.Files[i].Path < state.Files[j].Path })
+	sort.Strings(state.CopyDirs)
+	sort.Slice(state.Rewritten, func(i, j int) bool { return state.Rewritten[i].Skill < state.Rewritten[j].Skill })
+	sort.Strings(state.Pending)
 	sort.Slice(state.Dropped, func(i, j int) bool { return state.Dropped[i].Agent < state.Dropped[j].Agent })
 	for _, name := range harness.MCP {
 		state.Entries = append(state.Entries, mcpEntry(name, catalog.MCP[name]))

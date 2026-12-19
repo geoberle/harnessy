@@ -63,8 +63,9 @@ func (s *sandbox) configure(config map[string]string) {
 // upstream creates a git repo with one commit per entry, each holding
 // exactly the given files and links (values starting with "-> "), with a
 // fixed author, committer and date so that commit SHAs are stable. tags
-// maps an annotated tag's name to a commit index.
-func (s *sandbox) upstream(commits []map[string]string, tags map[string]int) {
+// maps an annotated tag's name to a commit index. The files listed in
+// executables are executable in every commit that holds them.
+func (s *sandbox) upstream(commits []map[string]string, tags map[string]int, executables []string) {
 	s.t.Helper()
 	s.repo = s.t.TempDir()
 	s.git("init", "-q", "-b", "main")
@@ -92,6 +93,14 @@ func (s *sandbox) upstream(commits []map[string]string, tags map[string]int) {
 				s.t.Fatal(err)
 			}
 			if err := os.Symlink(target, path); err != nil {
+				s.t.Fatal(err)
+			}
+		}
+		for _, path := range executables {
+			if _, ok := files[path]; !ok {
+				continue
+			}
+			if err := os.Chmod(filepath.Join(s.repo, path), 0755); err != nil {
 				s.t.Fatal(err)
 			}
 		}
@@ -219,7 +228,9 @@ func (s *sandbox) normalize(text string) string {
 
 // tree lists every entry below the home dir: dirs and files with their
 // mode, symlinks with their target, and the content of each file. A .git
-// dir is listed without its content.
+// dir is listed without its content. The content hash of a file that holds
+// sandbox values is replaced by the hash of its content with placeholders,
+// so a rollout record listing it stays stable.
 func (s *sandbox) tree() string {
 	s.t.Helper()
 	return s.treeOf(s.home)
@@ -229,6 +240,7 @@ func (s *sandbox) tree() string {
 func (s *sandbox) treeOf(root string) string {
 	s.t.Helper()
 	var out strings.Builder
+	var hashes []string
 	err := filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
 		if err != nil || path == root {
 			return err
@@ -258,6 +270,10 @@ func (s *sandbox) treeOf(root string) string {
 			if err != nil {
 				return err
 			}
+			if normalized := s.normalize(string(content)); normalized != string(content) {
+				raw, placeheld := sha256.Sum256(content), sha256.Sum256([]byte(normalized))
+				hashes = append(hashes, "sha256:"+hex.EncodeToString(raw[:]), "sha256:"+hex.EncodeToString(placeheld[:]))
+			}
 			fmt.Fprintf(&out, "%s %04o\n", rel, info.Mode().Perm())
 			for _, line := range strings.SplitAfter(strings.TrimSuffix(string(content), "\n"), "\n") {
 				fmt.Fprintf(&out, "  | %s", strings.TrimSuffix(line, "\n")+"\n")
@@ -268,7 +284,7 @@ func (s *sandbox) treeOf(root string) string {
 	if err != nil {
 		s.t.Fatal(err)
 	}
-	return s.normalize(out.String())
+	return s.normalize(strings.NewReplacer(hashes...).Replace(out.String()))
 }
 
 // snapshot records every entry below root byte for byte, with its mode,

@@ -1,0 +1,49 @@
+$ harnessy apply
+harness claude-test: runtime claude, dir $HOME/.claude-test
+  forget link skills/foo -> $HOME/.cache/harnessy/sources/$KEY/old/skills/foo
+  create file skills/foo/SKILL.md
+  adopt file skills/foo/ref/notes.md
+  skill foo is a copy with ${CLAUDE_PLUGIN_ROOT} rewritten to $HOME/.cache/harnessy/sources/$KEY/$COMMIT0
+--- home
+.cache/ 0755
+.cache/harnessy/ 0755
+.cache/harnessy/sources/ 0755
+.cache/harnessy/sources/$KEY/ 0755
+.cache/harnessy/sources/$KEY/$COMMIT0/ 0755
+.cache/harnessy/sources/$KEY/$COMMIT0/.git/
+.cache/harnessy/sources/$KEY/$COMMIT0/skills/ 0755
+.cache/harnessy/sources/$KEY/$COMMIT0/skills/foo/ 0755
+.cache/harnessy/sources/$KEY/$COMMIT0/skills/foo/SKILL.md 0644
+  | Read ${CLAUDE_PLUGIN_ROOT}/skills/foo/ref/notes.md.
+.cache/harnessy/sources/$KEY/$COMMIT0/skills/foo/ref/ 0755
+.cache/harnessy/sources/$KEY/$COMMIT0/skills/foo/ref/notes.md 0644
+  | notes
+.claude-test/ 0755
+.claude-test/skills/ 0755
+.claude-test/skills/foo/ 0755
+.claude-test/skills/foo/SKILL.md 0644
+  | Read $HOME/.cache/harnessy/sources/$KEY/$COMMIT0/skills/foo/ref/notes.md.
+.claude-test/skills/foo/ref/ 0755
+.claude-test/skills/foo/ref/notes.md 0644
+  | notes
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
+.local/state/harnessy/records/ 0755
+.local/state/harnessy/records/claude-test.json 0600
+  | {
+  |   "dir": "$HOME/.claude-test",
+  |   "files": [
+  |     {
+  |       "path": "skills/foo/SKILL.md",
+  |       "hash": "sha256:18b07dcd02907cca5eff5aa913e5988fc67ba61814c617e32e651e0051ec7f8d"
+  |     },
+  |     {
+  |       "path": "skills/foo/ref/notes.md",
+  |       "hash": "sha256:444e0fffbd825e9610ff5b199485707a0c895339ae80c15cc8a8aee41b106fda"
+  |     }
+  |   ],
+  |   "copyDirs": [
+  |     "skills/foo"
+  |   ]
+  | }

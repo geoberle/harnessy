@@ -1,0 +1,6 @@
+$ harnessy plan
+source file://$REPO not fetched: its skills' references are checked by apply
+harness claude-test: runtime claude, dir $HOME/.claude-test
+  create dir
+  pending fetch skills/foo
+--- home

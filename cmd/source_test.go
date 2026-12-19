@@ -18,8 +18,10 @@ func TestSources(t *testing.T) {
 		// commit index.
 		upstream []map[string]string
 		tags     map[string]int
-		config   map[string]string
-		home     map[string]string
+		// executables are upstream files with the execute bits set.
+		executables []string
+		config      map[string]string
+		home        map[string]string
 		// env overrides environment variables; placeholders are expanded.
 		env      map[string]string
 		commands [][]string
@@ -39,7 +41,7 @@ func TestSources(t *testing.T) {
 			commands: [][]string{{"apply"}},
 		},
 		{
-			name: "plan lists source skill links and fetches nothing",
+			name: "plan with a cold cache lists source skills as pending fetch and fetches nothing",
 			upstream: []map[string]string{{
 				"skills/foo/SKILL.md": "foo\n",
 				"skills/bar/SKILL.md": "bar\n",
@@ -256,10 +258,305 @@ func TestSources(t *testing.T) {
 			},
 			commands: [][]string{{"apply"}, {"plan"}},
 		},
+		{
+			name: "apply copies a skill that uses CLAUDE_PLUGIN_ROOT with the variable rewritten to its plugin root",
+			upstream: []map[string]string{{
+				"plugins/ci/.claude-plugin/plugin.json": "{\"name\": \"ci\"}\n",
+				"plugins/ci/skills/analyze/SKILL.md":    "Take a snapshot with ${CLAUDE_PLUGIN_ROOT}/skills/snapshot/snap.sh, then run ${CLAUDE_PLUGIN_ROOT}/skills/analyze/run.sh.\n",
+				"plugins/ci/skills/analyze/run.sh":      "#!/bin/sh\nexec \"${CLAUDE_PLUGIN_ROOT}/skills/snapshot/snap.sh\" \"$@\"\n",
+				"plugins/ci/skills/analyze/logo.bin":    "\xff\xfe${CLAUDE_PLUGIN_ROOT}\n",
+				"plugins/ci/skills/snapshot/SKILL.md":   "Run snap.sh.\n",
+				"plugins/ci/skills/snapshot/snap.sh":    "#!/bin/sh\necho snapshot\n",
+			}},
+			executables: []string{"plugins/ci/skills/analyze/run.sh", "plugins/ci/skills/snapshot/snap.sh"},
+			config: map[string]string{
+				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nskills: [analyze, snapshot]\n",
+				"catalog/sources.yaml":       "sources:\n- repo: file://$REPO\n  ref: $COMMIT0\n  paths:\n  - path: plugins/ci/skills/analyze\n  - path: plugins/ci/skills/snapshot\n",
+				"harnessy.lock":              "sources:\n- repo: file://$REPO\n  ref: $COMMIT0\n  commit: $COMMIT0\n  paths:\n    plugins/ci/skills/analyze: sha256:ac2ae92c9be69abfe5dfc346cd8621bdd14e2d14eaa0d108e3e07c8e3610296c\n    plugins/ci/skills/snapshot: sha256:044ec1d9f0c78e4f491fc1f089581ed7f872347dcd3bc4a55bc482d3f5fc84b9\n",
+			},
+			commands: [][]string{{"apply"}, {"check"}, {"plan"}},
+		},
+		{
+			name: "apply copies a rewritten skill into a codex harness",
+			upstream: []map[string]string{{
+				"plugins/ci/.claude-plugin/plugin.json": "{\"name\": \"ci\"}\n",
+				"plugins/ci/skills/analyze/SKILL.md":    "Take a snapshot with ${CLAUDE_PLUGIN_ROOT}/skills/snapshot/snap.sh, then run ${CLAUDE_PLUGIN_ROOT}/skills/analyze/run.sh.\n",
+				"plugins/ci/skills/analyze/run.sh":      "#!/bin/sh\nexec \"${CLAUDE_PLUGIN_ROOT}/skills/snapshot/snap.sh\" \"$@\"\n",
+				"plugins/ci/skills/analyze/logo.bin":    "\xff\xfe${CLAUDE_PLUGIN_ROOT}\n",
+				"plugins/ci/skills/snapshot/SKILL.md":   "Run snap.sh.\n",
+				"plugins/ci/skills/snapshot/snap.sh":    "#!/bin/sh\necho snapshot\n",
+			}},
+			executables: []string{"plugins/ci/skills/analyze/run.sh", "plugins/ci/skills/snapshot/snap.sh"},
+			config: map[string]string{
+				"harnesses/codex-test.yaml": "runtime: codex\ndir: ~/.codex-test\nskills: [analyze, snapshot]\n",
+				"catalog/sources.yaml":      "sources:\n- repo: file://$REPO\n  ref: $COMMIT0\n  paths:\n  - path: plugins/ci/skills/analyze\n  - path: plugins/ci/skills/snapshot\n",
+				"harnessy.lock":             "sources:\n- repo: file://$REPO\n  ref: $COMMIT0\n  commit: $COMMIT0\n  paths:\n    plugins/ci/skills/analyze: sha256:ac2ae92c9be69abfe5dfc346cd8621bdd14e2d14eaa0d108e3e07c8e3610296c\n    plugins/ci/skills/snapshot: sha256:044ec1d9f0c78e4f491fc1f089581ed7f872347dcd3bc4a55bc482d3f5fc84b9\n",
+			},
+			commands: [][]string{{"apply"}},
+		},
+		{
+			name: "apply copies a rewritten skill into an opencode harness",
+			upstream: []map[string]string{{
+				"plugins/ci/.claude-plugin/plugin.json": "{\"name\": \"ci\"}\n",
+				"plugins/ci/skills/analyze/SKILL.md":    "Take a snapshot with ${CLAUDE_PLUGIN_ROOT}/skills/snapshot/snap.sh, then run ${CLAUDE_PLUGIN_ROOT}/skills/analyze/run.sh.\n",
+				"plugins/ci/skills/analyze/run.sh":      "#!/bin/sh\nexec \"${CLAUDE_PLUGIN_ROOT}/skills/snapshot/snap.sh\" \"$@\"\n",
+				"plugins/ci/skills/analyze/logo.bin":    "\xff\xfe${CLAUDE_PLUGIN_ROOT}\n",
+				"plugins/ci/skills/snapshot/SKILL.md":   "Run snap.sh.\n",
+				"plugins/ci/skills/snapshot/snap.sh":    "#!/bin/sh\necho snapshot\n",
+			}},
+			executables: []string{"plugins/ci/skills/analyze/run.sh", "plugins/ci/skills/snapshot/snap.sh"},
+			config: map[string]string{
+				"harnesses/opencode-test.yaml": "runtime: opencode\ndir: ~/.opencode-test\nskills: [analyze, snapshot]\n",
+				"catalog/sources.yaml":         "sources:\n- repo: file://$REPO\n  ref: $COMMIT0\n  paths:\n  - path: plugins/ci/skills/analyze\n  - path: plugins/ci/skills/snapshot\n",
+				"harnessy.lock":                "sources:\n- repo: file://$REPO\n  ref: $COMMIT0\n  commit: $COMMIT0\n  paths:\n    plugins/ci/skills/analyze: sha256:ac2ae92c9be69abfe5dfc346cd8621bdd14e2d14eaa0d108e3e07c8e3610296c\n    plugins/ci/skills/snapshot: sha256:044ec1d9f0c78e4f491fc1f089581ed7f872347dcd3bc4a55bc482d3f5fc84b9\n",
+			},
+			commands: [][]string{{"apply"}},
+		},
+		{
+			name: "check and plan with a cold cache leave the references to apply",
+			upstream: []map[string]string{{
+				"plugins/ci/.claude-plugin/plugin.json": "{\"name\": \"ci\"}\n",
+				"plugins/ci/skills/analyze/SKILL.md":    "Take a snapshot with ${CLAUDE_PLUGIN_ROOT}/skills/snapshot/snap.sh, then run ${CLAUDE_PLUGIN_ROOT}/skills/analyze/run.sh.\n",
+				"plugins/ci/skills/analyze/run.sh":      "#!/bin/sh\nexec \"${CLAUDE_PLUGIN_ROOT}/skills/snapshot/snap.sh\" \"$@\"\n",
+				"plugins/ci/skills/analyze/logo.bin":    "\xff\xfe${CLAUDE_PLUGIN_ROOT}\n",
+				"plugins/ci/skills/snapshot/SKILL.md":   "Run snap.sh.\n",
+				"plugins/ci/skills/snapshot/snap.sh":    "#!/bin/sh\necho snapshot\n",
+			}},
+			executables: []string{"plugins/ci/skills/analyze/run.sh", "plugins/ci/skills/snapshot/snap.sh"},
+			config: map[string]string{
+				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nskills: [analyze, snapshot]\n",
+				"catalog/sources.yaml":       "sources:\n- repo: file://$REPO\n  ref: $COMMIT0\n  paths:\n  - path: plugins/ci/skills/analyze\n  - path: plugins/ci/skills/snapshot\n",
+				"harnessy.lock":              "sources:\n- repo: file://$REPO\n  ref: $COMMIT0\n  commit: $COMMIT0\n  paths:\n    plugins/ci/skills/analyze: sha256:ac2ae92c9be69abfe5dfc346cd8621bdd14e2d14eaa0d108e3e07c8e3610296c\n    plugins/ci/skills/snapshot: sha256:044ec1d9f0c78e4f491fc1f089581ed7f872347dcd3bc4a55bc482d3f5fc84b9\n",
+			},
+			commands: [][]string{{"check"}, {"plan"}},
+		},
+		{
+			name: "reference to an undeclared sibling skill fails apply before anything is written and then check",
+			upstream: []map[string]string{{
+				"plugins/ci/.claude-plugin/plugin.json": "{\"name\": \"ci\"}\n",
+				"plugins/ci/skills/analyze/SKILL.md":    "Take a snapshot with ${CLAUDE_PLUGIN_ROOT}/skills/snapshot/snap.sh, then run ${CLAUDE_PLUGIN_ROOT}/skills/analyze/run.sh.\n",
+				"plugins/ci/skills/analyze/run.sh":      "#!/bin/sh\nexec \"${CLAUDE_PLUGIN_ROOT}/skills/snapshot/snap.sh\" \"$@\"\n",
+				"plugins/ci/skills/analyze/logo.bin":    "\xff\xfe${CLAUDE_PLUGIN_ROOT}\n",
+				"plugins/ci/skills/snapshot/SKILL.md":   "Run snap.sh.\n",
+				"plugins/ci/skills/snapshot/snap.sh":    "#!/bin/sh\necho snapshot\n",
+			}},
+			executables: []string{"plugins/ci/skills/analyze/run.sh", "plugins/ci/skills/snapshot/snap.sh"},
+			config: map[string]string{
+				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nskills: [analyze]\n",
+				"catalog/sources.yaml":       "sources:\n- repo: file://$REPO\n  ref: $COMMIT0\n  paths:\n  - path: plugins/ci/skills/analyze\n",
+				"harnessy.lock":              "sources:\n- repo: file://$REPO\n  ref: $COMMIT0\n  commit: $COMMIT0\n  paths:\n    plugins/ci/skills/analyze: sha256:ac2ae92c9be69abfe5dfc346cd8621bdd14e2d14eaa0d108e3e07c8e3610296c\n",
+			},
+			commands: [][]string{{"apply"}, {"check"}},
+		},
+		{
+			name: "reference outside the skills dir of the plugin fails apply",
+			upstream: []map[string]string{{
+				"plugins/ci/skills/foo/SKILL.md": "Run ${CLAUDE_PLUGIN_ROOT}/scripts/foo.sh.\n",
+				"plugins/ci/scripts/foo.sh":      "#!/bin/sh\n",
+			}},
+			config: map[string]string{
+				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nskills: [foo]\n",
+				"catalog/sources.yaml":       "sources:\n- repo: file://$REPO\n  ref: $COMMIT0\n  paths:\n  - path: plugins/ci/skills/foo\n",
+				"harnessy.lock":              "sources:\n- repo: file://$REPO\n  ref: $COMMIT0\n  commit: $COMMIT0\n  paths:\n    plugins/ci/skills/foo: sha256:7b096af3749d852629672c8fc1a2347237b637fd04a90791e413c43a7a055d61\n",
+			},
+			commands: [][]string{{"apply"}},
+		},
+		{
+			name: "skill outside a skills dir that uses CLAUDE_PLUGIN_ROOT fails apply",
+			upstream: []map[string]string{{
+				"tools/foo/SKILL.md": "Run ${CLAUDE_PLUGIN_ROOT}/skills/foo/run.sh.\n",
+			}},
+			config: map[string]string{
+				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nskills: [foo]\n",
+				"catalog/sources.yaml":       "sources:\n- repo: file://$REPO\n  ref: $COMMIT0\n  paths:\n  - path: tools/foo\n",
+				"harnessy.lock":              "sources:\n- repo: file://$REPO\n  ref: $COMMIT0\n  commit: $COMMIT0\n  paths:\n    tools/foo: sha256:d54c048b88a02bbc6671ee59115e93e39620f931336802f9509b208bfedd3285\n",
+			},
+			commands: [][]string{{"apply"}},
+		},
+		{
+			name: "symlink in a skill that uses CLAUDE_PLUGIN_ROOT fails apply",
+			upstream: []map[string]string{{
+				"skills/foo/SKILL.md": "Run ${CLAUDE_PLUGIN_ROOT}/skills/foo/run.sh.\n",
+				"skills/foo/run.sh":   "-> SKILL.md",
+			}},
+			config: map[string]string{
+				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nskills: [foo]\n",
+				"catalog/sources.yaml":       "sources:\n- repo: file://$REPO\n  ref: $COMMIT0\n  paths:\n  - path: skills/foo\n",
+				"harnessy.lock":              "sources:\n- repo: file://$REPO\n  ref: $COMMIT0\n  commit: $COMMIT0\n  paths:\n    skills/foo: sha256:8cec6e853d083d59854fa22dcb704d7a125531a5e20d2dd7cc7371edb9c4a56d\n",
+			},
+			commands: [][]string{{"apply"}},
+		},
+		{
+			// The other config dir pins the next commit for the same harness,
+			// as an update of the lock would.
+			name: "new source commit refreshes the copies of a skill in the skills dir at the repo root",
+			upstream: []map[string]string{
+				{"skills/foo/SKILL.md": "Run ${CLAUDE_PLUGIN_ROOT}/skills/foo/run.sh.\n", "skills/foo/run.sh": "#!/bin/sh\necho v1\n"},
+				{"skills/foo/SKILL.md": "Run ${CLAUDE_PLUGIN_ROOT}/skills/foo/run.sh.\n", "skills/foo/run.sh": "#!/bin/sh\necho v2\n"},
+			},
+			executables: []string{"skills/foo/run.sh"},
+			config: map[string]string{
+				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nskills: [foo]\n",
+				"catalog/sources.yaml":       "sources:\n- repo: file://$REPO\n  ref: $COMMIT0\n  paths:\n  - path: skills/foo\n",
+				"harnessy.lock":              "sources:\n- repo: file://$REPO\n  ref: $COMMIT0\n  commit: $COMMIT0\n  paths:\n    skills/foo: sha256:c926b6a36442cb3a90339e45c9044f59e37fa2b4823d41dfe22537a94753f22b\n",
+			},
+			home: map[string]string{
+				"other-config/harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nskills: [foo]\n",
+				"other-config/catalog/sources.yaml":       "sources:\n- repo: file://$REPO\n  ref: $COMMIT1\n  paths:\n  - path: skills/foo\n",
+				"other-config/harnessy.lock":              "sources:\n- repo: file://$REPO\n  ref: $COMMIT1\n  commit: $COMMIT1\n  paths:\n    skills/foo: sha256:a61c2405e6850ed007f5324684e03624a44ed22be8f3733e1594686d2d9b2731\n",
+			},
+			commands: [][]string{{"apply"}, {"apply", "--config", "$HOME/other-config"}},
+		},
+		{
+			name: "link becomes a copy once the skill uses CLAUDE_PLUGIN_ROOT and a link again once it no longer does",
+			upstream: []map[string]string{
+				{"skills/foo/SKILL.md": "foo\n"},
+				{"skills/foo/SKILL.md": "Read ${CLAUDE_PLUGIN_ROOT}/skills/foo/ref/notes.md.\n", "skills/foo/ref/notes.md": "notes\n"},
+			},
+			config: map[string]string{
+				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nskills: [foo]\n",
+				"catalog/sources.yaml":       "sources:\n- repo: file://$REPO\n  ref: $COMMIT0\n  paths:\n  - path: skills/foo\n",
+				"harnessy.lock":              "sources:\n- repo: file://$REPO\n  ref: $COMMIT0\n  commit: $COMMIT0\n  paths:\n    skills/foo: sha256:56e01dff5a10bcbb82b5792c6a707e9410b40f6a5953e476681b3693ec0553c7\n",
+			},
+			home: map[string]string{
+				"other-config/harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nskills: [foo]\n",
+				"other-config/catalog/sources.yaml":       "sources:\n- repo: file://$REPO\n  ref: $COMMIT1\n  paths:\n  - path: skills/foo\n",
+				"other-config/harnessy.lock":              "sources:\n- repo: file://$REPO\n  ref: $COMMIT1\n  commit: $COMMIT1\n  paths:\n    skills/foo: sha256:9660f5617ef8ca3fe87cdd20dde3053a9adec5dea2c51505431ab0917f946244\n",
+			},
+			commands: [][]string{{"apply"}, {"apply", "--config", "$HOME/other-config"}, {"apply", "-v", "1"}},
+		},
+		{
+			name: "dropping a rewritten skill removes its copy and dir",
+			upstream: []map[string]string{
+				{"skills/foo/SKILL.md": "Read ${CLAUDE_PLUGIN_ROOT}/skills/foo/ref/notes.md.\n", "skills/foo/ref/notes.md": "notes\n"},
+			},
+			config: map[string]string{
+				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nskills: [foo]\n",
+				"catalog/sources.yaml":       "sources:\n- repo: file://$REPO\n  ref: $COMMIT0\n  paths:\n  - path: skills/foo\n",
+				"harnessy.lock":              "sources:\n- repo: file://$REPO\n  ref: $COMMIT0\n  commit: $COMMIT0\n  paths:\n    skills/foo: sha256:9660f5617ef8ca3fe87cdd20dde3053a9adec5dea2c51505431ab0917f946244\n",
+			},
+			home: map[string]string{
+				"other-config/harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\n",
+			},
+			commands: [][]string{{"apply"}, {"apply", "--config", "$HOME/other-config"}},
+		},
+		{
+			name: "teardown removes the copy of a rewritten skill and its dir",
+			upstream: []map[string]string{
+				{"skills/foo/SKILL.md": "Read ${CLAUDE_PLUGIN_ROOT}/skills/foo/ref/notes.md.\n", "skills/foo/ref/notes.md": "notes\n"},
+			},
+			config: map[string]string{
+				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nskills: [foo]\n",
+				"catalog/sources.yaml":       "sources:\n- repo: file://$REPO\n  ref: $COMMIT0\n  paths:\n  - path: skills/foo\n",
+				"harnessy.lock":              "sources:\n- repo: file://$REPO\n  ref: $COMMIT0\n  commit: $COMMIT0\n  paths:\n    skills/foo: sha256:9660f5617ef8ca3fe87cdd20dde3053a9adec5dea2c51505431ab0917f946244\n",
+			},
+			home: map[string]string{
+				"other-config/catalog/bundles.yaml": "",
+			},
+			commands: [][]string{{"apply"}, {"apply", "--config", "$HOME/other-config", "--allow-teardown"}},
+		},
+		{
+			name: "copy edited since the last rollout stops apply",
+			upstream: []map[string]string{
+				{"skills/foo/SKILL.md": "Read ${CLAUDE_PLUGIN_ROOT}/skills/foo/ref/notes.md.\n", "skills/foo/ref/notes.md": "notes\n"},
+			},
+			config: map[string]string{
+				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nskills: [foo]\n",
+				"catalog/sources.yaml":       "sources:\n- repo: file://$REPO\n  ref: $COMMIT0\n  paths:\n  - path: skills/foo\n",
+				"harnessy.lock":              "sources:\n- repo: file://$REPO\n  ref: $COMMIT0\n  commit: $COMMIT0\n  paths:\n    skills/foo: sha256:9660f5617ef8ca3fe87cdd20dde3053a9adec5dea2c51505431ab0917f946244\n",
+			},
+			home: map[string]string{
+				".claude-test/skills/foo/SKILL.md":               "edited\n",
+				".claude-test/skills/foo/ref/notes.md":           "notes\n",
+				".local/state/harnessy/records/claude-test.json": `{"dir": "$HOME/.claude-test", "copyDirs": ["skills/foo"], "files": [{"path": "skills/foo/SKILL.md", "hash": "sha256:0000000000000000000000000000000000000000000000000000000000000000"}, {"path": "skills/foo/ref/notes.md", "hash": "sha256:444e0fffbd825e9610ff5b199485707a0c895339ae80c15cc8a8aee41b106fda"}]}` + "\n",
+			},
+			commands: [][]string{{"apply"}},
+		},
+		{
+			name: "reference that climbs out of a skill dir fails apply",
+			upstream: []map[string]string{{
+				"skills/foo/SKILL.md": "Run ${CLAUDE_PLUGIN_ROOT}/skills/foo/../../scripts/foo.sh.\n",
+			}},
+			config: map[string]string{
+				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nskills: [foo]\n",
+				"catalog/sources.yaml":       "sources:\n- repo: file://$REPO\n  ref: $COMMIT0\n  paths:\n  - path: skills/foo\n",
+				"harnessy.lock":              "sources:\n- repo: file://$REPO\n  ref: $COMMIT0\n  commit: $COMMIT0\n  paths:\n    skills/foo: sha256:13eb9b8dc5aaa400a5ae66c73561b8d5d7af549453609f76434d791b4808029d\n",
+			},
+			commands: [][]string{{"apply"}},
+		},
+		{
+			// An earlier apply removed the link and wrote one of the files,
+			// then stopped before it stored the record.
+			name: "interrupted switch from link to copy completes on the next apply",
+			upstream: []map[string]string{
+				{"skills/foo/SKILL.md": "Read ${CLAUDE_PLUGIN_ROOT}/skills/foo/ref/notes.md.\n", "skills/foo/ref/notes.md": "notes\n"},
+			},
+			config: map[string]string{
+				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nskills: [foo]\n",
+				"catalog/sources.yaml":       "sources:\n- repo: file://$REPO\n  ref: $COMMIT0\n  paths:\n  - path: skills/foo\n",
+				"harnessy.lock":              "sources:\n- repo: file://$REPO\n  ref: $COMMIT0\n  commit: $COMMIT0\n  paths:\n    skills/foo: sha256:9660f5617ef8ca3fe87cdd20dde3053a9adec5dea2c51505431ab0917f946244\n",
+			},
+			home: map[string]string{
+				".claude-test/skills/foo/ref/notes.md":           "notes\n",
+				".local/state/harnessy/records/claude-test.json": `{"dir": "$HOME/.claude-test", "links": [{"path": "skills/foo", "target": "$HOME/.cache/harnessy/sources/$KEY/old/skills/foo"}]}` + "\n",
+			},
+			commands: [][]string{{"apply"}},
+		},
+		{
+			// An earlier apply removed the copy and created the link, then
+			// stopped before it stored the record.
+			name: "interrupted switch from copy to link completes on the next apply without touching the cache",
+			upstream: []map[string]string{
+				{"skills/foo/SKILL.md": "foo\n"},
+			},
+			config: map[string]string{
+				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nskills: [foo]\n",
+				"catalog/sources.yaml":       "sources:\n- repo: file://$REPO\n  ref: $COMMIT0\n  paths:\n  - path: skills/foo\n",
+				"harnessy.lock":              "sources:\n- repo: file://$REPO\n  ref: $COMMIT0\n  commit: $COMMIT0\n  paths:\n    skills/foo: sha256:56e01dff5a10bcbb82b5792c6a707e9410b40f6a5953e476681b3693ec0553c7\n",
+			},
+			home: map[string]string{
+				".claude-test/skills/foo":                        "-> $HOME/.cache/harnessy/sources/$KEY/$COMMIT0/skills/foo",
+				".local/state/harnessy/records/claude-test.json": `{"dir": "$HOME/.claude-test", "copyDirs": ["skills/foo"], "files": [{"path": "skills/foo/SKILL.md", "hash": "sha256:b5bb9d8014a0f9b1d61e21e796d78dccdf1352f23cd32812f4850b878ae4944c"}]}` + "\n",
+			},
+			commands: [][]string{{"apply"}},
+		},
+		{
+			name: "copy dir holding a file Harnessy doesn't own stops the switch back to a link",
+			upstream: []map[string]string{
+				{"skills/foo/SKILL.md": "foo\n"},
+			},
+			config: map[string]string{
+				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nskills: [foo]\n",
+				"catalog/sources.yaml":       "sources:\n- repo: file://$REPO\n  ref: $COMMIT0\n  paths:\n  - path: skills/foo\n",
+				"harnessy.lock":              "sources:\n- repo: file://$REPO\n  ref: $COMMIT0\n  commit: $COMMIT0\n  paths:\n    skills/foo: sha256:56e01dff5a10bcbb82b5792c6a707e9410b40f6a5953e476681b3693ec0553c7\n",
+			},
+			home: map[string]string{
+				".claude-test/skills/foo/SKILL.md":               "foo\n",
+				".claude-test/skills/foo/mine.md":                "mine\n",
+				".local/state/harnessy/records/claude-test.json": `{"dir": "$HOME/.claude-test", "copyDirs": ["skills/foo"], "files": [{"path": "skills/foo/SKILL.md", "hash": "sha256:b5bb9d8014a0f9b1d61e21e796d78dccdf1352f23cd32812f4850b878ae4944c"}]}` + "\n",
+			},
+			commands: [][]string{{"apply"}},
+		},
+		{
+			name: "copy is not written through a symlinked skill dir Harnessy doesn't own",
+			upstream: []map[string]string{
+				{"skills/foo/SKILL.md": "Read ${CLAUDE_PLUGIN_ROOT}/skills/foo/ref/notes.md.\n", "skills/foo/ref/notes.md": "notes\n"},
+			},
+			config: map[string]string{
+				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nskills: [foo]\n",
+				"catalog/sources.yaml":       "sources:\n- repo: file://$REPO\n  ref: $COMMIT0\n  paths:\n  - path: skills/foo\n",
+				"harnessy.lock":              "sources:\n- repo: file://$REPO\n  ref: $COMMIT0\n  commit: $COMMIT0\n  paths:\n    skills/foo: sha256:9660f5617ef8ca3fe87cdd20dde3053a9adec5dea2c51505431ab0917f946244\n",
+			},
+			home: map[string]string{
+				".claude-test/skills/foo": "-> $HOME/elsewhere",
+				"elsewhere/other.md":      "other\n",
+			},
+			commands: [][]string{{"apply"}},
+		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			s := newSandbox(t, nil)
-			s.upstream(tt.upstream, tt.tags)
+			s.upstream(tt.upstream, tt.tags, tt.executables)
 			s.configure(tt.config)
 			s.populate(tt.home)
 			for key, value := range tt.env {

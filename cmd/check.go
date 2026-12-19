@@ -27,10 +27,14 @@ func newCheckCommand() *cobra.Command {
 }
 
 // Check loads the config dir, which validates its catalog, lock and harness
-// files without fetching sources, and lists each valid harness.
+// files without fetching sources, and lists each valid harness. The skills
+// of a source the cache does not hold yet are checked by apply.
 func (o *ValidatedOptions) Check(out io.Writer) error {
 	cfg, err := config.Load(o.ConfigDir, o.Home, o.Store)
 	if err != nil {
+		return err
+	}
+	if err := printUnfetched(out, unfetchedSources(cfg.Catalog)); err != nil {
 		return err
 	}
 	for _, harness := range cfg.Harnesses {

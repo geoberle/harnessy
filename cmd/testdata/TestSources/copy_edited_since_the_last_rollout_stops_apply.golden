@@ -1,0 +1,30 @@
+$ harnessy apply
+error: harness claude-test: $HOME/.claude-test/skills/foo/SKILL.md changed since the last rollout
+--- home
+.cache/ 0755
+.cache/harnessy/ 0755
+.cache/harnessy/sources/ 0755
+.cache/harnessy/sources/$KEY/ 0755
+.cache/harnessy/sources/$KEY/$COMMIT0/ 0755
+.cache/harnessy/sources/$KEY/$COMMIT0/.git/
+.cache/harnessy/sources/$KEY/$COMMIT0/skills/ 0755
+.cache/harnessy/sources/$KEY/$COMMIT0/skills/foo/ 0755
+.cache/harnessy/sources/$KEY/$COMMIT0/skills/foo/SKILL.md 0644
+  | Read ${CLAUDE_PLUGIN_ROOT}/skills/foo/ref/notes.md.
+.cache/harnessy/sources/$KEY/$COMMIT0/skills/foo/ref/ 0755
+.cache/harnessy/sources/$KEY/$COMMIT0/skills/foo/ref/notes.md 0644
+  | notes
+.claude-test/ 0755
+.claude-test/skills/ 0755
+.claude-test/skills/foo/ 0755
+.claude-test/skills/foo/SKILL.md 0644
+  | edited
+.claude-test/skills/foo/ref/ 0755
+.claude-test/skills/foo/ref/notes.md 0644
+  | notes
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
+.local/state/harnessy/records/ 0755
+.local/state/harnessy/records/claude-test.json 0644
+  | {"dir": "$HOME/.claude-test", "copyDirs": ["skills/foo"], "files": [{"path": "skills/foo/SKILL.md", "hash": "sha256:0000000000000000000000000000000000000000000000000000000000000000"}, {"path": "skills/foo/ref/notes.md", "hash": "sha256:444e0fffbd825e9610ff5b199485707a0c895339ae80c15cc8a8aee41b106fda"}]}
