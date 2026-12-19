@@ -139,7 +139,7 @@ func TestCheck(t *testing.T) {
 			},
 		},
 		{
-			name: "bundle with mcp servers is rejected until mcp servers are supported",
+			name: "unknown bundle mcp member is rejected",
 			config: map[string]string{
 				"catalog/bundles.yaml": "base:\n  mcp: [github]\n",
 			},
@@ -260,6 +260,87 @@ func TestCheck(t *testing.T) {
 			name: "agent with invalid frontmatter is rejected",
 			config: map[string]string{
 				"catalog/agents/reviewer.md": "---\nname: reviewer\ndescription: [\n---\nYou review code.\n",
+			},
+		},
+		{
+			name: "mcp servers and their references pass",
+			config: map[string]string{
+				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nbundles: [base]\nmcp: [github]\n",
+				"catalog/bundles.yaml":       "base:\n  mcp: [github, local]\n",
+				"catalog/mcp.yaml":           "github:\n  type: http\n  url: https://api.example.com/mcp\n  bearerTokenEnv: GITHUB_TOKEN\nlocal:\n  type: stdio\n  command: local-mcp\n  args: [--verbose]\n  env:\n    LOG_LEVEL: debug\n",
+			},
+		},
+		{
+			name: "unknown mcp server reference is rejected",
+			config: map[string]string{
+				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nmcp: [github]\n",
+			},
+		},
+		{
+			name: "duplicate mcp server reference is rejected",
+			config: map[string]string{
+				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nmcp: [github, github]\n",
+				"catalog/mcp.yaml":           "github:\n  type: http\n  url: https://api.example.com/mcp\n",
+			},
+		},
+		{
+			name: "mcp server without a type is rejected",
+			config: map[string]string{
+				"catalog/mcp.yaml": "github:\n  url: https://api.example.com/mcp\n",
+			},
+		},
+		{
+			name: "mcp server of an unsupported type is rejected",
+			config: map[string]string{
+				"catalog/mcp.yaml": "github:\n  type: sse\n  url: https://api.example.com/mcp\n",
+			},
+		},
+		{
+			name: "http mcp server without a url is rejected",
+			config: map[string]string{
+				"catalog/mcp.yaml": "github:\n  type: http\n",
+			},
+		},
+		{
+			name: "http mcp server with a command is rejected",
+			config: map[string]string{
+				"catalog/mcp.yaml": "github:\n  type: http\n  url: https://api.example.com/mcp\n  command: github-mcp\n",
+			},
+		},
+		{
+			name: "http mcp server with a bearer token env that is not an env var name is rejected",
+			config: map[string]string{
+				"catalog/mcp.yaml": "github:\n  type: http\n  url: https://api.example.com/mcp\n  bearerTokenEnv: \"TOKEN}\"\n",
+			},
+		},
+		{
+			name: "stdio mcp server without a command is rejected",
+			config: map[string]string{
+				"catalog/mcp.yaml": "local:\n  type: stdio\n  args: [--verbose]\n",
+			},
+		},
+		{
+			name: "stdio mcp server with a url is rejected",
+			config: map[string]string{
+				"catalog/mcp.yaml": "local:\n  type: stdio\n  command: local-mcp\n  url: https://api.example.com/mcp\n",
+			},
+		},
+		{
+			name: "unknown mcp server field is rejected",
+			config: map[string]string{
+				"catalog/mcp.yaml": "github:\n  type: http\n  url: https://api.example.com/mcp\n  token: secret\n",
+			},
+		},
+		{
+			name: "mcp server without a name is rejected",
+			config: map[string]string{
+				"catalog/mcp.yaml": "\"\":\n  type: http\n  url: https://api.example.com/mcp\n",
+			},
+		},
+		{
+			name: "mcp file that is not a mapping is rejected",
+			config: map[string]string{
+				"catalog/mcp.yaml": "- github\n",
 			},
 		},
 		{

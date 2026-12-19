@@ -1,0 +1,6 @@
+$ harnessy apply
+error: harness claude-test: $HOME/.claude-test/.claude.json: mcpServers is not a map
+--- home
+.claude-test/ 0755
+.claude-test/.claude.json 0644
+  | {"mcpServers": []}

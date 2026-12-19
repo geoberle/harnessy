@@ -13,6 +13,7 @@ import (
 
 	"github.com/go-logr/logr"
 
+	"github.com/geoberle/harnessy/internal/native"
 	"github.com/geoberle/harnessy/internal/plan"
 )
 
@@ -75,6 +76,9 @@ func runHarness(logger logr.Logger, harness plan.Harness) error {
 			return err
 		}
 	}
+	if err := runEntries(logger, harness); err != nil {
+		return err
+	}
 	if harness.Teardown {
 		if err := os.Remove(harness.RecordPath); err != nil {
 			return err
@@ -83,6 +87,117 @@ func runHarness(logger logr.Logger, harness plan.Harness) error {
 		return nil
 	}
 	return writeRecord(logger, harness.RecordPath, harness.Record)
+}
+
+// runEntries performs the entry operations, one native file at a time: it
+// reads the file, sets or removes the owned entries, and writes the file
+// back with everything else in it kept. A file with nothing to set or
+// remove is not written.
+func runEntries(logger logr.Logger, harness plan.Harness) error {
+	var paths []string
+	byPath := map[string][]plan.EntryOp{}
+	for _, op := range harness.EntryOps {
+		dir := harness.Dir
+		if op.Kind == plan.Remove || op.Kind == plan.Forget {
+			dir = harness.RemoveDir()
+		}
+		path := filepath.Join(dir, op.Entry.Path)
+		if _, ok := byPath[path]; !ok {
+			paths = append(paths, path)
+		}
+		byPath[path] = append(byPath[path], op)
+	}
+	for _, path := range paths {
+		if err := runFileEntries(logger, path, byPath[path]); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func runFileEntries(logger logr.Logger, path string, ops []plan.EntryOp) error {
+	info, err := os.Lstat(path)
+	if err == nil && !info.Mode().IsRegular() {
+		return fmt.Errorf("%s exists and is not a regular file", path)
+	}
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	doc, err := native.Read(path)
+	if err != nil {
+		return err
+	}
+	changed := false
+	for _, op := range ops {
+		key := native.Path(op.Entry.Key)
+		// Check again that each entry is as planned, so nothing written
+		// since the plan is overwritten, removed or adopted.
+		current, ok, err := native.HashAt(doc, op.Entry.Key)
+		if err != nil {
+			return fmt.Errorf("%s: %w", path, err)
+		}
+		changedSincePlan := fmt.Errorf("%s: entry %s changed since the plan", path, key)
+		switch op.Kind {
+		case plan.Create:
+			if ok {
+				return changedSincePlan
+			}
+			if err := native.Set(doc, op.Entry.Key, op.Value); err != nil {
+				return fmt.Errorf("%s: %w", path, err)
+			}
+			changed = true
+			logger.V(1).Info("created entry", "path", path, "key", key)
+		case plan.Update:
+			if !ok || current != op.OwnedHash {
+				return changedSincePlan
+			}
+			if err := native.Set(doc, op.Entry.Key, op.Value); err != nil {
+				return fmt.Errorf("%s: %w", path, err)
+			}
+			changed = true
+			logger.V(1).Info("updated entry", "path", path, "key", key)
+		case plan.Adopt:
+			if !ok || current != op.Entry.Hash {
+				return changedSincePlan
+			}
+			logger.V(1).Info("adopted entry", "path", path, "key", key)
+		case plan.Remove:
+			if !ok {
+				// Already gone since the plan: nothing left to remove.
+				logger.V(1).Info("forgot entry", "path", path, "key", key)
+				continue
+			}
+			if current != op.Entry.Hash {
+				return changedSincePlan
+			}
+			native.Delete(doc, op.Entry.Key)
+			changed = true
+			logger.V(1).Info("removed entry", "path", path, "key", key)
+		case plan.Forget:
+			logger.V(1).Info("forgot entry", "path", path, "key", key)
+		default:
+			return fmt.Errorf("unknown operation %q", op.Kind)
+		}
+	}
+	if !changed {
+		return nil
+	}
+	data, err := native.Encode(path, doc)
+	if err != nil {
+		return err
+	}
+	// A native file may hold the runtime's credentials, so a new one is
+	// private; an existing one keeps its mode.
+	perm := fs.FileMode(0600)
+	if info, err := os.Stat(path); err == nil {
+		perm = info.Mode().Perm()
+	} else if !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
+		return err
+	}
+	return writeTemp(path, data, perm, func(tmp string) error { return os.Rename(tmp, path) })
 }
 
 // removeLink deletes an owned link after checking again that it still

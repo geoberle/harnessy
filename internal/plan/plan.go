@@ -16,6 +16,7 @@ import (
 	"strings"
 
 	"github.com/geoberle/harnessy/internal/config"
+	"github.com/geoberle/harnessy/internal/native"
 	"github.com/geoberle/harnessy/internal/runtime"
 )
 
@@ -40,27 +41,30 @@ type Harness struct {
 	FileOps     []FileOp
 	// Dropped reports the agent fields the runtime's conversion leaves out.
 	Dropped []runtime.DroppedFields
+	// EntryOps are the operations on entries in native files.
+	EntryOps []EntryOp
 	// RecordPath and Record are the rollout record to store once the
 	// rollout succeeded.
 	RecordPath string
 	Record     Record
 }
 
-// Kind is what an operation does to its link or file.
+// Kind is what an operation does to its link, file or entry.
 type Kind string
 
 const (
-	// Create makes a link or file that does not exist yet.
+	// Create makes a link, file or entry that does not exist yet.
 	Create Kind = "create"
-	// Update replaces the content of an owned file, or the target of an
-	// owned link, that is unchanged since the last rollout.
+	// Update replaces the content of an owned file, the target of an owned
+	// link, or the value of an owned entry, that is unchanged since the last
+	// rollout.
 	Update Kind = "update"
-	// Adopt takes an identical link or file Harnessy does not own into the
+	// Adopt takes an identical link, file or entry Harnessy does not own into the
 	// record.
 	Adopt Kind = "adopt"
-	// Remove deletes an owned link or file that is no longer declared.
+	// Remove deletes an owned link, file or entry that is no longer declared.
 	Remove Kind = "remove"
-	// Forget drops an owned link or file that is already gone from the
+	// Forget drops an owned link, file or entry that is already gone from the
 	// record.
 	Forget Kind = "forget"
 )
@@ -85,6 +89,19 @@ type FileOp struct {
 	// Hash is the content hash the file must still have on disk when
 	// update or remove acts on it.
 	Hash string
+}
+
+// EntryOp is one operation on an entry in a native file of a harness.
+type EntryOp struct {
+	Kind Kind
+	// Entry is the declared entry for create, update and adopt, and the
+	// owned one for remove and forget.
+	Entry EntryRecord
+	// Value is what create and update write.
+	Value any
+	// OwnedHash is the content hash the entry must still have when update
+	// acts on it.
+	OwnedHash string
 }
 
 // Make plans the rollout of every harness in cfg, keeping rollout records
@@ -129,6 +146,9 @@ func Make(cfg config.Config, stateDir string) (Plan, error) {
 			removing.FileOps = slices.DeleteFunc(removing.FileOps, func(op FileOp) bool {
 				return (op.Kind == Remove || op.Kind == Forget) && slices.Contains(other.Record.Files, FileRecord{Path: op.Path, Hash: op.Hash})
 			})
+			removing.EntryOps = slices.DeleteFunc(removing.EntryOps, func(op EntryOp) bool {
+				return (op.Kind == Remove || op.Kind == Forget) && slices.ContainsFunc(other.Record.Entries, func(entry EntryRecord) bool { return sameEntry(entry, op.Entry) })
+			})
 		}
 	}
 	return p, nil
@@ -153,11 +173,16 @@ func makeTeardown(name, recordPath string) (Harness, error) {
 	if err != nil {
 		return Harness{}, err
 	}
+	entryOps, err := entryRemovals(nativeDocs{}, record.Dir, record.Entries)
+	if err != nil {
+		return Harness{}, err
+	}
 	return Harness{
 		Harness:    config.Harness{Name: name, Dir: record.Dir},
 		Teardown:   true,
 		Ops:        ops,
 		FileOps:    fileOps,
+		EntryOps:   entryOps,
 		RecordPath: recordPath,
 	}, nil
 }
@@ -258,6 +283,9 @@ func makeHarness(harness config.Harness, catalog config.Catalog, stateDir string
 		}
 		planned.FileOps = append(planned.FileOps, fileOps...)
 	}
+	if err := planEntries(&planned, desired.Entries, record); err != nil {
+		return Harness{}, err
+	}
 	return planned, nil
 }
 
@@ -326,10 +354,128 @@ func fileRemovals(dir string, owned []FileRecord) ([]FileOp, error) {
 	return ops, nil
 }
 
+// planEntries plans the entries a harness declares in its native files,
+// and the removal of owned entries it no longer declares. An entry that is
+// there already must be identical, or owned and unchanged since the last
+// rollout; anything else is an error, since Harnessy would overwrite a
+// value it didn't write.
+func planEntries(planned *Harness, desired []runtime.Entry, record *Record) error {
+	docs := nativeDocs{}
+	var owned []EntryRecord
+	if record != nil && len(planned.PreviousDir) == 0 {
+		owned = record.Entries
+	}
+	for _, entry := range desired {
+		hash, err := native.Hash(entry.Value)
+		if err != nil {
+			return err
+		}
+		declared := EntryRecord{Path: entry.Path, Key: entry.Key, Hash: hash}
+		planned.Record.Entries = append(planned.Record.Entries, declared)
+		path := filepath.Join(planned.Dir, entry.Path)
+		current, ok, err := docs.hashAt(path, entry.Key)
+		if err != nil {
+			return err
+		}
+		i := slices.IndexFunc(owned, func(owned EntryRecord) bool { return sameKey(owned, declared) })
+		switch {
+		case !ok:
+			planned.EntryOps = append(planned.EntryOps, EntryOp{Kind: Create, Entry: declared, Value: entry.Value})
+		case current == hash:
+			if i < 0 || owned[i].Hash != hash {
+				planned.EntryOps = append(planned.EntryOps, EntryOp{Kind: Adopt, Entry: declared})
+			}
+		case i >= 0 && current == owned[i].Hash:
+			planned.EntryOps = append(planned.EntryOps, EntryOp{Kind: Update, Entry: declared, Value: entry.Value, OwnedHash: owned[i].Hash})
+		case i >= 0:
+			return fmt.Errorf("%s: entry %s changed since the last rollout", path, native.Path(entry.Key))
+		default:
+			return fmt.Errorf("%s: entry %s exists and differs from the declared one", path, native.Path(entry.Key))
+		}
+	}
+	if record == nil {
+		return nil
+	}
+	var undeclared []EntryRecord
+	for _, entry := range record.Entries {
+		if len(planned.PreviousDir) > 0 || !slices.ContainsFunc(planned.Record.Entries, func(declared EntryRecord) bool { return sameKey(declared, entry) }) {
+			undeclared = append(undeclared, entry)
+		}
+	}
+	ops, err := entryRemovals(docs, record.Dir, undeclared)
+	if err != nil {
+		return err
+	}
+	planned.EntryOps = append(planned.EntryOps, ops...)
+	return nil
+}
+
+// entryRemovals plans removing the owned entries from the native files in
+// dir: remove for those still there, forget for those already gone. An
+// owned entry that changed since the rollout that recorded it is an error.
+func entryRemovals(docs nativeDocs, dir string, owned []EntryRecord) ([]EntryOp, error) {
+	var ops []EntryOp
+	for _, entry := range owned {
+		path := filepath.Join(dir, entry.Path)
+		current, ok, err := docs.hashAt(path, entry.Key)
+		if err != nil {
+			return nil, err
+		}
+		switch {
+		case !ok:
+			ops = append(ops, EntryOp{Kind: Forget, Entry: entry})
+		case current == entry.Hash:
+			ops = append(ops, EntryOp{Kind: Remove, Entry: entry})
+		default:
+			return nil, fmt.Errorf("%s: entry %s changed since the last rollout", path, native.Path(entry.Key))
+		}
+	}
+	return ops, nil
+}
+
 // Hash is the content hash the rollout record keeps for a file.
 func Hash(content []byte) string {
 	sum := sha256.Sum256(content)
 	return "sha256:" + hex.EncodeToString(sum[:])
+}
+
+// nativeDocs holds each native file a plan reads, by absolute path, so that
+// it is read once.
+type nativeDocs map[string]map[string]any
+
+// hashAt returns the content hash of the entry at key in the native file at
+// path, and whether it is there. A native file that is not a regular file
+// is an error, like a generated file that isn't.
+func (d nativeDocs) hashAt(path string, key []string) (string, bool, error) {
+	doc, ok := d[path]
+	if !ok {
+		info, err := os.Lstat(path)
+		if err == nil && !info.Mode().IsRegular() {
+			return "", false, fmt.Errorf("%s exists and is not a regular file", path)
+		}
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return "", false, err
+		}
+		if doc, err = native.Read(path); err != nil {
+			return "", false, err
+		}
+		d[path] = doc
+	}
+	hash, ok, err := native.HashAt(doc, key)
+	if err != nil {
+		return "", false, fmt.Errorf("%s: %w", path, err)
+	}
+	return hash, ok, nil
+}
+
+// sameKey reports whether a and b address the same entry.
+func sameKey(a, b EntryRecord) bool {
+	return a.Path == b.Path && slices.Equal(a.Key, b.Key)
+}
+
+// sameEntry reports whether a and b are the same entry with the same value.
+func sameEntry(a, b EntryRecord) bool {
+	return sameKey(a, b) && a.Hash == b.Hash
 }
 
 // sameDir reports whether a and b both exist and are the same dir, reached
@@ -399,7 +545,7 @@ func (p Plan) Print(out io.Writer) error {
 		} else if _, err := fmt.Fprintf(out, "harness %s: runtime %s, dir %s\n", harness.Name, harness.Runtime, harness.Dir); err != nil {
 			return err
 		}
-		if !harness.Teardown && !harness.CreateDir && len(harness.Ops) == 0 && len(harness.FileOps) == 0 {
+		if !harness.Teardown && !harness.CreateDir && len(harness.Ops) == 0 && len(harness.FileOps) == 0 && len(harness.EntryOps) == 0 {
 			if _, err := fmt.Fprintln(out, "  no changes"); err != nil {
 				return err
 			}
@@ -424,6 +570,15 @@ func (p Plan) Print(out io.Writer) error {
 				path = filepath.Join(harness.PreviousDir, path)
 			}
 			if _, err := fmt.Fprintf(out, "  %s file %s\n", op.Kind, path); err != nil {
+				return err
+			}
+		}
+		for _, op := range harness.EntryOps {
+			path := op.Entry.Path
+			if (op.Kind == Remove || op.Kind == Forget) && len(harness.PreviousDir) > 0 {
+				path = filepath.Join(harness.PreviousDir, path)
+			}
+			if _, err := fmt.Fprintf(out, "  %s entry %s in %s\n", op.Kind, native.Path(op.Entry.Key), path); err != nil {
 				return err
 			}
 		}

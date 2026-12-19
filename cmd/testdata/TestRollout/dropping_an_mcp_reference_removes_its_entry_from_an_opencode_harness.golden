@@ -1,0 +1,34 @@
+$ harnessy plan
+harness opencode-test: runtime opencode, dir $HOME/.opencode-test
+  remove entry mcp.servers.old in config/opencode/opencode.json
+$ harnessy apply
+harness opencode-test: runtime opencode, dir $HOME/.opencode-test
+  remove entry mcp.servers.old in config/opencode/opencode.json
+$ harnessy plan
+harness opencode-test: runtime opencode, dir $HOME/.opencode-test
+  no changes
+--- home
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
+.local/state/harnessy/records/ 0755
+.local/state/harnessy/records/opencode-test.json 0600
+  | {
+  |   "dir": "$HOME/.opencode-test"
+  | }
+.opencode-test/ 0755
+.opencode-test/config/ 0755
+.opencode-test/config/opencode/ 0755
+.opencode-test/config/opencode/opencode.json 0644
+  | {
+  |   "mcp": {
+  |     "servers": {
+  |       "hand-made": {
+  |         "command": [
+  |           "hand-made-mcp"
+  |         ],
+  |         "type": "local"
+  |       }
+  |     }
+  |   }
+  | }

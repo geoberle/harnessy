@@ -1,0 +1,39 @@
+$ harnessy plan
+harness claude-test: runtime claude, dir $HOME/.claude-test
+  update entry mcpServers.github in .claude.json
+$ harnessy apply
+harness claude-test: runtime claude, dir $HOME/.claude-test
+  update entry mcpServers.github in .claude.json
+$ harnessy plan
+harness claude-test: runtime claude, dir $HOME/.claude-test
+  no changes
+--- home
+.claude-test/ 0755
+.claude-test/.claude.json 0644
+  | {
+  |   "mcpServers": {
+  |     "github": {
+  |       "type": "http",
+  |       "url": "https://new.example.com/mcp"
+  |     }
+  |   },
+  |   "userID": "abc"
+  | }
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
+.local/state/harnessy/records/ 0755
+.local/state/harnessy/records/claude-test.json 0600
+  | {
+  |   "dir": "$HOME/.claude-test",
+  |   "entries": [
+  |     {
+  |       "path": ".claude.json",
+  |       "key": [
+  |         "mcpServers",
+  |         "github"
+  |       ],
+  |       "hash": "sha256:863c1465fc10afaad2eb0ed1028321fa69e095b94880b461563ea252704be5d5"
+  |     }
+  |   ]
+  | }

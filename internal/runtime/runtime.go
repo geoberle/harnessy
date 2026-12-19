@@ -18,6 +18,21 @@
 // only description and mode: subagent in its frontmatter, since any other
 // key makes it parse the file in its v1 format. Every other frontmatter
 // key, model included, is dropped and reported.
+//
+// MCP servers are entries in a native file each runtime shares with its own
+// state, keyed by server name:
+//   - Claude 2.1.340 (with CLAUDE_CONFIG_DIR at the harness dir) reads
+//     mcpServers in <dir>/.claude.json, and expands ${VAR} in header values
+//     (checked by test: the server received the expanded header).
+//   - Codex 0.177.3 reads [mcp_servers.<name>] in <dir>/config.toml, and
+//     reads an http server's bearer token from the env var that
+//     bearer_token_env_var names (codex-rs/config/src/mcp_types.rs).
+//   - OpenCode v2.0.32 reads mcp.servers in
+//     <dir>/config/opencode/opencode.json (packages/schema/src/config/mcp.ts),
+//     and substitutes {env:VAR} anywhere in it
+//     (packages/core/src/config/variable.ts).
+//
+// An http server's bearer token is passed only as such an env reference.
 package runtime
 
 import (
@@ -30,6 +45,7 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	"github.com/geoberle/harnessy/internal/config"
+	"github.com/geoberle/harnessy/internal/native"
 )
 
 // Link is a symlink inside a harness dir.
@@ -57,6 +73,16 @@ type DroppedFields struct {
 	Fields []string
 }
 
+// Entry is one value Harnessy owns in a native file it shares with the
+// runtime; see package native.
+type Entry struct {
+	// Path is the native file, relative to the harness dir.
+	Path string
+	// Key addresses the value in the file.
+	Key   []string
+	Value any
+}
+
 // State is the native state a harness should have.
 type State struct {
 	// Links are sorted by path.
@@ -65,6 +91,8 @@ type State struct {
 	Files []File
 	// Dropped is sorted by agent.
 	Dropped []DroppedFields
+	// Entries are sorted by path, then key.
+	Entries []Entry
 }
 
 // openCodeConfigDir is the XDG config root of an OpenCode harness, relative
@@ -86,11 +114,17 @@ func OpenCodeXDGDirs() map[string]string {
 // Desired maps a harness and the catalog to its runtime's native state.
 func Desired(harness config.Harness, catalog config.Catalog) (State, error) {
 	var skillsDir string
+	var mcpEntry func(name string, server config.MCPServer) Entry
 	switch harness.Runtime {
-	case config.Claude, config.Codex:
+	case config.Claude:
 		skillsDir = "skills"
+		mcpEntry = claudeMCPEntry
+	case config.Codex:
+		skillsDir = "skills"
+		mcpEntry = codexMCPEntry
 	case config.OpenCode:
 		skillsDir = filepath.Join(openCodeConfigDir, "opencode", "skills")
+		mcpEntry = openCodeMCPEntry
 	default:
 		return State{}, fmt.Errorf("unsupported runtime %q", harness.Runtime)
 	}
@@ -116,6 +150,16 @@ func Desired(harness config.Harness, catalog config.Catalog) (State, error) {
 	sort.Slice(state.Links, func(i, j int) bool { return state.Links[i].Path < state.Links[j].Path })
 	sort.Slice(state.Files, func(i, j int) bool { return state.Files[i].Path < state.Files[j].Path })
 	sort.Slice(state.Dropped, func(i, j int) bool { return state.Dropped[i].Agent < state.Dropped[j].Agent })
+	for _, name := range harness.MCP {
+		state.Entries = append(state.Entries, mcpEntry(name, catalog.MCP[name]))
+	}
+	sort.Slice(state.Entries, func(i, j int) bool {
+		a, b := state.Entries[i], state.Entries[j]
+		if a.Path != b.Path {
+			return a.Path < b.Path
+		}
+		return native.Path(a.Key) < native.Path(b.Key)
+	})
 	return state, nil
 }
 
@@ -143,4 +187,61 @@ func convertAgent(rt config.Runtime, name string, agent config.Agent) (File, err
 	default:
 		return File{}, fmt.Errorf("no agent conversion for runtime %q", rt)
 	}
+}
+
+func claudeMCPEntry(name string, server config.MCPServer) Entry {
+	value := map[string]any{"type": string(server.Type)}
+	switch server.Type {
+	case config.MCPHTTP:
+		value["url"] = server.URL
+		if len(server.BearerTokenEnv) > 0 {
+			value["headers"] = map[string]any{"Authorization": "Bearer ${" + server.BearerTokenEnv + "}"}
+		}
+	case config.MCPStdio:
+		value["command"] = server.Command
+		if len(server.Args) > 0 {
+			value["args"] = server.Args
+		}
+		if len(server.Env) > 0 {
+			value["env"] = server.Env
+		}
+	}
+	return Entry{Path: ".claude.json", Key: []string{"mcpServers", name}, Value: value}
+}
+
+func codexMCPEntry(name string, server config.MCPServer) Entry {
+	value := map[string]any{}
+	switch server.Type {
+	case config.MCPHTTP:
+		value["url"] = server.URL
+		if len(server.BearerTokenEnv) > 0 {
+			value["bearer_token_env_var"] = server.BearerTokenEnv
+		}
+	case config.MCPStdio:
+		value["command"] = server.Command
+		if len(server.Args) > 0 {
+			value["args"] = server.Args
+		}
+		if len(server.Env) > 0 {
+			value["env"] = server.Env
+		}
+	}
+	return Entry{Path: "config.toml", Key: []string{"mcp_servers", name}, Value: value}
+}
+
+func openCodeMCPEntry(name string, server config.MCPServer) Entry {
+	var value map[string]any
+	switch server.Type {
+	case config.MCPHTTP:
+		value = map[string]any{"type": "remote", "url": server.URL}
+		if len(server.BearerTokenEnv) > 0 {
+			value["headers"] = map[string]any{"Authorization": "Bearer {env:" + server.BearerTokenEnv + "}"}
+		}
+	case config.MCPStdio:
+		value = map[string]any{"type": "local", "command": append([]string{server.Command}, server.Args...)}
+		if len(server.Env) > 0 {
+			value["environment"] = server.Env
+		}
+	}
+	return Entry{Path: filepath.Join(openCodeConfigDir, "opencode", "opencode.json"), Key: []string{"mcp", "servers", name}, Value: value}
 }

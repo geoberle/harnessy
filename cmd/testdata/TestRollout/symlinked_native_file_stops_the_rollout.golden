@@ -1,0 +1,7 @@
+$ harnessy apply
+error: harness claude-test: $HOME/.claude-test/.claude.json exists and is not a regular file
+--- home
+.claude-test/ 0755
+.claude-test/.claude.json -> $HOME/elsewhere.json
+elsewhere.json 0644
+  | {}

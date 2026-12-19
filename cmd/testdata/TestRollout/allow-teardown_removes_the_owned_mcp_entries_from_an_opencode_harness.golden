@@ -1,0 +1,19 @@
+$ harnessy apply --allow-teardown
+harness opencode-old: tear down, dir $HOME/.opencode-old
+  remove entry mcp.servers.old in config/opencode/opencode.json
+  delete rollout record
+--- home
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
+.local/state/harnessy/records/ 0755
+.opencode-old/ 0755
+.opencode-old/config/ 0755
+.opencode-old/config/opencode/ 0755
+.opencode-old/config/opencode/opencode.json 0644
+  | {
+  |   "$schema": "https://opencode.ai/config.json",
+  |   "mcp": {
+  |     "servers": {}
+  |   }
+  | }

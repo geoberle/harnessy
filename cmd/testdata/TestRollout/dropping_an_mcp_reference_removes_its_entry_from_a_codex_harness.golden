@@ -1,0 +1,25 @@
+$ harnessy plan
+harness codex-test: runtime codex, dir $HOME/.codex-test
+  remove entry mcp_servers.old in config.toml
+$ harnessy apply
+harness codex-test: runtime codex, dir $HOME/.codex-test
+  remove entry mcp_servers.old in config.toml
+$ harnessy plan
+harness codex-test: runtime codex, dir $HOME/.codex-test
+  no changes
+--- home
+.codex-test/ 0755
+.codex-test/config.toml 0644
+  | model = 'gpt-5'
+  | 
+  | [mcp_servers]
+  | [mcp_servers.hand-made]
+  | command = 'hand-made-mcp'
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
+.local/state/harnessy/records/ 0755
+.local/state/harnessy/records/codex-test.json 0600
+  | {
+  |   "dir": "$HOME/.codex-test"
+  | }

@@ -1,0 +1,14 @@
+$ harnessy apply --allow-teardown
+harness codex-old: tear down, dir $HOME/.codex-old
+  remove entry mcp_servers.old in config.toml
+  delete rollout record
+--- home
+.codex-old/ 0755
+.codex-old/config.toml 0644
+  | model = 'gpt-5'
+  | 
+  | [mcp_servers]
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
+.local/state/harnessy/records/ 0755
