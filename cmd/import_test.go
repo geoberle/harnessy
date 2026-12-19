@@ -112,6 +112,8 @@ func TestImport(t *testing.T) {
 					`"ci-sse": {"type": "sse", "url": "https://ci.example.com/sse"}, ` +
 					`"ci-header": {"type": "http", "url": "https://ci.example.com/mcp", "headers": {"X-Team": "ci"}}, ` +
 					`"ci-url-var": {"type": "http", "url": "https://${CI_HOST}/mcp"}, ` +
+					`"ci-env-ref": {"command": "ci-mcp", "env": {"TOKEN": "Bearer {env:CI_TOKEN}"}}, ` +
+					`"ci-file-ref": {"command": "ci-mcp", "env": {"TOKEN": "prefix-{file:/private/token}"}}, ` +
 					`"ci-env-var": {"command": "ci-mcp", "env": {"TOKEN": "${CI_TOKEN}"}}, ` +
 					`"ci-ok": {"type": "streamable-http", "url": "https://ci.example.com/mcp"}}}`,
 			}},

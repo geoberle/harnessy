@@ -20,7 +20,7 @@ local:
 
 An `http` server needs `url` and can use `bearerTokenFile` for authentication. A `stdio` server needs `command` and can take `args` and `env`. A harness gets the servers it names in `mcp:` plus the `mcp` members of its bundles.
 
-An `env` value is a literal string or a `fromFile` reference. Quote numbers and bools to make them strings. Literals go straight into the native file, so use `fromFile` for secrets. Its key must be a shell variable name.
+An `env` value is a literal string or a `fromFile` reference. Quote numbers and bools to make them strings. Harnessy rejects literals containing `${...}`, `{env:...}` or `{file:...}` anywhere in the string because runtimes expand them differently. Literals go straight into the native file, so use `fromFile` for secrets. Its key must be a shell variable name.
 
 ## Secret files
 
