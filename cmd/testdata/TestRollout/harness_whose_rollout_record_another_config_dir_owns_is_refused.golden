@@ -1,0 +1,14 @@
+$ harnessy plan
+error: harness claude-test: rollout record $HOME/.local/state/harnessy/records/claude-test.json is owned by config dir $HOME/real-config, not $CONFIG
+$ harnessy apply
+error: harness claude-test: rollout record $HOME/.local/state/harnessy/records/claude-test.json is owned by config dir $HOME/real-config, not $CONFIG
+--- home
+.claude-real/ 0755
+.claude-real/skills/ 0755
+.claude-real/skills/foo -> $HOME/real-config/catalog/skills/foo
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
+.local/state/harnessy/records/ 0755
+.local/state/harnessy/records/claude-test.json 0644
+  | {"configDir": "$HOME/real-config", "dir": "$HOME/.claude-real", "links": [{"path": "skills/foo", "target": "$HOME/real-config/catalog/skills/foo"}]}

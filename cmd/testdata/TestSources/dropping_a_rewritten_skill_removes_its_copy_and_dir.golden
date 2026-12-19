@@ -4,7 +4,8 @@ harness claude-test: runtime claude, dir $HOME/.claude-test
   create file skills/foo/SKILL.md
   create file skills/foo/ref/notes.md
   skill foo is a copy with ${CLAUDE_PLUGIN_ROOT} rewritten to $HOME/.cache/harnessy/sources/$KEY/$COMMIT0
-$ harnessy apply --config $HOME/other-config
+$ reconfigure
+$ harnessy apply
 harness claude-test: runtime claude, dir $HOME/.claude-test
   remove file skills/foo/SKILL.md
   remove file skills/foo/ref/notes.md
@@ -31,10 +32,6 @@ harness claude-test: runtime claude, dir $HOME/.claude-test
 .local/state/harnessy/records/ 0755
 .local/state/harnessy/records/claude-test.json 0600
   | {
+  |   "configDir": "$CONFIG",
   |   "dir": "$HOME/.claude-test"
   | }
-other-config/ 0755
-other-config/harnesses/ 0755
-other-config/harnesses/claude-test.yaml 0644
-  | runtime: claude
-  | dir: ~/.claude-test

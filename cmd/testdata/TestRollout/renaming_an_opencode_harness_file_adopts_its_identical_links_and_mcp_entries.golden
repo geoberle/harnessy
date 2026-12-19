@@ -1,0 +1,54 @@
+$ harnessy plan
+harness opencode-new: runtime opencode, dir $HOME/.opencode-test
+  adopt link config/opencode/skills/foo -> $CONFIG/catalog/skills/foo
+  create file config/opencode/service.json
+  adopt entry mcp.servers.old in config/opencode/opencode.json
+$ harnessy apply
+harness opencode-new: runtime opencode, dir $HOME/.opencode-test
+  adopt link config/opencode/skills/foo -> $CONFIG/catalog/skills/foo
+  create file config/opencode/service.json
+  adopt entry mcp.servers.old in config/opencode/opencode.json
+--- home
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
+.local/state/harnessy/records/ 0755
+.local/state/harnessy/records/opencode-new.json 0600
+  | {
+  |   "configDir": "$CONFIG",
+  |   "dir": "$HOME/.opencode-test",
+  |   "links": [
+  |     {
+  |       "path": "config/opencode/skills/foo",
+  |       "target": "$CONFIG/catalog/skills/foo"
+  |     }
+  |   ],
+  |   "files": [
+  |     {
+  |       "path": "config/opencode/service.json",
+  |       "hash": "sha256:eb02d34487ad9f05859fdf900d4f4086c54b4d99a8781c4aab7ab4ff58012b56"
+  |     }
+  |   ],
+  |   "entries": [
+  |     {
+  |       "path": "config/opencode/opencode.json",
+  |       "key": [
+  |         "mcp",
+  |         "servers",
+  |         "old"
+  |       ],
+  |       "hash": "sha256:6bbda5c5c30470a4c0c5331dd042eb3c13566dafa93f2b4583cd950b3f89b0f2"
+  |     }
+  |   ]
+  | }
+.local/state/harnessy/records/opencode-test.json 0644
+  | {"dir": "$HOME/.opencode-test", "links": [{"path": "config/opencode/skills/foo", "target": "$CONFIG/catalog/skills/foo"}], "entries": [{"path": "config/opencode/opencode.json", "key": ["mcp", "servers", "old"], "hash": "sha256:6bbda5c5c30470a4c0c5331dd042eb3c13566dafa93f2b4583cd950b3f89b0f2"}]}
+.opencode-test/ 0755
+.opencode-test/config/ 0755
+.opencode-test/config/opencode/ 0755
+.opencode-test/config/opencode/opencode.json 0644
+  | {"mcp": {"servers": {"old": {"type": "local", "command": ["old-mcp"]}}}}
+.opencode-test/config/opencode/service.json 0644
+  | {"disabled":true}
+.opencode-test/config/opencode/skills/ 0755
+.opencode-test/config/opencode/skills/foo -> $CONFIG/catalog/skills/foo

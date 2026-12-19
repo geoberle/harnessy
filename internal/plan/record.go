@@ -16,9 +16,12 @@ import (
 // Record is the rollout record of one harness: everything Harnessy owns in
 // it. It is the only basis for removing anything later.
 type Record struct {
-	Dir   string         `json:"dir"`
-	Links []runtime.Link `json:"links,omitempty"`
-	Files []FileRecord   `json:"files,omitempty"`
+	// ConfigDir is the absolute path of the config dir that owns the
+	// record.
+	ConfigDir string         `json:"configDir,omitempty"`
+	Dir       string         `json:"dir"`
+	Links     []runtime.Link `json:"links,omitempty"`
+	Files     []FileRecord   `json:"files,omitempty"`
 	// Entries are the owned entries in native files, sorted by path, then
 	// key.
 	Entries []EntryRecord `json:"entries,omitempty"`
@@ -73,6 +76,9 @@ func loadRecord(path string) (*Record, error) {
 	// the harness dir.
 	if !filepath.IsAbs(record.Dir) || filepath.Clean(record.Dir) != record.Dir {
 		return nil, fmt.Errorf("dir %q must be absolute and clean", record.Dir)
+	}
+	if len(record.ConfigDir) > 0 && (!filepath.IsAbs(record.ConfigDir) || filepath.Clean(record.ConfigDir) != record.ConfigDir) {
+		return nil, fmt.Errorf("config dir %q must be absolute and clean", record.ConfigDir)
 	}
 	for _, link := range record.Links {
 		if !filepath.IsLocal(link.Path) {

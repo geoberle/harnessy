@@ -1,0 +1,23 @@
+$ harnessy check
+$ harnessy plan
+no harnesses
+$ harnessy apply
+no harnesses
+--- home
+.codex-old/ 0755
+.codex-old/AGENTS.md 0644
+  | Be concise.
+.codex-old/agents/ 0755
+.codex-old/agents/plain.toml 0644
+  | x
+.codex-old/config.toml 0644
+  | model = "opus"
+  | 
+  | [mcp_servers.old]
+  | command = "old-mcp"
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
+.local/state/harnessy/records/ 0755
+.local/state/harnessy/records/codex-old.json 0644
+  | {"dir": "$HOME/.codex-old", "files": [{"path": "AGENTS.md", "hash": "sha256:f06035e1c8efe836f95ef6287060ff940639c2ba63a572588174e6d6af74f4a7"}, {"path": "agents/plain.toml", "hash": "sha256:73cb3858a687a8494ca3323053016282f3dad39d42cf62ca4e79dda2aac7d9ac"}], "entries": [{"path": "config.toml", "key": ["mcp_servers", "old"], "hash": "sha256:775fb88679a5ab920bedbe3c61a9225a3d9c406fe35c3f16c0f5150b099a4f4c"}, {"path": "config.toml", "key": ["model"], "hash": "sha256:242dbbf670c011d544cda19dacb3c55bfe51a769e1cc083b365e792538ceb90e", "setting": true}]}

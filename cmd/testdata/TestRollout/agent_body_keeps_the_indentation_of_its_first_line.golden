@@ -10,6 +10,7 @@ harness opencode-test: runtime opencode, dir $HOME/.opencode-test
 .local/state/harnessy/records/ 0755
 .local/state/harnessy/records/opencode-test.json 0600
   | {
+  |   "configDir": "$CONFIG",
   |   "dir": "$HOME/.opencode-test",
   |   "files": [
   |     {

@@ -1,0 +1,14 @@
+$ harnessy plan
+error: harness claude-scratch: dir $HOME/.claude-real is the dir of harness claude-real, owned by config dir $HOME/real-config
+$ harnessy apply
+error: harness claude-scratch: dir $HOME/.claude-real is the dir of harness claude-real, owned by config dir $HOME/real-config
+--- home
+.claude-real/ 0755
+.claude-real/skills/ 0755
+.claude-real/skills/foo -> $CONFIG/catalog/skills/foo
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
+.local/state/harnessy/records/ 0755
+.local/state/harnessy/records/claude-real.json 0644
+  | {"configDir": "$HOME/real-config", "dir": "$HOME/.claude-real", "links": [{"path": "skills/foo", "target": "$CONFIG/catalog/skills/foo"}]}

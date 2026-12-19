@@ -1,0 +1,31 @@
+$ harnessy plan
+harness claude-test: runtime claude, dir $HOME/.claude-test
+  create dir
+  create link skills/foo -> $CONFIG/catalog/skills/foo
+  remove link $HOME/.claude-old/skills/foo -> $CONFIG/catalog/skills/foo
+$ harnessy apply
+harness claude-test: runtime claude, dir $HOME/.claude-test
+  create dir
+  create link skills/foo -> $CONFIG/catalog/skills/foo
+  remove link $HOME/.claude-old/skills/foo -> $CONFIG/catalog/skills/foo
+--- home
+.claude-old/ 0755
+.claude-old/skills/ 0755
+.claude-test/ 0755
+.claude-test/skills/ 0755
+.claude-test/skills/foo -> $CONFIG/catalog/skills/foo
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
+.local/state/harnessy/records/ 0755
+.local/state/harnessy/records/claude-test.json 0600
+  | {
+  |   "configDir": "$CONFIG",
+  |   "dir": "$HOME/.claude-test",
+  |   "links": [
+  |     {
+  |       "path": "skills/foo",
+  |       "target": "$CONFIG/catalog/skills/foo"
+  |     }
+  |   ]
+  | }

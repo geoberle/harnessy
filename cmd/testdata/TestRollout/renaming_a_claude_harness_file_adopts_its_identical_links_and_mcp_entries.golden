@@ -1,0 +1,42 @@
+$ harnessy plan
+harness claude-new: runtime claude, dir $HOME/.claude-test
+  adopt link skills/foo -> $CONFIG/catalog/skills/foo
+  adopt entry mcpServers.old in .claude.json
+$ harnessy apply
+harness claude-new: runtime claude, dir $HOME/.claude-test
+  adopt link skills/foo -> $CONFIG/catalog/skills/foo
+  adopt entry mcpServers.old in .claude.json
+--- home
+.claude-test/ 0755
+.claude-test/.claude.json 0644
+  | {"mcpServers": {"old": {"type": "stdio", "command": "old-mcp"}}}
+.claude-test/skills/ 0755
+.claude-test/skills/bar -> $CONFIG/catalog/skills/bar
+.claude-test/skills/foo -> $CONFIG/catalog/skills/foo
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
+.local/state/harnessy/records/ 0755
+.local/state/harnessy/records/claude-new.json 0600
+  | {
+  |   "configDir": "$CONFIG",
+  |   "dir": "$HOME/.claude-test",
+  |   "links": [
+  |     {
+  |       "path": "skills/foo",
+  |       "target": "$CONFIG/catalog/skills/foo"
+  |     }
+  |   ],
+  |   "entries": [
+  |     {
+  |       "path": ".claude.json",
+  |       "key": [
+  |         "mcpServers",
+  |         "old"
+  |       ],
+  |       "hash": "sha256:59fae2dfa2db05ad7e62f8a9e33643c359f1411bebefe88bce66d6f80f036a32"
+  |     }
+  |   ]
+  | }
+.local/state/harnessy/records/claude-test.json 0644
+  | {"dir": "$HOME/.claude-test", "links": [{"path": "skills/bar", "target": "$CONFIG/catalog/skills/bar"}, {"path": "skills/foo", "target": "$CONFIG/catalog/skills/foo"}], "entries": [{"path": ".claude.json", "key": ["mcpServers", "old"], "hash": "sha256:59fae2dfa2db05ad7e62f8a9e33643c359f1411bebefe88bce66d6f80f036a32"}]}

@@ -4,7 +4,8 @@ harness claude-test: runtime claude, dir $HOME/.claude-test
   create file skills/foo/SKILL.md
   create file skills/foo/run.sh
   skill foo is a copy with ${CLAUDE_PLUGIN_ROOT} rewritten to $HOME/.cache/harnessy/sources/$KEY/$COMMIT0
-$ harnessy apply --config $HOME/other-config
+$ reconfigure
+$ harnessy apply
 harness claude-test: runtime claude, dir $HOME/.claude-test
   update file skills/foo/SKILL.md
   update file skills/foo/run.sh
@@ -46,6 +47,7 @@ harness claude-test: runtime claude, dir $HOME/.claude-test
 .local/state/harnessy/records/ 0755
 .local/state/harnessy/records/claude-test.json 0600
   | {
+  |   "configDir": "$CONFIG",
   |   "dir": "$HOME/.claude-test",
   |   "files": [
   |     {
@@ -61,23 +63,3 @@ harness claude-test: runtime claude, dir $HOME/.claude-test
   |     "skills/foo"
   |   ]
   | }
-other-config/ 0755
-other-config/catalog/ 0755
-other-config/catalog/sources.yaml 0644
-  | sources:
-  | - repo: file://$REPO
-  |   ref: $COMMIT1
-  |   paths:
-  |   - path: skills/foo
-other-config/harnesses/ 0755
-other-config/harnesses/claude-test.yaml 0644
-  | runtime: claude
-  | dir: ~/.claude-test
-  | skills: [foo]
-other-config/harnessy.lock 0644
-  | sources:
-  | - repo: file://$REPO
-  |   ref: $COMMIT1
-  |   commit: $COMMIT1
-  |   paths:
-  |     skills/foo: sha256:a61c2405e6850ed007f5324684e03624a44ed22be8f3733e1594686d2d9b2731

@@ -83,6 +83,7 @@ harnessy.lock 0644
 .local/state/harnessy/records/ 0755
 .local/state/harnessy/records/opencode-test.json 0600
   | {
+  |   "configDir": "$CONFIG",
   |   "dir": "$HOME/.opencode-test",
   |   "links": [
   |     {

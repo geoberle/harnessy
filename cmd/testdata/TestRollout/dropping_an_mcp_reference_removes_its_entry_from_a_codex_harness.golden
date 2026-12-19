@@ -21,5 +21,6 @@ harness codex-test: runtime codex, dir $HOME/.codex-test
 .local/state/harnessy/records/ 0755
 .local/state/harnessy/records/codex-test.json 0600
   | {
+  |   "configDir": "$CONFIG",
   |   "dir": "$HOME/.codex-test"
   | }
