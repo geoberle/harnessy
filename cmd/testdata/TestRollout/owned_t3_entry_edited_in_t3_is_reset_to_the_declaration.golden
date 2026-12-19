@@ -5,8 +5,9 @@ claude-test · ~/.claude-test
   T3 · ~/.t3/userdata/settings.json
   = homePath  ~/.claude-test
   = driver  claudeAgent
-    hiddenModels  ! changed since the last rollout
+    hiddenModels
     - claude-sonnet-4-5
+  ! changed since the last rollout: hiddenModels
 $ harnessy apply
 + create   - remove   ~ update   = claim (already matches)   ! warning
 
@@ -14,8 +15,9 @@ claude-test · ~/.claude-test
   T3 · ~/.t3/userdata/settings.json
   = homePath  ~/.claude-test
   = driver  claudeAgent
-    hiddenModels  ! changed since the last rollout
+    hiddenModels
     - claude-sonnet-4-5
+  ! changed since the last rollout: hiddenModels
 $ harnessy plan
 claude-test · ~/.claude-test
   no changes

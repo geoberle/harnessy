@@ -6,10 +6,8 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
-
 	"errors"
 	"fmt"
-
 	"io/fs"
 	"maps"
 	"os"

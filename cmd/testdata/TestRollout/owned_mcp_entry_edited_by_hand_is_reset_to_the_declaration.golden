@@ -3,13 +3,15 @@ $ harnessy plan
 
 codex-test · ~/.codex-test
   config.toml
-  ~ mcp_servers.github  <redacted> → <redacted>  ! changed since the last rollout
+  ~ mcp_servers.github  <redacted> → <redacted>
+  ! changed since the last rollout: mcp_servers.github
 $ harnessy apply
 + create   - remove   ~ update   = claim (already matches)   ! warning
 
 codex-test · ~/.codex-test
   config.toml
-  ~ mcp_servers.github  <redacted> → <redacted>  ! changed since the last rollout
+  ~ mcp_servers.github  <redacted> → <redacted>
+  ! changed since the last rollout: mcp_servers.github
 $ harnessy plan
 codex-test · ~/.codex-test
   no changes

@@ -3,13 +3,15 @@ $ harnessy plan
 
 claude-test · ~/.claude-test
   settings.json
-  ~ model  "haiku" → "opus"  ! changed since the last rollout
+  ~ model  "haiku" → "opus"
+  ! changed since the last rollout: model
 $ harnessy apply
 + create   - remove   ~ update   = claim (already matches)   ! warning
 
 claude-test · ~/.claude-test
   settings.json
-  ~ model  "haiku" → "opus"  ! changed since the last rollout
+  ~ model  "haiku" → "opus"
+  ! changed since the last rollout: model
 $ harnessy plan
 claude-test · ~/.claude-test
   no changes

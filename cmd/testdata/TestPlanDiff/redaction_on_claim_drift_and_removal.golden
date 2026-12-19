@@ -9,6 +9,7 @@ work · ~/.work
   + hooks  <redacted>
   + model  "opus"
   + permissions.allow  ["Read"]
+  + "permissions.allow"  <redacted>
   = token  <redacted>
   T3 · ~/.t3/userdata/settings.json
   + homePath  ~/.work
@@ -26,6 +27,7 @@ work · ~/.work
   + hooks  <redacted>
   + model  "opus"
   + permissions.allow  ["Read"]
+  + "permissions.allow"  <redacted>
   = token  <redacted>
   T3 · ~/.t3/userdata/settings.json
   + homePath  ~/.work
@@ -37,31 +39,37 @@ $ harnessy plan
 
 work · ~/.work
   settings.json
-  ~ env.FOO  <redacted> → <redacted>  ! changed since the last rollout
+  ~ env.FOO  <redacted> → <redacted>
   + hooks  <redacted>
-  ~ model  "sonnet" → "opus"  ! changed since the last rollout
-  ~ permissions.allow  <redacted> → ["Read"]  ! changed since the last rollout
+  ~ model  "sonnet" → "opus"
+  ~ permissions.allow  <redacted> → ["Read"]
+  + "permissions.allow"  <redacted>
   + token  <redacted>
+  ! changed since the last rollout: env.FOO, model, permissions.allow
   T3 · ~/.t3/userdata/settings.json
   + homePath  ~/.work
-  ~ displayName  <redacted> → "Work"  ! changed since the last rollout
+  ~ displayName  <redacted> → "Work"
   + driver  claudeAgent
-  ~ hiddenModels  <redacted> → small  ! changed since the last rollout
+  ~ hiddenModels  <redacted> → small
+  ! changed since the last rollout: displayName, hiddenModels
 $ harnessy apply
 + create   - remove   ~ update   = claim (already matches)   ! warning
 
 work · ~/.work
   settings.json
-  ~ env.FOO  <redacted> → <redacted>  ! changed since the last rollout
+  ~ env.FOO  <redacted> → <redacted>
   + hooks  <redacted>
-  ~ model  "sonnet" → "opus"  ! changed since the last rollout
-  ~ permissions.allow  <redacted> → ["Read"]  ! changed since the last rollout
+  ~ model  "sonnet" → "opus"
+  ~ permissions.allow  <redacted> → ["Read"]
+  + "permissions.allow"  <redacted>
   + token  <redacted>
+  ! changed since the last rollout: env.FOO, model, permissions.allow
   T3 · ~/.t3/userdata/settings.json
   + homePath  ~/.work
-  ~ displayName  <redacted> → "Work"  ! changed since the last rollout
+  ~ displayName  <redacted> → "Work"
   + driver  claudeAgent
-  ~ hiddenModels  <redacted> → small  ! changed since the last rollout
+  ~ hiddenModels  <redacted> → small
+  ! changed since the last rollout: displayName, hiddenModels
 $ harnessy plan
 + create   - remove   ~ update   = claim (already matches)   ! warning
 
@@ -75,6 +83,7 @@ work · ~/.work
   forget env.FOO
   forget model
   forget permissions.allow
+  forget "permissions.allow"
   T3 · ~/.t3/userdata/settings.json
   forget homePath
   forget displayName
@@ -93,8 +102,12 @@ work · ~/.work
   forget env.FOO
   forget model
   forget permissions.allow
+  forget "permissions.allow"
   T3 · ~/.t3/userdata/settings.json
   forget homePath
   forget displayName
   forget driver
   forget hiddenModels
+$ harnessy plan
+work · ~/.work
+  no changes
