@@ -1,0 +1,74 @@
+$ harnessy plan
+harness claude-test: runtime claude, dir $HOME/.claude-test
+  adopt t3 entry providerInstances.claude-test.config.homePath in $HOME/.t3/userdata/settings.json
+  adopt t3 entry providerInstances.claude-test.driver in $HOME/.t3/userdata/settings.json
+  remove t3 entry favorites[model=claude-opus-4-6,provider=claude-test] in $HOME/.t3/userdata/settings.json
+$ harnessy apply
+harness claude-test: runtime claude, dir $HOME/.claude-test
+  adopt t3 entry providerInstances.claude-test.config.homePath in $HOME/.t3/userdata/settings.json
+  adopt t3 entry providerInstances.claude-test.driver in $HOME/.t3/userdata/settings.json
+  remove t3 entry favorites[model=claude-opus-4-6,provider=claude-test] in $HOME/.t3/userdata/settings.json
+$ harnessy plan
+harness claude-test: runtime claude, dir $HOME/.claude-test
+  no changes
+--- home
+.claude-test/ 0755
+.claude-test/keep 0644
+  | 
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
+.local/state/harnessy/records/ 0755
+.local/state/harnessy/records/claude-test.json 0600
+  | {
+  |   "configDir": "$CONFIG",
+  |   "dir": "$HOME/.claude-test",
+  |   "t3Entries": [
+  |     {
+  |       "path": "settings.json",
+  |       "key": [
+  |         "providerInstances",
+  |         "claude-test",
+  |         "config",
+  |         "homePath"
+  |       ],
+  |       "hash": "hash("$HOME/.claude-test")"
+  |     },
+  |     {
+  |       "path": "settings.json",
+  |       "key": [
+  |         "providerInstances",
+  |         "claude-test",
+  |         "driver"
+  |       ],
+  |       "hash": "sha256:88bc07c6de1b48f0e391665e2df848004808321b1887b25a3ec4d4c6150a11cf"
+  |     }
+  |   ]
+  | }
+.local/state/harnessy/t3/ 0755
+.local/state/harnessy/t3/backups/ 0755
+.local/state/harnessy/t3/backups/settings.json.1 0600
+  | {"favorites": [{"provider": "codex", "model": "gpt-5"}, {"provider": "claude-test", "model": "claude-opus-4-6"}, {"provider": "claude-test", "model": "hand-made"}], "providerInstances": {"claude-test": {"driver": "claudeAgent", "config": {"homePath": "$HOME/.claude-test"}}}}
+.t3/ 0755
+.t3/userdata/ 0755
+.t3/userdata/settings.json 0644
+  | {
+  |   "favorites": [
+  |     {
+  |       "model": "gpt-5",
+  |       "provider": "codex"
+  |     },
+  |     {
+  |       "model": "hand-made",
+  |       "provider": "claude-test"
+  |     }
+  |   ],
+  |   "providerInstances": {
+  |     "claude-test": {
+  |       "config": {
+  |         "homePath": "$HOME/.claude-test"
+  |       },
+  |       "driver": "claudeAgent"
+  |     }
+  |   }
+  | }

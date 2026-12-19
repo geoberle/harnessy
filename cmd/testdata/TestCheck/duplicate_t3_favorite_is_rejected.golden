@@ -1,0 +1,2 @@
+$ harnessy check
+error: harness file $CONFIG/harnesses/claude-test.yaml: t3: favorites: duplicate model "claude-opus-4-6"

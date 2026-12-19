@@ -15,6 +15,7 @@ import (
 
 	"github.com/geoberle/harnessy/internal/native"
 	"github.com/geoberle/harnessy/internal/plan"
+	"github.com/geoberle/harnessy/internal/runtime"
 )
 
 // Run performs the rollout of every harness in p.
@@ -57,7 +58,7 @@ func runHarness(logger logr.Logger, harness plan.Harness) error {
 	}
 	for _, op := range harness.FileOps {
 		if op.Kind == plan.Remove || op.Kind == plan.Forget {
-			if err := runFile(logger, harness, op); err != nil {
+			if err := runFile(logger, harness.Dir, harness.RemoveDir(), harness.BackupDir, op); err != nil {
 				return err
 			}
 		}
@@ -76,7 +77,7 @@ func runHarness(logger logr.Logger, harness plan.Harness) error {
 	}
 	for _, op := range harness.FileOps {
 		if op.Kind != plan.Remove && op.Kind != plan.Forget {
-			if err := runFile(logger, harness, op); err != nil {
+			if err := runFile(logger, harness.Dir, harness.RemoveDir(), harness.BackupDir, op); err != nil {
 				return err
 			}
 		}
@@ -84,7 +85,48 @@ func runHarness(logger logr.Logger, harness plan.Harness) error {
 	if err := runEntries(logger, harness); err != nil {
 		return err
 	}
+	if err := runT3(logger, harness); err != nil {
+		return err
+	}
 	return writeRecord(logger, harness.RecordPath, harness.Record)
+}
+
+// runT3 performs the operations on the harness's T3 provider instance:
+// the creates and updates of its secret slots first, so that T3 finds the
+// slot of each redacted env var its settings file names, then the entries
+// in its settings file, and the removals of slots last, once no entry
+// names them. Every replaced file is backed up to T3BackupDir. T3 keeps
+// its state dir private, so the dirs Harnessy creates there are too.
+func runT3(logger logr.Logger, harness plan.Harness) error {
+	for _, op := range harness.T3FileOps {
+		if op.Kind == plan.Remove || op.Kind == plan.Forget {
+			continue
+		}
+		if op.Kind == plan.Create {
+			if err := os.MkdirAll(filepath.Join(harness.T3Dir, filepath.Dir(op.Path)), 0700); err != nil {
+				return err
+			}
+		}
+		if err := runFile(logger, harness.T3Dir, harness.T3Dir, harness.T3BackupDir, op); err != nil {
+			return err
+		}
+	}
+	if len(harness.T3EntryOps) > 0 {
+		if err := os.MkdirAll(filepath.Join(harness.T3Dir, filepath.Dir(runtime.T3SettingsFile)), 0700); err != nil {
+			return err
+		}
+		if err := runFileEntries(logger, harness.T3Dir, runtime.T3SettingsFile, harness.T3BackupDir, harness.T3EntryOps); err != nil {
+			return err
+		}
+	}
+	for _, op := range harness.T3FileOps {
+		if op.Kind == plan.Remove || op.Kind == plan.Forget {
+			if err := runFile(logger, harness.T3Dir, harness.T3Dir, harness.T3BackupDir, op); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 // runEntries performs the entry operations, one native file at a time: it
@@ -191,10 +233,10 @@ func runFileEntries(logger logr.Logger, dir, rel, backupDir string, ops []plan.E
 	}
 	changed := false
 	for _, op := range ops {
-		key := native.Path(op.Entry.Key)
+		key := native.MatchPath(op.Entry.Key, op.Entry.Match)
 		// Check again that each entry is as planned, so nothing written
 		// since the plan is overwritten, removed or adopted.
-		current, ok, err := native.HashAt(doc, op.Entry.Key)
+		current, ok, err := native.HashAt(doc, op.Entry.Key, op.Entry.Match)
 		if err != nil {
 			return fmt.Errorf("%s: %w", path, err)
 		}
@@ -204,7 +246,7 @@ func runFileEntries(logger logr.Logger, dir, rel, backupDir string, ops []plan.E
 			if ok {
 				return changedSincePlan
 			}
-			if err := native.Set(doc, op.Entry.Key, op.Value); err != nil {
+			if err := native.Set(doc, op.Entry.Key, op.Entry.Match, op.Value); err != nil {
 				return fmt.Errorf("%s: %w", path, err)
 			}
 			changed = true
@@ -213,7 +255,7 @@ func runFileEntries(logger logr.Logger, dir, rel, backupDir string, ops []plan.E
 			if !ok || current != op.OwnedHash {
 				return changedSincePlan
 			}
-			if err := native.Set(doc, op.Entry.Key, op.Value); err != nil {
+			if err := native.Set(doc, op.Entry.Key, op.Entry.Match, op.Value); err != nil {
 				return fmt.Errorf("%s: %w", path, err)
 			}
 			changed = true
@@ -232,7 +274,7 @@ func runFileEntries(logger logr.Logger, dir, rel, backupDir string, ops []plan.E
 			if current != op.Entry.Hash {
 				return changedSincePlan
 			}
-			native.Delete(doc, op.Entry.Key)
+			native.Delete(doc, op.Entry.Key, op.Entry.Match)
 			changed = true
 			logger.V(1).Info("removed entry", "path", path, "key", key)
 		case plan.Forget:
@@ -359,11 +401,13 @@ func replaceLink(path, target, owned string) error {
 	return nil
 }
 
-func runFile(logger logr.Logger, harness plan.Harness, op plan.FileOp) error {
-	path := filepath.Join(harness.Dir, op.Path)
+// runFile performs a file operation in dir, or for remove and forget in
+// removeDir, backing up a file it replaces to backupDir.
+func runFile(logger logr.Logger, dir, removeDir, backupDir string, op plan.FileOp) error {
+	path := filepath.Join(dir, op.Path)
 	switch op.Kind {
 	case plan.Create:
-		if err := plan.RefuseSymlinkedParent(harness.Dir, op.Path); err != nil {
+		if err := plan.RefuseSymlinkedParent(dir, op.Path); err != nil {
 			return err
 		}
 		if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
@@ -386,14 +430,14 @@ func runFile(logger logr.Logger, harness plan.Harness, op plan.FileOp) error {
 		}
 		logger.V(1).Info("created file", "path", path)
 	case plan.Update:
-		if err := plan.RefuseSymlinkedParent(harness.Dir, op.Path); err != nil {
+		if err := plan.RefuseSymlinkedParent(dir, op.Path); err != nil {
 			return err
 		}
 		content, err := checkFile(path, op.Hash)
 		if err != nil {
 			return err
 		}
-		if err := backup(logger, harness.BackupDir, op.Path, content); err != nil {
+		if err := backup(logger, backupDir, op.Path, content); err != nil {
 			return err
 		}
 		if err := writeTemp(path, op.Content, op.Mode, func(tmp string) error { return os.Rename(tmp, path) }); err != nil {
@@ -401,7 +445,7 @@ func runFile(logger logr.Logger, harness plan.Harness, op plan.FileOp) error {
 		}
 		logger.V(1).Info("updated file", "path", path)
 	case plan.Adopt:
-		if err := plan.RefuseSymlinkedParent(harness.Dir, op.Path); err != nil {
+		if err := plan.RefuseSymlinkedParent(dir, op.Path); err != nil {
 			return err
 		}
 		if _, err := checkFile(path, op.Hash); err != nil {
@@ -409,10 +453,10 @@ func runFile(logger logr.Logger, harness plan.Harness, op plan.FileOp) error {
 		}
 		logger.V(1).Info("adopted file", "path", path)
 	case plan.Remove:
-		if err := plan.RefuseSymlinkedParent(harness.RemoveDir(), op.Path); err != nil {
+		if err := plan.RefuseSymlinkedParent(removeDir, op.Path); err != nil {
 			return err
 		}
-		path = filepath.Join(harness.RemoveDir(), op.Path)
+		path = filepath.Join(removeDir, op.Path)
 		_, err := checkFile(path, op.Hash)
 		if errors.Is(err, fs.ErrNotExist) {
 			return nil
@@ -425,7 +469,7 @@ func runFile(logger logr.Logger, harness plan.Harness, op plan.FileOp) error {
 		}
 		logger.V(1).Info("removed file", "path", path)
 	case plan.Forget:
-		logger.V(1).Info("forgot file", "path", filepath.Join(harness.RemoveDir(), op.Path))
+		logger.V(1).Info("forgot file", "path", filepath.Join(removeDir, op.Path))
 	default:
 		return fmt.Errorf("unknown operation %q on file %s", op.Kind, path)
 	}

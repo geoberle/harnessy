@@ -1,0 +1,3 @@
+$ harnessy check
+error: harness file $CONFIG/harnesses/claude-test.yaml: yaml: unmarshal errors:
+  line 4: field accentColor not found in type config.T3

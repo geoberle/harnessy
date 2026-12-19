@@ -1,7 +1,9 @@
 // Package native reads and writes the native config files a runtime shares
 // with Harnessy, such as Claude's .claude.json, Codex's config.toml and
-// OpenCode's opencode.json. Harnessy owns single entries in them, each
-// addressed by a key path; everything else in a file is kept as it is.
+// OpenCode's opencode.json, and T3 Code's settings.json. Harnessy owns
+// single entries in them, each addressed by a key path, and for an entry in
+// a list by a match: the list's first element that is a map holding every
+// field of the match. Everything else in a file is kept as it is.
 //
 // A file is a document: a map decoded from JSON (.json) or TOML (.toml).
 // Rewriting a document keeps every value but not its formatting: JSON keys
@@ -18,8 +20,10 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/pelletier/go-toml/v2"
@@ -95,9 +99,11 @@ func Encode(path string, doc map[string]any) ([]byte, error) {
 	return out.Bytes(), nil
 }
 
-// Get returns the value at key, and whether there is one. A value on the
-// way that is not a map is an error, since no entry can be set below it.
-func Get(doc map[string]any, key []string) (any, bool, error) {
+// Get returns the value at key, or with a match the element it matches in
+// the list at key, and whether there is one. A value on the way that is not
+// a map, or not a list where a match needs one, is an error, since no entry
+// can be set below it.
+func Get(doc map[string]any, key []string, match map[string]string) (any, bool, error) {
 	var value any = doc
 	for i, name := range key {
 		parent, ok := value.(map[string]any)
@@ -109,13 +115,25 @@ func Get(doc map[string]any, key []string) (any, bool, error) {
 			return nil, false, nil
 		}
 	}
-	return value, true, nil
+	if match == nil {
+		return value, true, nil
+	}
+	list, ok := value.([]any)
+	if !ok {
+		return nil, false, fmt.Errorf("%s is not a list", Path(key))
+	}
+	if i := matchIndex(list, match); i >= 0 {
+		return list[i], true, nil
+	}
+	return nil, false, nil
 }
 
-// Set puts value at key, creating the maps on the way. A value on the way
-// that is not a map is an error, since replacing it would drop an entry
-// Harnessy does not own.
-func Set(doc map[string]any, key []string, value any) error {
+// Set puts value at key, creating the maps on the way, or with a match
+// replaces the element it matches in the list at key, or appends value to
+// the list, created if need be. A value on the way that is not a map, or not
+// a list where a match needs one, is an error, since replacing it would drop
+// an entry Harnessy does not own.
+func Set(doc map[string]any, key []string, match map[string]string, value any) error {
 	parent := doc
 	for i, name := range key[:len(key)-1] {
 		child, ok := parent[name]
@@ -128,13 +146,32 @@ func Set(doc map[string]any, key []string, value any) error {
 			return fmt.Errorf("%s is not a map", Path(key[:i+1]))
 		}
 	}
-	parent[key[len(key)-1]] = value
+	name := key[len(key)-1]
+	if match == nil {
+		parent[name] = value
+		return nil
+	}
+	current, ok := parent[name]
+	if !ok {
+		current = []any{}
+	}
+	list, ok := current.([]any)
+	if !ok {
+		return fmt.Errorf("%s is not a list", Path(key))
+	}
+	if i := matchIndex(list, match); i >= 0 {
+		list[i] = value
+	} else {
+		list = append(list, value)
+	}
+	parent[name] = list
 	return nil
 }
 
-// Delete removes the value at key. The maps on the way stay, even when
-// they are left empty, since Harnessy doesn't own them.
-func Delete(doc map[string]any, key []string) {
+// Delete removes the value at key, or with a match the element it matches
+// in the list at key. The maps and lists on the way stay, even when they
+// are left empty, since Harnessy doesn't own them.
+func Delete(doc map[string]any, key []string, match map[string]string) {
 	parent := doc
 	for _, name := range key[:len(key)-1] {
 		child, ok := parent[name].(map[string]any)
@@ -143,7 +180,35 @@ func Delete(doc map[string]any, key []string) {
 		}
 		parent = child
 	}
-	delete(parent, key[len(key)-1])
+	name := key[len(key)-1]
+	if match == nil {
+		delete(parent, name)
+		return
+	}
+	list, ok := parent[name].([]any)
+	if !ok {
+		return
+	}
+	if i := matchIndex(list, match); i >= 0 {
+		parent[name] = slices.Delete(list, i, i+1)
+	}
+}
+
+// matchIndex returns the index of the first element of list that is a map
+// holding every field of match, or -1.
+func matchIndex(list []any, match map[string]string) int {
+	return slices.IndexFunc(list, func(element any) bool {
+		fields, ok := element.(map[string]any)
+		if !ok {
+			return false
+		}
+		for name, want := range match {
+			if value, ok := fields[name].(string); !ok || value != want {
+				return false
+			}
+		}
+		return true
+	})
 }
 
 // Hash is the content hash of value, computed from its JSON rendering with
@@ -159,10 +224,10 @@ func Hash(value any) (string, error) {
 	return "sha256:" + hex.EncodeToString(sum[:]), nil
 }
 
-// HashAt returns the content hash of the value at key, and whether there
-// is one.
-func HashAt(doc map[string]any, key []string) (string, bool, error) {
-	value, ok, err := Get(doc, key)
+// HashAt returns the content hash of the value Get returns, and whether
+// there is one.
+func HashAt(doc map[string]any, key []string, match map[string]string) (string, bool, error) {
+	value, ok, err := Get(doc, key, match)
 	if err != nil || !ok {
 		return "", false, err
 	}
@@ -173,4 +238,17 @@ func HashAt(doc map[string]any, key []string) (string, bool, error) {
 // Path renders a key for people to read.
 func Path(key []string) string {
 	return strings.Join(key, ".")
+}
+
+// MatchPath renders a key and match for people to read, such as
+// favorites[model=x,provider=y].
+func MatchPath(key []string, match map[string]string) string {
+	if match == nil {
+		return Path(key)
+	}
+	var fields []string
+	for _, name := range slices.Sorted(maps.Keys(match)) {
+		fields = append(fields, name+"="+match[name])
+	}
+	return Path(key) + "[" + strings.Join(fields, ",") + "]"
 }

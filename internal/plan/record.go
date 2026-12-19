@@ -28,6 +28,11 @@ type Record struct {
 	// CopyDirs hold the copies of rewritten skills, relative to the
 	// harness dir.
 	CopyDirs []string `json:"copyDirs,omitempty"`
+	// T3Entries are the owned entries in T3 Code's settings file, and
+	// T3Files the owned secret slots, with paths relative to T3's state
+	// dir.
+	T3Entries []EntryRecord `json:"t3Entries,omitempty"`
+	T3Files   []FileRecord  `json:"t3Files,omitempty"`
 }
 
 // FileRecord is a file Harnessy generated, with the content hash it wrote.
@@ -43,7 +48,9 @@ type EntryRecord struct {
 	// Path is the native file, relative to the harness dir.
 	Path string   `json:"path"`
 	Key  []string `json:"key"`
-	Hash string   `json:"hash"`
+	// Match addresses an element of the list at Key; see package native.
+	Match map[string]string `json:"match,omitempty"`
+	Hash  string            `json:"hash"`
 	// Setting marks an entry from the harness's settings: once no longer
 	// declared it is forgotten and stays in place, instead of being
 	// removed.
@@ -105,12 +112,38 @@ func loadRecord(path string) (*Record, error) {
 		if !filepath.IsLocal(entry.Path) {
 			return nil, fmt.Errorf("entry path %q must lie inside the harness dir", entry.Path)
 		}
-		if len(entry.Key) == 0 || slices.Contains(entry.Key, "") {
-			return nil, fmt.Errorf("entry key %q in %s must have no empty parts", entry.Key, entry.Path)
+		if err := checkEntryRecord(entry); err != nil {
+			return nil, err
 		}
-		if !strings.HasPrefix(entry.Hash, "sha256:") {
-			return nil, fmt.Errorf("entry hash %q must be a sha256 hash", entry.Hash)
+	}
+	for _, file := range record.T3Files {
+		if !filepath.IsLocal(file.Path) {
+			return nil, fmt.Errorf("t3 file path %q must lie inside T3's state dir", file.Path)
+		}
+		if !strings.HasPrefix(file.Hash, "sha256:") {
+			return nil, fmt.Errorf("t3 file hash %q must be a sha256 hash", file.Hash)
+		}
+	}
+	for _, entry := range record.T3Entries {
+		if !filepath.IsLocal(entry.Path) {
+			return nil, fmt.Errorf("t3 entry path %q must lie inside T3's state dir", entry.Path)
+		}
+		if err := checkEntryRecord(entry); err != nil {
+			return nil, err
 		}
 	}
 	return &record, nil
+}
+
+func checkEntryRecord(entry EntryRecord) error {
+	if len(entry.Key) == 0 || slices.Contains(entry.Key, "") {
+		return fmt.Errorf("entry key %q in %s must have no empty parts", entry.Key, entry.Path)
+	}
+	if entry.Match != nil && len(entry.Match) == 0 {
+		return fmt.Errorf("entry match of %q in %s must not be empty", entry.Key, entry.Path)
+	}
+	if !strings.HasPrefix(entry.Hash, "sha256:") {
+		return fmt.Errorf("entry hash %q must be a sha256 hash", entry.Hash)
+	}
+	return nil
 }

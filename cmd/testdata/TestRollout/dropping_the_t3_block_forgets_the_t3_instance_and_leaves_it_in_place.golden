@@ -1,0 +1,33 @@
+$ harnessy plan
+harness claude-test: runtime claude, dir $HOME/.claude-test
+  forget t3 secret slot $HOME/.t3/userdata/secrets/provider-env-Y2xhdWRlLXRlc3Q-QVBJX1RPS0VO.bin
+  forget t3 entry providerInstances.claude-test.driver in $HOME/.t3/userdata/settings.json
+  forget t3 setting providerInstances.claude-test.environment[name=API_TOKEN] in $HOME/.t3/userdata/settings.json
+$ harnessy apply
+harness claude-test: runtime claude, dir $HOME/.claude-test
+  forget t3 secret slot $HOME/.t3/userdata/secrets/provider-env-Y2xhdWRlLXRlc3Q-QVBJX1RPS0VO.bin
+  forget t3 entry providerInstances.claude-test.driver in $HOME/.t3/userdata/settings.json
+  forget t3 setting providerInstances.claude-test.environment[name=API_TOKEN] in $HOME/.t3/userdata/settings.json
+$ harnessy plan
+harness claude-test: runtime claude, dir $HOME/.claude-test
+  no changes
+--- home
+.claude-test/ 0755
+.claude-test/keep 0644
+  | 
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
+.local/state/harnessy/records/ 0755
+.local/state/harnessy/records/claude-test.json 0600
+  | {
+  |   "configDir": "$CONFIG",
+  |   "dir": "$HOME/.claude-test"
+  | }
+.t3/ 0755
+.t3/userdata/ 0755
+.t3/userdata/secrets/ 0755
+.t3/userdata/secrets/provider-env-Y2xhdWRlLXRlc3Q-QVBJX1RPS0VO.bin 0600
+  | sk-old
+.t3/userdata/settings.json 0644
+  | {"providerInstances": {"claude-test": {"driver": "claudeAgent", "environment": [{"name": "API_TOKEN", "value": "", "sensitive": true, "valueRedacted": true}]}}}
