@@ -1,0 +1,2 @@
+$ harnessy check
+error: harness file $CONFIG/harnesses/1claude.yaml: t3: the harness name "1claude" is the provider instance id, which must be letters, digits, - and _, starting with a letter, at most 64 long

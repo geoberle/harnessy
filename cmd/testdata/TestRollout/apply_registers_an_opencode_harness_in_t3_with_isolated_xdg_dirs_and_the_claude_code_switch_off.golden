@@ -1,0 +1,186 @@
+$ harnessy plan
+harness opencode-test: runtime opencode, dir $HOME/.opencode-test
+  create dir
+  create file config/opencode/service.json
+  create t3 secret slot $HOME/.t3/userdata/secrets/provider-env-b3BlbmNvZGUtdGVzdA-QVBJX1RPS0VO.bin
+  create t3 entry providerInstances.opencode-test.driver in $HOME/.t3/userdata/settings.json
+  create t3 setting providerInstances.opencode-test.environment[name=API_TOKEN] in $HOME/.t3/userdata/settings.json: {"name":"API_TOKEN","sensitive":true,"value":"","valueRedacted":true}
+  create t3 entry providerInstances.opencode-test.environment[name=OPENCODE_DISABLE_CLAUDE_CODE] in $HOME/.t3/userdata/settings.json
+  create t3 entry providerInstances.opencode-test.environment[name=XDG_CACHE_HOME] in $HOME/.t3/userdata/settings.json
+  create t3 entry providerInstances.opencode-test.environment[name=XDG_CONFIG_HOME] in $HOME/.t3/userdata/settings.json
+  create t3 entry providerInstances.opencode-test.environment[name=XDG_DATA_HOME] in $HOME/.t3/userdata/settings.json
+  create t3 entry providerInstances.opencode-test.environment[name=XDG_STATE_HOME] in $HOME/.t3/userdata/settings.json
+$ harnessy apply
+harness opencode-test: runtime opencode, dir $HOME/.opencode-test
+  create dir
+  create file config/opencode/service.json
+  create t3 secret slot $HOME/.t3/userdata/secrets/provider-env-b3BlbmNvZGUtdGVzdA-QVBJX1RPS0VO.bin
+  create t3 entry providerInstances.opencode-test.driver in $HOME/.t3/userdata/settings.json
+  create t3 setting providerInstances.opencode-test.environment[name=API_TOKEN] in $HOME/.t3/userdata/settings.json: {"name":"API_TOKEN","sensitive":true,"value":"","valueRedacted":true}
+  create t3 entry providerInstances.opencode-test.environment[name=OPENCODE_DISABLE_CLAUDE_CODE] in $HOME/.t3/userdata/settings.json
+  create t3 entry providerInstances.opencode-test.environment[name=XDG_CACHE_HOME] in $HOME/.t3/userdata/settings.json
+  create t3 entry providerInstances.opencode-test.environment[name=XDG_CONFIG_HOME] in $HOME/.t3/userdata/settings.json
+  create t3 entry providerInstances.opencode-test.environment[name=XDG_DATA_HOME] in $HOME/.t3/userdata/settings.json
+  create t3 entry providerInstances.opencode-test.environment[name=XDG_STATE_HOME] in $HOME/.t3/userdata/settings.json
+$ harnessy plan
+harness opencode-test: runtime opencode, dir $HOME/.opencode-test
+  no changes
+--- home
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
+.local/state/harnessy/records/ 0755
+.local/state/harnessy/records/opencode-test.json 0600
+  | {
+  |   "configDir": "$CONFIG",
+  |   "dir": "$HOME/.opencode-test",
+  |   "files": [
+  |     {
+  |       "path": "config/opencode/service.json",
+  |       "hash": "sha256:eb02d34487ad9f05859fdf900d4f4086c54b4d99a8781c4aab7ab4ff58012b56"
+  |     }
+  |   ],
+  |   "t3Entries": [
+  |     {
+  |       "path": "settings.json",
+  |       "key": [
+  |         "providerInstances",
+  |         "opencode-test",
+  |         "driver"
+  |       ],
+  |       "hash": "sha256:372662df1b70ffe8d0435e7103fce3b1417a95391d745160fd7ae8379f5d2ebb"
+  |     },
+  |     {
+  |       "path": "settings.json",
+  |       "key": [
+  |         "providerInstances",
+  |         "opencode-test",
+  |         "environment"
+  |       ],
+  |       "match": {
+  |         "name": "API_TOKEN"
+  |       },
+  |       "hash": "sha256:2911866b3d5b51a5d537dcaf3f40d3d1257f034c0a087919711c1835e1bf349c",
+  |       "setting": true
+  |     },
+  |     {
+  |       "path": "settings.json",
+  |       "key": [
+  |         "providerInstances",
+  |         "opencode-test",
+  |         "environment"
+  |       ],
+  |       "match": {
+  |         "name": "OPENCODE_DISABLE_CLAUDE_CODE"
+  |       },
+  |       "hash": "sha256:6a052edef775ac416eef9568e56ad61b8d85285f31b332439115860b5e3e1ffe"
+  |     },
+  |     {
+  |       "path": "settings.json",
+  |       "key": [
+  |         "providerInstances",
+  |         "opencode-test",
+  |         "environment"
+  |       ],
+  |       "match": {
+  |         "name": "XDG_CACHE_HOME"
+  |       },
+  |       "hash": "hash({"name":"XDG_CACHE_HOME","sensitive":false,"value":"$HOME/.opencode-test/cache"})"
+  |     },
+  |     {
+  |       "path": "settings.json",
+  |       "key": [
+  |         "providerInstances",
+  |         "opencode-test",
+  |         "environment"
+  |       ],
+  |       "match": {
+  |         "name": "XDG_CONFIG_HOME"
+  |       },
+  |       "hash": "hash({"name":"XDG_CONFIG_HOME","sensitive":false,"value":"$HOME/.opencode-test/config"})"
+  |     },
+  |     {
+  |       "path": "settings.json",
+  |       "key": [
+  |         "providerInstances",
+  |         "opencode-test",
+  |         "environment"
+  |       ],
+  |       "match": {
+  |         "name": "XDG_DATA_HOME"
+  |       },
+  |       "hash": "hash({"name":"XDG_DATA_HOME","sensitive":false,"value":"$HOME/.opencode-test/data"})"
+  |     },
+  |     {
+  |       "path": "settings.json",
+  |       "key": [
+  |         "providerInstances",
+  |         "opencode-test",
+  |         "environment"
+  |       ],
+  |       "match": {
+  |         "name": "XDG_STATE_HOME"
+  |       },
+  |       "hash": "hash({"name":"XDG_STATE_HOME","sensitive":false,"value":"$HOME/.opencode-test/state"})"
+  |     }
+  |   ],
+  |   "t3Files": [
+  |     {
+  |       "path": "secrets/provider-env-b3BlbmNvZGUtdGVzdA-QVBJX1RPS0VO.bin",
+  |       "hash": "sha256:746b4ad1ca9129e1caf080bf9406d43531b8bbf97f42cc1597ee4f3d4663938e"
+  |     }
+  |   ]
+  | }
+.opencode-test/ 0755
+.opencode-test/config/ 0755
+.opencode-test/config/opencode/ 0755
+.opencode-test/config/opencode/service.json 0644
+  | {"disabled":true}
+.t3/ 0700
+.t3/userdata/ 0700
+.t3/userdata/secrets/ 0700
+.t3/userdata/secrets/provider-env-b3BlbmNvZGUtdGVzdA-QVBJX1RPS0VO.bin 0600
+  | sk-secret
+.t3/userdata/settings.json 0600
+  | {
+  |   "providerInstances": {
+  |     "opencode-test": {
+  |       "driver": "opencode",
+  |       "environment": [
+  |         {
+  |           "name": "API_TOKEN",
+  |           "sensitive": true,
+  |           "value": "",
+  |           "valueRedacted": true
+  |         },
+  |         {
+  |           "name": "OPENCODE_DISABLE_CLAUDE_CODE",
+  |           "sensitive": false,
+  |           "value": "1"
+  |         },
+  |         {
+  |           "name": "XDG_CACHE_HOME",
+  |           "sensitive": false,
+  |           "value": "$HOME/.opencode-test/cache"
+  |         },
+  |         {
+  |           "name": "XDG_CONFIG_HOME",
+  |           "sensitive": false,
+  |           "value": "$HOME/.opencode-test/config"
+  |         },
+  |         {
+  |           "name": "XDG_DATA_HOME",
+  |           "sensitive": false,
+  |           "value": "$HOME/.opencode-test/data"
+  |         },
+  |         {
+  |           "name": "XDG_STATE_HOME",
+  |           "sensitive": false,
+  |           "value": "$HOME/.opencode-test/state"
+  |         }
+  |       ]
+  |     }
+  |   }
+  | }
+token 0600
+  | sk-secret

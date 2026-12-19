@@ -27,9 +27,12 @@ type RawOptions struct {
 type ValidatedOptions struct {
 	ConfigDir string
 	StateDir  string
-	Home      string
-	Repo      string
-	LockOnly  bool
+	// T3Dir is T3 Code's state dir, which holds its settings file and
+	// secret slots.
+	T3Dir    string
+	Home     string
+	Repo     string
+	LockOnly bool
 	// Store is the source cache below the home dir.
 	Store source.Store
 }
@@ -46,8 +49,8 @@ func bindOptions(o *RawOptions, cmd *cobra.Command) {
 	cmd.Flags().StringVar(&o.ConfigDir, "config", o.ConfigDir, "Config dir (defaults to $HARNESSY_CONFIG, then ~/.config/harnessy)")
 }
 
-// Validate resolves the config dir, and the state dir and source cache
-// below the home dir.
+// Validate resolves the config dir, and the state dir, T3's state dir and
+// source cache below the home dir.
 func (o *RawOptions) Validate() (*ValidatedOptions, error) {
 	home, err := os.UserHomeDir()
 	if err != nil {
@@ -69,6 +72,7 @@ func (o *RawOptions) Validate() (*ValidatedOptions, error) {
 	return &ValidatedOptions{
 		ConfigDir: dir,
 		StateDir:  filepath.Join(home, ".local", "state", "harnessy"),
+		T3Dir:     filepath.Join(home, ".t3", "userdata"),
 		Home:      home,
 		Repo:      o.Repo,
 		LockOnly:  o.LockOnly,
@@ -94,7 +98,7 @@ func (o *ValidatedOptions) Complete(ctx context.Context, fetch bool) (*Completed
 	if err != nil {
 		return nil, err
 	}
-	p, err := plan.Make(cfg, o.ConfigDir, o.StateDir)
+	p, err := plan.Make(cfg, o.ConfigDir, o.StateDir, o.T3Dir)
 	if err != nil {
 		return nil, err
 	}

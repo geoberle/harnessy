@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -51,6 +52,14 @@ type Harness struct {
 	// BackupDir keeps a copy of every existing file the rollout replaces,
 	// at its path relative to the harness dir.
 	BackupDir string
+	// T3Dir is T3 Code's state dir, which T3EntryOps and T3FileOps act on:
+	// the entries in its settings file and its secret slots.
+	T3Dir      string
+	T3EntryOps []EntryOp
+	T3FileOps  []FileOp
+	// T3BackupDir keeps a copy of every existing file in T3Dir the
+	// rollout replaces, at its path relative to T3Dir.
+	T3BackupDir string
 	// RecordPath and Record are the rollout record to store once the
 	// rollout succeeded.
 	RecordPath string
@@ -133,10 +142,11 @@ type DirOp struct {
 }
 
 // Make plans the rollout of every harness in cfg, keeping rollout records
-// under stateDir. configDir owns the records the plan stores; a rollout
-// record without a harness file is ignored, except that no harness may
-// share a dir with one another config dir owns.
-func Make(cfg config.Config, configDir, stateDir string) (Plan, error) {
+// under stateDir and registering harnesses in the T3 Code state dir t3Dir.
+// configDir owns the records the plan stores; a rollout record without a
+// harness file is ignored, except that no harness may share a dir with one
+// another config dir owns.
+func Make(cfg config.Config, configDir, stateDir, t3Dir string) (Plan, error) {
 	recordPaths, err := filepath.Glob(filepath.Join(stateDir, "records", "*.json"))
 	if err != nil {
 		return Plan{}, err
@@ -146,7 +156,7 @@ func Make(cfg config.Config, configDir, stateDir string) (Plan, error) {
 		if err := checkForeignDir(harness, recordPaths, configDir); err != nil {
 			return Plan{}, fmt.Errorf("harness %s: %w", harness.Name, err)
 		}
-		planned, err := makeHarness(harness, cfg.Catalog, configDir, stateDir)
+		planned, err := makeHarness(harness, cfg.Catalog, configDir, stateDir, t3Dir)
 		if err != nil {
 			return Plan{}, fmt.Errorf("harness %s: %w", harness.Name, err)
 		}
@@ -179,7 +189,7 @@ func checkForeignDir(harness config.Harness, recordPaths []string, configDir str
 	return nil
 }
 
-func makeHarness(harness config.Harness, catalog config.Catalog, configDir, stateDir string) (Harness, error) {
+func makeHarness(harness config.Harness, catalog config.Catalog, configDir, stateDir, t3Dir string) (Harness, error) {
 	desired, err := runtime.Desired(harness, catalog)
 	if err != nil {
 		return Harness{}, err
@@ -194,13 +204,15 @@ func makeHarness(harness config.Harness, catalog config.Catalog, configDir, stat
 		return Harness{}, fmt.Errorf("rollout record %s is owned by config dir %s, not %s", recordPath, record.ConfigDir, configDir)
 	}
 	planned := Harness{
-		Harness:    harness,
-		Rewritten:  desired.Rewritten,
-		Pending:    desired.Pending,
-		Dropped:    desired.Dropped,
-		BackupDir:  filepath.Join(stateDir, "backups", harness.Name),
-		RecordPath: recordPath,
-		Record:     Record{ConfigDir: configDir, Dir: harness.Dir, Links: desired.Links, CopyDirs: desired.CopyDirs},
+		Harness:     harness,
+		Rewritten:   desired.Rewritten,
+		Pending:     desired.Pending,
+		Dropped:     desired.Dropped,
+		BackupDir:   filepath.Join(stateDir, "backups", harness.Name),
+		T3Dir:       t3Dir,
+		T3BackupDir: filepath.Join(stateDir, "t3", "backups"),
+		RecordPath:  recordPath,
+		Record:      Record{ConfigDir: configDir, Dir: harness.Dir, Links: desired.Links, CopyDirs: desired.CopyDirs},
 	}
 	if record != nil && record.Dir != harness.Dir && !sameDir(record.Dir, harness.Dir) {
 		planned.PreviousDir = record.Dir
@@ -354,10 +366,79 @@ func makeHarness(harness config.Harness, catalog config.Catalog, configDir, stat
 		}
 		planned.DirOps = dirOps
 	}
-	if err := planEntries(&planned, desired.Entries, record); err != nil {
+	if record == nil {
+		record = &Record{}
+	}
+	if planned.EntryOps, planned.Record.Entries, err = planEntries(harness.Dir, desired.Entries, record.Entries, len(planned.PreviousDir) > 0, planned.RemoveDir()); err != nil {
+		return Harness{}, err
+	}
+	if err := planT3(&planned, desired, record); err != nil {
 		return Harness{}, err
 	}
 	return planned, nil
+}
+
+// planT3 plans the harness's T3 provider instance: its entries in T3's
+// settings file and its secret slots, which a moved harness dir leaves
+// owned. A harness without a t3 block forgets its instance, which stays in
+// T3 as it is, as does the slot of an env var it no longer declares; the
+// slot of one that is no longer read from a file is removed.
+func planT3(planned *Harness, desired runtime.State, record *Record) error {
+	if planned.T3 == nil {
+		for _, entry := range record.T3Entries {
+			planned.T3EntryOps = append(planned.T3EntryOps, EntryOp{Kind: Forget, Entry: entry})
+		}
+		for _, file := range record.T3Files {
+			planned.T3FileOps = append(planned.T3FileOps, FileOp{Kind: Forget, Path: file.Path, Hash: file.Hash})
+		}
+		return nil
+	}
+	var err error
+	if planned.T3EntryOps, planned.Record.T3Entries, err = planEntries(planned.T3Dir, desired.T3Entries, record.T3Entries, false, planned.T3Dir); err != nil {
+		return err
+	}
+	for _, file := range desired.T3Files {
+		planned.Record.T3Files = append(planned.Record.T3Files, FileRecord{Path: file.Path, Hash: Hash(file.Content)})
+		var owned *FileRecord
+		if i := slices.IndexFunc(record.T3Files, func(f FileRecord) bool { return f.Path == file.Path }); i >= 0 {
+			owned = &record.T3Files[i]
+		}
+		if err := RefuseSymlinkedParent(planned.T3Dir, file.Path); err != nil {
+			return err
+		}
+		// T3 keeps its secrets dir private; a slot in a dir others can
+		// read would not be.
+		dir := filepath.Join(planned.T3Dir, filepath.Dir(file.Path))
+		if info, err := os.Lstat(dir); err == nil && info.Mode().Perm()&0077 != 0 {
+			return fmt.Errorf("%s has mode %04o and is open to group or others, want 0700", dir, info.Mode().Perm())
+		} else if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return err
+		}
+		op, err := planFile(planned.T3Dir, file, owned)
+		if err != nil {
+			return err
+		}
+		if op != nil {
+			planned.T3FileOps = append(planned.T3FileOps, *op)
+		}
+	}
+	var nowLiteral []FileRecord
+	for _, owned := range record.T3Files {
+		if slices.ContainsFunc(desired.T3Files, func(file runtime.File) bool { return file.Path == owned.Path }) {
+			continue
+		}
+		if slices.ContainsFunc(planned.Env, func(env config.EnvVar) bool { return runtime.T3SecretSlot(planned.Name, env.Name) == owned.Path }) {
+			nowLiteral = append(nowLiteral, owned)
+			continue
+		}
+		planned.T3FileOps = append(planned.T3FileOps, FileOp{Kind: Forget, Path: owned.Path, Hash: owned.Hash})
+	}
+	ops, err := fileRemovals(planned.T3Dir, nowLiteral)
+	if err != nil {
+		return err
+	}
+	planned.T3FileOps = append(planned.T3FileOps, ops...)
+	return nil
 }
 
 // dirRemovals plans removing the owned dirs of skill copies from root:
@@ -566,73 +647,74 @@ func fileRemovals(dir string, owned []FileRecord) ([]FileOp, error) {
 	return ops, nil
 }
 
-// planEntries plans the entries a harness declares in its native files,
-// and the removal of owned entries it no longer declares. An entry that is
-// there already must be identical, or owned and unchanged since the last
-// rollout; anything else is an error, since Harnessy would overwrite a
-// value it didn't write.
-func planEntries(planned *Harness, desired []runtime.Entry, record *Record) error {
+// planEntries plans the entries desired in the native files below dir, and
+// the removal from removeDir of the owned entries in record that are no
+// longer declared, or all of them when moved: the entries then are in the
+// harness's previous dir. An entry that is there already must be
+// identical, or owned and unchanged since the last rollout; anything else
+// is an error, since Harnessy would overwrite a value it didn't write. It
+// returns the operations and the entries to record.
+func planEntries(dir string, desired []runtime.Entry, record []EntryRecord, moved bool, removeDir string) ([]EntryOp, []EntryRecord, error) {
 	docs := nativeDocs{}
+	var ops []EntryOp
+	var declared []EntryRecord
 	var owned []EntryRecord
-	if record != nil && len(planned.PreviousDir) == 0 {
-		owned = record.Entries
+	if !moved {
+		owned = record
 	}
 	// Keys declared null are removed whoever set them, so they are not
 	// owned afterwards.
 	var deleted []EntryRecord
 	for _, entry := range desired {
-		path := filepath.Join(planned.Dir, entry.Path)
-		value, current, ok, err := docs.at(planned.Dir, entry.Path, entry.Key)
+		path := filepath.Join(dir, entry.Path)
+		value, current, ok, err := docs.at(dir, entry.Path, entry.Key, entry.Match)
 		if err != nil {
-			return err
+			return nil, nil, err
 		}
-		i := slices.IndexFunc(owned, func(owned EntryRecord) bool { return owned.Path == entry.Path && slices.Equal(owned.Key, entry.Key) })
+		want := EntryRecord{Path: entry.Path, Key: entry.Key, Match: entry.Match, Setting: entry.Setting}
+		i := slices.IndexFunc(owned, func(owned EntryRecord) bool { return sameKey(owned, want) })
 		if entry.Delete {
-			deleted = append(deleted, EntryRecord{Path: entry.Path, Key: entry.Key})
+			deleted = append(deleted, want)
 			switch {
 			case ok:
-				planned.EntryOps = append(planned.EntryOps, EntryOp{Kind: Remove, Entry: EntryRecord{Path: entry.Path, Key: entry.Key, Hash: current, Setting: true}, Current: value, Null: true})
+				want.Hash = current
+				ops = append(ops, EntryOp{Kind: Remove, Entry: want, Current: value, Null: true})
 			case i >= 0:
-				planned.EntryOps = append(planned.EntryOps, EntryOp{Kind: Forget, Entry: owned[i], Null: true})
+				ops = append(ops, EntryOp{Kind: Forget, Entry: owned[i], Null: true})
 			}
 			continue
 		}
-		hash, err := native.Hash(entry.Value)
-		if err != nil {
-			return err
+		if want.Hash, err = native.Hash(entry.Value); err != nil {
+			return nil, nil, err
 		}
-		declared := EntryRecord{Path: entry.Path, Key: entry.Key, Hash: hash, Setting: entry.Setting}
-		planned.Record.Entries = append(planned.Record.Entries, declared)
+		declared = append(declared, want)
+		name := native.MatchPath(entry.Key, entry.Match)
 		switch {
 		case !ok:
-			planned.EntryOps = append(planned.EntryOps, EntryOp{Kind: Create, Entry: declared, Value: entry.Value})
-		case current == hash:
-			if i < 0 || owned[i].Hash != hash {
-				planned.EntryOps = append(planned.EntryOps, EntryOp{Kind: Adopt, Entry: declared, Current: value})
+			ops = append(ops, EntryOp{Kind: Create, Entry: want, Value: entry.Value})
+		case current == want.Hash:
+			if i < 0 || owned[i].Hash != want.Hash {
+				ops = append(ops, EntryOp{Kind: Adopt, Entry: want, Current: value})
 			}
 		case i >= 0 && current == owned[i].Hash:
-			planned.EntryOps = append(planned.EntryOps, EntryOp{Kind: Update, Entry: declared, Value: entry.Value, Current: value, OwnedHash: owned[i].Hash})
+			ops = append(ops, EntryOp{Kind: Update, Entry: want, Value: entry.Value, Current: value, OwnedHash: owned[i].Hash})
 		case i >= 0:
-			return fmt.Errorf("%s: %s %s changed since the last rollout", path, entryNoun(declared), native.Path(entry.Key))
+			return nil, nil, fmt.Errorf("%s: %s %s changed since the last rollout", path, entryNoun(want), name)
 		default:
-			return fmt.Errorf("%s: %s %s exists and differs from the declared one", path, entryNoun(declared), native.Path(entry.Key))
+			return nil, nil, fmt.Errorf("%s: %s %s exists and differs from the declared one", path, entryNoun(want), name)
 		}
 	}
-	if record == nil {
-		return nil
-	}
 	var undeclared []EntryRecord
-	for _, entry := range record.Entries {
-		if len(planned.PreviousDir) > 0 || !slices.ContainsFunc(append(deleted, planned.Record.Entries...), func(declared EntryRecord) bool { return sameKey(declared, entry) }) {
+	for _, entry := range record {
+		if moved || !slices.ContainsFunc(append(deleted, declared...), func(declared EntryRecord) bool { return sameKey(declared, entry) }) {
 			undeclared = append(undeclared, entry)
 		}
 	}
-	ops, err := entryRemovals(docs, record.Dir, undeclared)
+	removals, err := entryRemovals(docs, removeDir, undeclared)
 	if err != nil {
-		return err
+		return nil, nil, err
 	}
-	planned.EntryOps = append(planned.EntryOps, ops...)
-	return nil
+	return append(ops, removals...), declared, nil
 }
 
 // entryRemovals plans removing the owned entries from the native files in
@@ -647,7 +729,7 @@ func entryRemovals(docs nativeDocs, dir string, owned []EntryRecord) ([]EntryOp,
 			continue
 		}
 		path := filepath.Join(dir, entry.Path)
-		_, current, ok, err := docs.at(dir, entry.Path, entry.Key)
+		_, current, ok, err := docs.at(dir, entry.Path, entry.Key, entry.Match)
 		if err != nil {
 			return nil, err
 		}
@@ -657,7 +739,7 @@ func entryRemovals(docs nativeDocs, dir string, owned []EntryRecord) ([]EntryOp,
 		case current == entry.Hash:
 			ops = append(ops, EntryOp{Kind: Remove, Entry: entry})
 		default:
-			return nil, fmt.Errorf("%s: entry %s changed since the last rollout", path, native.Path(entry.Key))
+			return nil, fmt.Errorf("%s: entry %s changed since the last rollout", path, native.MatchPath(entry.Key, entry.Match))
 		}
 	}
 	return ops, nil
@@ -673,11 +755,11 @@ func Hash(content []byte) string {
 // it is read once.
 type nativeDocs map[string]map[string]any
 
-// at returns the value of the entry at key in the native file at rel below
-// dir, its content hash, and whether it is there. A native file that is not
-// a regular file, or lies behind a symlinked dir, is an error, as for a
-// generated file.
-func (d nativeDocs) at(dir, rel string, key []string) (any, string, bool, error) {
+// at returns the value of the entry at key and match in the native file at
+// rel below dir, its content hash, and whether it is there. A native file
+// that is not a regular file, or lies behind a symlinked dir, is an error,
+// as for a generated file.
+func (d nativeDocs) at(dir, rel string, key []string, match map[string]string) (any, string, bool, error) {
 	path := filepath.Join(dir, rel)
 	doc, ok := d[path]
 	if !ok {
@@ -696,7 +778,7 @@ func (d nativeDocs) at(dir, rel string, key []string) (any, string, bool, error)
 		}
 		d[path] = doc
 	}
-	value, ok, err := native.Get(doc, key)
+	value, ok, err := native.Get(doc, key, match)
 	if err != nil {
 		return nil, "", false, fmt.Errorf("%s: %w", path, err)
 	}
@@ -712,7 +794,7 @@ func (d nativeDocs) at(dir, rel string, key []string) (any, string, bool, error)
 
 // sameKey reports whether a and b address the same entry.
 func sameKey(a, b EntryRecord) bool {
-	return a.Path == b.Path && slices.Equal(a.Key, b.Key)
+	return a.Path == b.Path && slices.Equal(a.Key, b.Key) && maps.Equal(a.Match, b.Match)
 }
 
 // sameDir reports whether a and b both exist and are the same dir, reached
@@ -790,7 +872,7 @@ func (p Plan) Print(out io.Writer) error {
 		if _, err := fmt.Fprintf(out, "harness %s: runtime %s, dir %s\n", harness.Name, harness.Runtime, harness.Dir); err != nil {
 			return err
 		}
-		if !harness.CreateDir && len(harness.Ops) == 0 && len(harness.FileOps) == 0 && len(harness.EntryOps) == 0 && len(harness.DirOps) == 0 && len(harness.Pending) == 0 {
+		if !harness.CreateDir && len(harness.Ops) == 0 && len(harness.FileOps) == 0 && len(harness.EntryOps) == 0 && len(harness.DirOps) == 0 && len(harness.Pending) == 0 && len(harness.T3EntryOps) == 0 && len(harness.T3FileOps) == 0 {
 			if _, err := fmt.Fprintln(out, "  no changes"); err != nil {
 				return err
 			}
@@ -827,7 +909,23 @@ func (p Plan) Print(out io.Writer) error {
 			if err != nil {
 				return err
 			}
-			if _, err := fmt.Fprintf(out, "  %s %s %s in %s%s\n", op.Kind, entryNoun(op.Entry), native.Path(op.Entry.Key), path, change); err != nil {
+			if _, err := fmt.Fprintf(out, "  %s %s %s in %s%s\n", op.Kind, entryNoun(op.Entry), native.MatchPath(op.Entry.Key, op.Entry.Match), path, change); err != nil {
+				return err
+			}
+		}
+		// A secret slot shows no content, and an env var read from a file
+		// shows only the redacted entry T3's settings file holds.
+		for _, op := range harness.T3FileOps {
+			if _, err := fmt.Fprintf(out, "  %s t3 secret slot %s\n", op.Kind, filepath.Join(harness.T3Dir, op.Path)); err != nil {
+				return err
+			}
+		}
+		for _, op := range harness.T3EntryOps {
+			change, err := settingChange(op)
+			if err != nil {
+				return err
+			}
+			if _, err := fmt.Fprintf(out, "  %s t3 %s %s in %s%s\n", op.Kind, entryNoun(op.Entry), native.MatchPath(op.Entry.Key, op.Entry.Match), filepath.Join(harness.T3Dir, op.Entry.Path), change); err != nil {
 				return err
 			}
 		}
