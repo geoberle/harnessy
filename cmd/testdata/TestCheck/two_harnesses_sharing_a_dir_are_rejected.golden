@@ -1,0 +1,2 @@
+$ harnessy check
+error: harness file $CONFIG/harnesses/b.yaml: dir: $HOME/.claude-test is also the dir of harness a

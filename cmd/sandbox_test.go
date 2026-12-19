@@ -17,9 +17,10 @@ import (
 var update = flag.Bool("update", false, "regenerate golden fixtures")
 
 // sandbox runs the harnessy CLI in-process against throwaway dirs: a temp
-// home (harness dirs, state and cache live below it), a temp config dir and
-// injected stdin, stdout and stderr. HOME and HARNESSY_CONFIG point at them,
-// so nothing reaches the real user dirs.
+// home (harness dirs, state and cache live below it), a temp config dir
+// whose files may refer to both as $HOME and $CONFIG, and injected stdin,
+// stdout and stderr. HOME and HARNESSY_CONFIG point at them, so nothing
+// reaches the real user dirs.
 type sandbox struct {
 	t      *testing.T
 	home   string
@@ -31,8 +32,9 @@ func newSandbox(t *testing.T, config map[string]string) *sandbox {
 	s := &sandbox{t: t, home: t.TempDir(), config: t.TempDir()}
 	t.Setenv("HOME", s.home)
 	t.Setenv("HARNESSY_CONFIG", s.config)
+	expand := strings.NewReplacer("$HOME", s.home, "$CONFIG", s.config)
 	for path, content := range config {
-		s.write(filepath.Join(s.config, path), content)
+		s.write(filepath.Join(s.config, path), expand.Replace(content))
 	}
 	return s
 }
@@ -133,12 +135,12 @@ func (s *sandbox) tree() string {
 	return s.normalize(out.String())
 }
 
-// snapshot records every entry below the home dir byte for byte, with its
-// mode, mtime and symlink target, to prove a rollout touched nothing.
-func (s *sandbox) snapshot() map[string]string {
+// snapshot records every entry below root byte for byte, with its mode,
+// mtime and symlink target, to prove a command touched nothing.
+func (s *sandbox) snapshot(root string) map[string]string {
 	s.t.Helper()
 	entries := map[string]string{}
-	err := filepath.WalkDir(s.home, func(path string, entry fs.DirEntry, err error) error {
+	err := filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}

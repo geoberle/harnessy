@@ -41,6 +41,8 @@ func (o *RawOptions) Validate() (*ValidatedOptions, error) {
 	if err != nil {
 		return nil, err
 	}
+	// $HOME may carry a trailing slash; harness dirs are compared cleaned.
+	home = filepath.Clean(home)
 	dir, err := filepath.Abs(config.ResolveDir(o.ConfigDir, os.Getenv("HARNESSY_CONFIG"), home))
 	if err != nil {
 		return nil, err

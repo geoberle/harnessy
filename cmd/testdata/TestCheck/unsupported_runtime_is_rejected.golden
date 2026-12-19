@@ -1,0 +1,2 @@
+$ harnessy check
+error: harness file $CONFIG/harnesses/cursor-test.yaml: runtime: unsupported "cursor"
