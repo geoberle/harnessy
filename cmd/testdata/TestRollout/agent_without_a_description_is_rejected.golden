@@ -1,0 +1,3 @@
+$ harnessy apply
+error: agent file $CONFIG/catalog/agents/plain.md: description: required
+--- home

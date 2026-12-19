@@ -1,0 +1,7 @@
+$ harnessy apply
+error: harness codex-test: $HOME/.codex-test/agents/plain.toml exists and differs from the file Harnessy would write
+--- home
+.codex-test/ 0755
+.codex-test/agents/ 0755
+.codex-test/agents/plain.toml 0644
+  | hand-made

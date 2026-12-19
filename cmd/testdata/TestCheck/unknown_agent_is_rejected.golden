@@ -1,0 +1,2 @@
+$ harnessy check
+error: harness file $CONFIG/harnesses/codex-test.yaml: agents: unknown agent "missing"

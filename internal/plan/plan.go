@@ -3,6 +3,9 @@
 package plan
 
 import (
+	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -34,23 +37,31 @@ type Harness struct {
 	// since; remove operations act on it instead of Dir.
 	PreviousDir string
 	Ops         []Op
+	FileOps     []FileOp
+	// Dropped reports the agent fields the runtime's conversion leaves out.
+	Dropped []runtime.DroppedFields
 	// RecordPath and Record are the rollout record to store once the
 	// rollout succeeded.
 	RecordPath string
 	Record     Record
 }
 
-// Kind is what an operation does to its link.
+// Kind is what an operation does to its link or file.
 type Kind string
 
 const (
-	// Create makes a link that does not exist yet.
+	// Create makes a link or file that does not exist yet.
 	Create Kind = "create"
-	// Adopt takes an identical link Harnessy does not own into the record.
+	// Update replaces the content of an owned file that is unchanged since
+	// the last rollout.
+	Update Kind = "update"
+	// Adopt takes an identical link or file Harnessy does not own into the
+	// record.
 	Adopt Kind = "adopt"
-	// Remove deletes an owned link that is no longer declared.
+	// Remove deletes an owned link or file that is no longer declared.
 	Remove Kind = "remove"
-	// Forget drops an owned link that is already gone from the record.
+	// Forget drops an owned link or file that is already gone from the
+	// record.
 	Forget Kind = "forget"
 )
 
@@ -58,6 +69,19 @@ const (
 type Op struct {
 	Kind Kind
 	Link runtime.Link
+}
+
+// FileOp is one operation on a file Harnessy generates in a harness dir.
+type FileOp struct {
+	Kind Kind
+	// Path is relative to the harness dir.
+	Path string
+	// Content and Mode are what create and update write.
+	Content []byte
+	Mode    fs.FileMode
+	// Hash is the content hash the file must still have on disk when
+	// update or remove acts on it.
+	Hash string
 }
 
 // Make plans the rollout of every harness in cfg, keeping rollout records
@@ -87,9 +111,9 @@ func Make(cfg config.Config, stateDir string) (Plan, error) {
 		p.Harnesses = append(p.Harnesses, planned)
 	}
 	slices.SortFunc(p.Harnesses, func(a, b Harness) int { return strings.Compare(a.Name, b.Name) })
-	// A link another harness now declares in the same dir, as after a
-	// harness file was renamed, is handed over: that harness adopts or
-	// keeps it, so it is neither removed nor forgotten here.
+	// A link or file another harness now declares in the same dir, as
+	// after a harness file was renamed, is handed over: that harness adopts
+	// or keeps it, so it is neither removed nor forgotten here.
 	for i := range p.Harnesses {
 		removing := &p.Harnesses[i]
 		for _, other := range p.Harnesses {
@@ -98,6 +122,9 @@ func Make(cfg config.Config, stateDir string) (Plan, error) {
 			}
 			removing.Ops = slices.DeleteFunc(removing.Ops, func(op Op) bool {
 				return (op.Kind == Remove || op.Kind == Forget) && slices.Contains(other.Record.Links, op.Link)
+			})
+			removing.FileOps = slices.DeleteFunc(removing.FileOps, func(op FileOp) bool {
+				return (op.Kind == Remove || op.Kind == Forget) && slices.Contains(other.Record.Files, FileRecord{Path: op.Path, Hash: op.Hash})
 			})
 		}
 	}
@@ -119,10 +146,15 @@ func makeTeardown(name, recordPath string) (Harness, error) {
 	if err != nil {
 		return Harness{}, err
 	}
+	fileOps, err := fileRemovals(record.Dir, record.Files)
+	if err != nil {
+		return Harness{}, err
+	}
 	return Harness{
 		Harness:    config.Harness{Name: name, Dir: record.Dir},
 		Teardown:   true,
 		Ops:        ops,
+		FileOps:    fileOps,
 		RecordPath: recordPath,
 	}, nil
 }
@@ -139,6 +171,7 @@ func makeHarness(harness config.Harness, catalog config.Catalog, stateDir string
 	}
 	planned := Harness{
 		Harness:    harness,
+		Dropped:    desired.Dropped,
 		RecordPath: recordPath,
 		Record:     Record{Dir: harness.Dir, Links: desired.Links},
 	}
@@ -187,7 +220,107 @@ func makeHarness(harness config.Harness, catalog config.Catalog, stateDir string
 		}
 		planned.Ops = append(planned.Ops, ops...)
 	}
+	for _, file := range desired.Files {
+		planned.Record.Files = append(planned.Record.Files, FileRecord{Path: file.Path, Hash: Hash(file.Content)})
+		var owned *FileRecord
+		if record != nil && len(planned.PreviousDir) == 0 {
+			if i := slices.IndexFunc(record.Files, func(f FileRecord) bool { return f.Path == file.Path }); i >= 0 {
+				owned = &record.Files[i]
+			}
+		}
+		op, err := planFile(harness.Dir, file, owned)
+		if err != nil {
+			return Harness{}, err
+		}
+		if op != nil {
+			planned.FileOps = append(planned.FileOps, *op)
+		}
+	}
+	if record != nil {
+		var undeclared []FileRecord
+		for _, owned := range record.Files {
+			if len(planned.PreviousDir) > 0 || !slices.ContainsFunc(desired.Files, func(file runtime.File) bool { return file.Path == owned.Path }) {
+				undeclared = append(undeclared, owned)
+			}
+		}
+		fileOps, err := fileRemovals(record.Dir, undeclared)
+		if err != nil {
+			return Harness{}, err
+		}
+		planned.FileOps = append(planned.FileOps, fileOps...)
+	}
 	return planned, nil
+}
+
+// planFile returns the operation that brings file in line in dir, or nil
+// when it already is. owned is the file's entry in the rollout record, if
+// any.
+func planFile(dir string, file runtime.File, owned *FileRecord) (*FileOp, error) {
+	path := filepath.Join(dir, file.Path)
+	info, err := os.Lstat(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return &FileOp{Kind: Create, Path: file.Path, Content: file.Content, Mode: file.Mode}, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	if !info.Mode().IsRegular() {
+		return nil, fmt.Errorf("%s exists and is not a regular file", path)
+	}
+	content, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	identical := bytes.Equal(content, file.Content) && info.Mode().Perm() == file.Mode
+	switch {
+	case identical && owned != nil:
+		return nil, nil
+	case identical:
+		return &FileOp{Kind: Adopt, Path: file.Path}, nil
+	case owned == nil:
+		return nil, fmt.Errorf("%s exists and differs from the file Harnessy would write", path)
+	case owned.Hash != Hash(content):
+		return nil, fmt.Errorf("%s changed since the last rollout", path)
+	default:
+		return &FileOp{Kind: Update, Path: file.Path, Content: file.Content, Mode: file.Mode, Hash: owned.Hash}, nil
+	}
+}
+
+// fileRemovals plans removing the owned files from dir: remove for those
+// still there, forget for those already gone. An owned file that changed
+// since the rollout that recorded it is an error, since it now holds
+// someone else's edits.
+func fileRemovals(dir string, owned []FileRecord) ([]FileOp, error) {
+	var ops []FileOp
+	for _, file := range owned {
+		path := filepath.Join(dir, file.Path)
+		info, err := os.Lstat(path)
+		if errors.Is(err, fs.ErrNotExist) {
+			ops = append(ops, FileOp{Kind: Forget, Path: file.Path, Hash: file.Hash})
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		if !info.Mode().IsRegular() {
+			return nil, fmt.Errorf("%s is no longer the file in the rollout record", path)
+		}
+		content, err := os.ReadFile(path)
+		if err != nil {
+			return nil, err
+		}
+		if Hash(content) != file.Hash {
+			return nil, fmt.Errorf("%s changed since the last rollout", path)
+		}
+		ops = append(ops, FileOp{Kind: Remove, Path: file.Path, Hash: file.Hash})
+	}
+	return ops, nil
+}
+
+// Hash is the content hash the rollout record keeps for a file.
+func Hash(content []byte) string {
+	sum := sha256.Sum256(content)
+	return "sha256:" + hex.EncodeToString(sum[:])
 }
 
 // sameDir reports whether a and b both exist and are the same dir, reached
@@ -257,11 +390,10 @@ func (p Plan) Print(out io.Writer) error {
 		} else if _, err := fmt.Fprintf(out, "harness %s: runtime %s, dir %s\n", harness.Name, harness.Runtime, harness.Dir); err != nil {
 			return err
 		}
-		if !harness.Teardown && !harness.CreateDir && len(harness.Ops) == 0 {
+		if !harness.Teardown && !harness.CreateDir && len(harness.Ops) == 0 && len(harness.FileOps) == 0 {
 			if _, err := fmt.Fprintln(out, "  no changes"); err != nil {
 				return err
 			}
-			continue
 		}
 		if harness.CreateDir {
 			if _, err := fmt.Fprintln(out, "  create dir"); err != nil {
@@ -277,8 +409,24 @@ func (p Plan) Print(out io.Writer) error {
 				return err
 			}
 		}
+		for _, op := range harness.FileOps {
+			path := op.Path
+			if (op.Kind == Remove || op.Kind == Forget) && len(harness.PreviousDir) > 0 {
+				path = filepath.Join(harness.PreviousDir, path)
+			}
+			if _, err := fmt.Fprintf(out, "  %s file %s\n", op.Kind, path); err != nil {
+				return err
+			}
+		}
 		if harness.Teardown {
 			if _, err := fmt.Fprintln(out, "  delete rollout record"); err != nil {
+				return err
+			}
+		}
+		// Dropped fields show on every run, not only when a file changes,
+		// so what a runtime does not get stays visible.
+		for _, dropped := range harness.Dropped {
+			if _, err := fmt.Fprintf(out, "  agent %s drops %s\n", dropped.Agent, strings.Join(dropped.Fields, ", ")); err != nil {
 				return err
 			}
 		}

@@ -1,0 +1,20 @@
+$ harnessy plan
+harness claude-test: runtime claude, dir $HOME/.claude-test
+  remove link agents/plain.md -> $CONFIG/catalog/agents/plain.md
+$ harnessy apply
+harness claude-test: runtime claude, dir $HOME/.claude-test
+  remove link agents/plain.md -> $CONFIG/catalog/agents/plain.md
+$ harnessy plan
+harness claude-test: runtime claude, dir $HOME/.claude-test
+  no changes
+--- home
+.claude-test/ 0755
+.claude-test/agents/ 0755
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
+.local/state/harnessy/records/ 0755
+.local/state/harnessy/records/claude-test.json 0600
+  | {
+  |   "dir": "$HOME/.claude-test"
+  | }

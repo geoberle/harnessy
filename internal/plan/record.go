@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/geoberle/harnessy/internal/runtime"
 )
@@ -16,6 +17,14 @@ import (
 type Record struct {
 	Dir   string         `json:"dir"`
 	Links []runtime.Link `json:"links,omitempty"`
+	Files []FileRecord   `json:"files,omitempty"`
+}
+
+// FileRecord is a file Harnessy generated, with the content hash it wrote.
+type FileRecord struct {
+	// Path is relative to the harness dir.
+	Path string `json:"path"`
+	Hash string `json:"hash"`
 }
 
 // Marshal renders the record as it is stored.
@@ -51,6 +60,14 @@ func loadRecord(path string) (*Record, error) {
 		}
 		if !filepath.IsAbs(link.Target) {
 			return nil, fmt.Errorf("link target %q must be absolute", link.Target)
+		}
+	}
+	for _, file := range record.Files {
+		if !filepath.IsLocal(file.Path) {
+			return nil, fmt.Errorf("file path %q must lie inside the harness dir", file.Path)
+		}
+		if !strings.HasPrefix(file.Hash, "sha256:") {
+			return nil, fmt.Errorf("file hash %q must be a sha256 hash", file.Hash)
 		}
 	}
 	return &record, nil

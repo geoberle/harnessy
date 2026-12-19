@@ -1,0 +1,32 @@
+$ harnessy plan
+harness codex-test: runtime codex, dir $HOME/.codex-test
+  update file agents/plain.toml
+$ harnessy apply
+harness codex-test: runtime codex, dir $HOME/.codex-test
+  update file agents/plain.toml
+$ harnessy plan
+harness codex-test: runtime codex, dir $HOME/.codex-test
+  no changes
+--- home
+.codex-test/ 0755
+.codex-test/agents/ 0755
+.codex-test/agents/plain.toml 0644
+  | name = 'plain'
+  | description = 'New'
+  | developer_instructions = """
+  | Do it.
+  | """
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
+.local/state/harnessy/records/ 0755
+.local/state/harnessy/records/codex-test.json 0600
+  | {
+  |   "dir": "$HOME/.codex-test",
+  |   "files": [
+  |     {
+  |       "path": "agents/plain.toml",
+  |       "hash": "sha256:ef1d700790cb8253df957748b822a428c6287ae9513b7b0cb283d6a921aa6f74"
+  |     }
+  |   ]
+  | }

@@ -41,6 +41,8 @@ type Catalog struct {
 	// Skills maps a skill name to the absolute path of its dir: an own
 	// skill in the config dir, or a source skill in the cache.
 	Skills map[string]string
+	// Agents maps an agent name to the agent.
+	Agents map[string]Agent
 	// Bundles maps a bundle name to its members, each present in the
 	// catalog.
 	Bundles map[string]Bundle
@@ -52,14 +54,29 @@ type Catalog struct {
 // as one unit.
 type Bundle struct {
 	Skills []string
+	Agents []string
+}
+
+// Agent is a Claude-format agent file: YAML frontmatter, then the body.
+type Agent struct {
+	// Path is the absolute path of the agent file.
+	Path string
+	// Description is the frontmatter's description, never empty.
+	Description string
+	// Body is the text after the frontmatter without leading and trailing
+	// blank lines, never empty.
+	Body string
+	// ExtraFields are the sorted frontmatter keys other than name and
+	// description.
+	ExtraFields []string
 }
 
 type bundleEntry struct {
 	Skills []string `yaml:"skills"`
-	// Agents and MCP are parsed so that a bundle naming them fails with a
-	// clear message until those kinds exist.
 	Agents []string `yaml:"agents"`
-	MCP    []string `yaml:"mcp"`
+	// MCP is parsed so that a bundle naming it fails with a clear message
+	// until that kind exists.
+	MCP []string `yaml:"mcp"`
 	// Bundles is parsed only to reject nesting with a clear message.
 	Bundles []string `yaml:"bundles"`
 }
@@ -74,6 +91,8 @@ type Harness struct {
 	// skills of every referenced bundle, each once and present in the
 	// catalog.
 	Skills []string
+	// Agents is the effective agent set, built like Skills.
+	Agents []string
 }
 
 type harnessFile struct {
@@ -81,6 +100,7 @@ type harnessFile struct {
 	Dir     string   `yaml:"dir"`
 	Bundles []string `yaml:"bundles"`
 	Skills  []string `yaml:"skills"`
+	Agents  []string `yaml:"agents"`
 }
 
 // ResolveDir picks the config dir: the flag, then $HARNESSY_CONFIG, then
@@ -123,17 +143,21 @@ func Load(dir, home string, store source.Store) (Config, error) {
 			providers[name] = provider
 		}
 	}
+	agents, err := loadAgents(filepath.Join(dir, "catalog", "agents"))
+	if err != nil {
+		return Config{}, err
+	}
 	files, err := filepath.Glob(filepath.Join(dir, "harnesses", "*.yaml"))
 	if err != nil {
 		return Config{}, err
 	}
 	sort.Strings(files)
 	bundlesFile := filepath.Join(dir, "catalog", "bundles.yaml")
-	bundles, err := loadBundles(bundlesFile, skills)
+	bundles, err := loadBundles(bundlesFile, skills, agents)
 	if err != nil {
 		return Config{}, fmt.Errorf("bundles file %s: %w", bundlesFile, err)
 	}
-	cfg := Config{Catalog: Catalog{Skills: skills, Bundles: bundles, Sources: sources}}
+	cfg := Config{Catalog: Catalog{Skills: skills, Agents: agents, Bundles: bundles, Sources: sources}}
 	dirs := map[string]string{}
 	for _, file := range files {
 		harness, err := loadHarness(file, dir, home, cfg.Catalog)
@@ -166,7 +190,7 @@ func loadSkills(dir string) (map[string]string, error) {
 	return skills, nil
 }
 
-func loadBundles(file string, skills map[string]string) (map[string]Bundle, error) {
+func loadBundles(file string, skills map[string]string, agents map[string]Agent) (map[string]Bundle, error) {
 	data, err := os.ReadFile(file)
 	if errors.Is(err, fs.ErrNotExist) {
 		return map[string]Bundle{}, nil
@@ -192,18 +216,96 @@ func loadBundles(file string, skills map[string]string) (map[string]Bundle, erro
 		if len(bundle.Bundles) > 0 {
 			return nil, fmt.Errorf("bundle %q: bundles: a bundle must not reference another bundle", name)
 		}
-		if len(bundle.Agents) > 0 {
-			return nil, fmt.Errorf("bundle %q: agents: not supported yet", name)
-		}
 		if len(bundle.MCP) > 0 {
 			return nil, fmt.Errorf("bundle %q: mcp: not supported yet", name)
 		}
 		if err := checkReferences("skill", bundle.Skills, skills); err != nil {
 			return nil, fmt.Errorf("bundle %q: skills: %w", name, err)
 		}
-		bundles[name] = Bundle{Skills: bundle.Skills}
+		if err := checkReferences("agent", bundle.Agents, agents); err != nil {
+			return nil, fmt.Errorf("bundle %q: agents: %w", name, err)
+		}
+		bundles[name] = Bundle{Skills: bundle.Skills, Agents: bundle.Agents}
 	}
 	return bundles, nil
+}
+
+// loadAgents reads every <name>.md file in dir as an agent.
+func loadAgents(dir string) (map[string]Agent, error) {
+	entries, err := os.ReadDir(dir)
+	if errors.Is(err, fs.ErrNotExist) {
+		return map[string]Agent{}, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	agents := map[string]Agent{}
+	for _, entry := range entries {
+		name, ok := strings.CutSuffix(entry.Name(), ".md")
+		if !ok || !entry.Type().IsRegular() {
+			continue
+		}
+		path := filepath.Join(dir, entry.Name())
+		agent, err := loadAgent(path, name)
+		if err != nil {
+			return nil, fmt.Errorf("agent file %s: %w", path, err)
+		}
+		agents[name] = agent
+	}
+	return agents, nil
+}
+
+func loadAgent(path, name string) (Agent, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return Agent{}, err
+	}
+	rest, ok := strings.CutPrefix(string(data), "---\n")
+	if !ok {
+		return Agent{}, fmt.Errorf("must start with a --- frontmatter line")
+	}
+	// The frontmatter ends at the first --- line, which may also be the
+	// first line after the opening one or the file's last line.
+	frontmatter, body, ok := strings.Cut("\n"+rest, "\n---\n")
+	if !ok {
+		frontmatter, ok = strings.CutSuffix("\n"+rest, "\n---")
+	}
+	if !ok {
+		return Agent{}, fmt.Errorf("frontmatter: missing closing --- line")
+	}
+	var fields map[string]any
+	if err := yaml.Unmarshal([]byte(frontmatter), &fields); err != nil {
+		return Agent{}, fmt.Errorf("frontmatter: %w", err)
+	}
+	// Claude ignores an agent file without a name.
+	value, ok := fields["name"]
+	if !ok {
+		return Agent{}, fmt.Errorf("name: required")
+	}
+	if value != name {
+		return Agent{}, fmt.Errorf("name: %v differs from the file name %q", value, name)
+	}
+	value, ok = fields["description"]
+	description, isString := value.(string)
+	if ok && !isString {
+		return Agent{}, fmt.Errorf("description: must be a string")
+	}
+	if len(strings.TrimSpace(description)) == 0 {
+		return Agent{}, fmt.Errorf("description: required")
+	}
+	// Only blank lines are trimmed, so a first line's indentation stays.
+	body = strings.Trim(body, "\n")
+	if len(strings.TrimSpace(body)) == 0 {
+		return Agent{}, fmt.Errorf("body: required")
+	}
+	agent := Agent{Path: path, Description: description, Body: body}
+	for key := range fields {
+		if key != "name" && key != "description" {
+			agent.ExtraFields = append(agent.ExtraFields, key)
+		}
+	}
+	sort.Strings(agent.ExtraFields)
+	return agent, nil
 }
 
 // checkReferences fails on a name that is not in known or appears twice.
@@ -292,15 +394,21 @@ func loadHarness(file, configDir, home string, catalog Catalog) (Harness, error)
 	if err := checkReferences("skill", raw.Skills, catalog.Skills); err != nil {
 		return Harness{}, fmt.Errorf("skills: %w", err)
 	}
+	if err := checkReferences("agent", raw.Agents, catalog.Agents); err != nil {
+		return Harness{}, fmt.Errorf("agents: %w", err)
+	}
 	skills := [][]string{raw.Skills}
+	agents := [][]string{raw.Agents}
 	for _, bundle := range raw.Bundles {
 		skills = append(skills, catalog.Bundles[bundle].Skills)
+		agents = append(agents, catalog.Bundles[bundle].Agents)
 	}
 	return Harness{
 		Name:    name,
 		Runtime: raw.Runtime,
 		Dir:     dir,
 		Skills:  union(skills...),
+		Agents:  union(agents...),
 	}, nil
 }
 

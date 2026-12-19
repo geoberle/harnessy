@@ -1,0 +1,19 @@
+$ harnessy plan
+harness codex-old: tear down, dir $HOME/.codex-old
+  remove file agents/plain.toml
+  delete rollout record
+$ harnessy apply --allow-teardown
+harness codex-old: tear down, dir $HOME/.codex-old
+  remove file agents/plain.toml
+  delete rollout record
+--- home
+.codex-old/ 0755
+.codex-old/agents/ 0755
+.codex-old/agents/hand-made.toml 0644
+  | hand-made
+.codex-old/config.toml 0644
+  | 
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
+.local/state/harnessy/records/ 0755

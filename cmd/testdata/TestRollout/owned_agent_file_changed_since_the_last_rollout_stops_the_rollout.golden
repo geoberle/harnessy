@@ -1,0 +1,13 @@
+$ harnessy apply
+error: harness codex-test: $HOME/.codex-test/agents/plain.toml changed since the last rollout
+--- home
+.codex-test/ 0755
+.codex-test/agents/ 0755
+.codex-test/agents/plain.toml 0644
+  | hand-edited
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
+.local/state/harnessy/records/ 0755
+.local/state/harnessy/records/codex-test.json 0644
+  | {"dir": "$HOME/.codex-test", "files": [{"path": "agents/plain.toml", "hash": "sha256:0000000000000000000000000000000000000000000000000000000000000000"}]}
