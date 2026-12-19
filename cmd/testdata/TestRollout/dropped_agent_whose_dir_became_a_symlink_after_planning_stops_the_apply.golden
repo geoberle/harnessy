@@ -1,0 +1,16 @@
+$ harnessy apply
+harness codex-test: runtime codex, dir $HOME/.codex-test
+  remove file agents/plain.toml
+error: harness codex-test: $HOME/.codex-test/agents is a symlink, and Harnessy doesn't write through it
+--- home
+.codex-test/ 0755
+.codex-test/agents -> $HOME/elsewhere
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
+.local/state/harnessy/records/ 0755
+.local/state/harnessy/records/codex-test.json 0644
+  | {"dir": "$HOME/.codex-test", "files": [{"path": "agents/plain.toml", "hash": "sha256:73cb3858a687a8494ca3323053016282f3dad39d42cf62ca4e79dda2aac7d9ac"}]}
+elsewhere/ 0755
+elsewhere/plain.toml 0644
+  | x

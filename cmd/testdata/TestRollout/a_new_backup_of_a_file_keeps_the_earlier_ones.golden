@@ -1,0 +1,36 @@
+$ harnessy apply
+harness codex-test: runtime codex, dir $HOME/.codex-test
+  create entry mcp_servers.local in config.toml
+--- home
+.codex-test/ 0755
+.codex-test/config.toml 0644
+  | model = 'gpt-5'
+  | 
+  | [mcp_servers]
+  | [mcp_servers.local]
+  | command = 'local-mcp'
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
+.local/state/harnessy/backups/ 0755
+.local/state/harnessy/backups/codex-test/ 0755
+.local/state/harnessy/backups/codex-test/config.toml.1 0644
+  | model = "gpt-4"
+.local/state/harnessy/backups/codex-test/config.toml.2 0600
+  | model = "gpt-5"
+.local/state/harnessy/records/ 0755
+.local/state/harnessy/records/codex-test.json 0600
+  | {
+  |   "configDir": "$CONFIG",
+  |   "dir": "$HOME/.codex-test",
+  |   "entries": [
+  |     {
+  |       "path": "config.toml",
+  |       "key": [
+  |         "mcp_servers",
+  |         "local"
+  |       ],
+  |       "hash": "sha256:1e0994261543bfc7e7683a0fc786d719d0693886f3635cbc1ce7dd5db7e25772"
+  |     }
+  |   ]
+  | }

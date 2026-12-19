@@ -44,6 +44,15 @@ harness claude-test: runtime claude, dir $HOME/.claude-test
 .local/ 0755
 .local/state/ 0755
 .local/state/harnessy/ 0755
+.local/state/harnessy/backups/ 0755
+.local/state/harnessy/backups/claude-test/ 0755
+.local/state/harnessy/backups/claude-test/skills/ 0755
+.local/state/harnessy/backups/claude-test/skills/foo/ 0755
+.local/state/harnessy/backups/claude-test/skills/foo/SKILL.md.1 0600
+  | Run $HOME/.cache/harnessy/sources/$KEY/$COMMIT0/skills/foo/run.sh.
+.local/state/harnessy/backups/claude-test/skills/foo/run.sh.1 0600
+  | #!/bin/sh
+  | echo v1
 .local/state/harnessy/records/ 0755
 .local/state/harnessy/records/claude-test.json 0600
   | {

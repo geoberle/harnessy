@@ -19,6 +19,15 @@ harness codex-test: runtime codex, dir $HOME/.codex-test
 .local/ 0755
 .local/state/ 0755
 .local/state/harnessy/ 0755
+.local/state/harnessy/backups/ 0755
+.local/state/harnessy/backups/codex-test/ 0755
+.local/state/harnessy/backups/codex-test/agents/ 0755
+.local/state/harnessy/backups/codex-test/agents/plain.toml.1 0600
+  | name = 'plain'
+  | description = 'Old'
+  | developer_instructions = """
+  | Do it.
+  | """
 .local/state/harnessy/records/ 0755
 .local/state/harnessy/records/codex-test.json 0600
   | {

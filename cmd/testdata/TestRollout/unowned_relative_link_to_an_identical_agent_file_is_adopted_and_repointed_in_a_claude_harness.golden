@@ -1,0 +1,37 @@
+$ harnessy plan
+harness claude-test: runtime claude, dir $HOME/.claude-test
+  adopt link agents/plain.md -> ../../skillshare/plain.md
+  update link agents/plain.md -> $CONFIG/catalog/agents/plain.md
+$ harnessy apply
+harness claude-test: runtime claude, dir $HOME/.claude-test
+  adopt link agents/plain.md -> ../../skillshare/plain.md
+  update link agents/plain.md -> $CONFIG/catalog/agents/plain.md
+$ harnessy plan
+harness claude-test: runtime claude, dir $HOME/.claude-test
+  no changes
+--- home
+.claude-test/ 0755
+.claude-test/agents/ 0755
+.claude-test/agents/plain.md -> $CONFIG/catalog/agents/plain.md
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
+.local/state/harnessy/records/ 0755
+.local/state/harnessy/records/claude-test.json 0600
+  | {
+  |   "configDir": "$CONFIG",
+  |   "dir": "$HOME/.claude-test",
+  |   "links": [
+  |     {
+  |       "path": "agents/plain.md",
+  |       "target": "$CONFIG/catalog/agents/plain.md"
+  |     }
+  |   ]
+  | }
+skillshare/ 0755
+skillshare/plain.md 0644
+  | ---
+  | name: plain
+  | description: Plain
+  | ---
+  | Do it.

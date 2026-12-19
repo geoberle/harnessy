@@ -19,6 +19,7 @@ import (
 	"github.com/geoberle/harnessy/internal/config"
 	"github.com/geoberle/harnessy/internal/native"
 	"github.com/geoberle/harnessy/internal/runtime"
+	"github.com/geoberle/harnessy/internal/source"
 )
 
 // Plan holds the planned rollout of every harness, sorted by name.
@@ -47,6 +48,9 @@ type Harness struct {
 	Dropped []runtime.DroppedFields
 	// EntryOps are the operations on entries in native files.
 	EntryOps []EntryOp
+	// BackupDir keeps a copy of every existing file the rollout replaces,
+	// at its path relative to the harness dir.
+	BackupDir string
 	// RecordPath and Record are the rollout record to store once the
 	// rollout succeeded.
 	RecordPath string
@@ -80,6 +84,11 @@ type Op struct {
 	// Owned is the target the rollout record lists, which the link must
 	// still have on disk when update replaces it.
 	Owned string
+	// Hash is set on the adopt of a link whose target differs from the
+	// declared one but resolves to identical content: the ResolvedHash the
+	// link must still have when adopt acts on it. An update to the declared
+	// target follows it.
+	Hash string
 }
 
 // FileOp is one operation on a file Harnessy generates in a harness dir.
@@ -91,7 +100,7 @@ type FileOp struct {
 	Content []byte
 	Mode    fs.FileMode
 	// Hash is the content hash the file must still have on disk when
-	// update or remove acts on it.
+	// update, adopt or remove acts on it.
 	Hash string
 }
 
@@ -189,6 +198,7 @@ func makeHarness(harness config.Harness, catalog config.Catalog, configDir, stat
 		Rewritten:  desired.Rewritten,
 		Pending:    desired.Pending,
 		Dropped:    desired.Dropped,
+		BackupDir:  filepath.Join(stateDir, "backups", harness.Name),
 		RecordPath: recordPath,
 		Record:     Record{ConfigDir: configDir, Dir: harness.Dir, Links: desired.Links, CopyDirs: desired.CopyDirs},
 	}
@@ -215,6 +225,9 @@ func makeHarness(harness config.Harness, catalog config.Catalog, configDir, stat
 	}
 	for _, link := range desired.Links {
 		path := filepath.Join(harness.Dir, link.Path)
+		if err := RefuseSymlinkedParent(harness.Dir, link.Path); err != nil {
+			return Harness{}, err
+		}
 		info, err := os.Lstat(path)
 		if errors.Is(err, fs.ErrNotExist) {
 			planned.Ops = append(planned.Ops, Op{Kind: Create, Link: link})
@@ -247,6 +260,15 @@ func makeHarness(harness config.Harness, catalog config.Catalog, configDir, stat
 			// into the checkout of a source's previous commit, is updated.
 			if record != nil && len(planned.PreviousDir) == 0 && slices.Contains(record.Links, runtime.Link{Path: link.Path, Target: target}) {
 				planned.Ops = append(planned.Ops, Op{Kind: Update, Link: link, Owned: target})
+				continue
+			}
+			// An unowned link to identical content elsewhere, such as one
+			// another tool made, is adopted and then pointed at the
+			// declared target.
+			if hash, ok := identicalContent(path, link.Target); ok {
+				planned.Ops = append(planned.Ops,
+					Op{Kind: Adopt, Link: runtime.Link{Path: link.Path, Target: target}, Hash: hash},
+					Op{Kind: Update, Link: link, Owned: target})
 				continue
 			}
 			return Harness{}, fmt.Errorf("%s exists and differs from the link to %s", path, link.Target)
@@ -298,7 +320,7 @@ func makeHarness(harness config.Harness, catalog config.Catalog, configDir, stat
 			// link goes first.
 			op = &FileOp{Kind: Create, Path: file.Path, Content: file.Content, Mode: file.Mode}
 		case len(parent) > 0:
-			return Harness{}, fmt.Errorf("%s is a symlink, and Harnessy doesn't write through it", filepath.Join(harness.Dir, parent))
+			return Harness{}, symlinkedParentError(harness.Dir, parent)
 		default:
 			if op, err = planFile(harness.Dir, file, owned); err != nil {
 				return Harness{}, err
@@ -411,6 +433,63 @@ func SymlinkedParent(root, rel string) (string, error) {
 	return "", nil
 }
 
+// identicalContent reports whether the link at path resolves to content
+// identical to target, with the ResolvedHash of both. Content that can't
+// be hashed, such as a dangling link, is not identical.
+func identicalContent(path, target string) (string, bool) {
+	hash, err := ResolvedHash(path)
+	if err != nil {
+		return "", false
+	}
+	want, err := ResolvedHash(target)
+	if err != nil || hash != want {
+		return "", false
+	}
+	return hash, true
+}
+
+// ResolvedHash is the content hash of what path resolves to, following
+// symlinks: the tree hash of a dir, as for a source's skill dirs, or for a
+// file the hash of its content plus its mode, which generated-file
+// adoption compares as well.
+func ResolvedHash(path string) (string, error) {
+	resolved, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		return "", err
+	}
+	info, err := os.Stat(resolved)
+	if err != nil {
+		return "", err
+	}
+	if info.IsDir() {
+		return source.HashDir(resolved)
+	}
+	if !info.Mode().IsRegular() {
+		return "", fmt.Errorf("%s is not a file or dir", resolved)
+	}
+	content, err := os.ReadFile(resolved)
+	if err != nil {
+		return "", err
+	}
+	return fmt.Sprintf("%s %04o", Hash(content), info.Mode().Perm()), nil
+}
+
+// RefuseSymlinkedParent fails when a dir on the way from root to rel is a
+// symlink, which would lead a write to rel elsewhere. Package apply checks
+// again right before each write; the window between that check and the
+// write remains.
+func RefuseSymlinkedParent(root, rel string) error {
+	parent, err := SymlinkedParent(root, rel)
+	if err != nil || len(parent) == 0 {
+		return err
+	}
+	return symlinkedParentError(root, parent)
+}
+
+func symlinkedParentError(root, parent string) error {
+	return fmt.Errorf("%s is a symlink, and Harnessy doesn't write through it", filepath.Join(root, parent))
+}
+
 // under reports whether path is dir or lies below it.
 func under(path, dir string) bool {
 	return path == dir || strings.HasPrefix(path, dir+string(filepath.Separator))
@@ -440,7 +519,7 @@ func planFile(dir string, file runtime.File, owned *FileRecord) (*FileOp, error)
 	case identical && owned != nil:
 		return nil, nil
 	case identical:
-		return &FileOp{Kind: Adopt, Path: file.Path}, nil
+		return &FileOp{Kind: Adopt, Path: file.Path, Hash: Hash(content)}, nil
 	case owned == nil:
 		return nil, fmt.Errorf("%s exists and differs from the file Harnessy would write", path)
 	case owned.Hash != Hash(content):
@@ -503,7 +582,7 @@ func planEntries(planned *Harness, desired []runtime.Entry, record *Record) erro
 	var deleted []EntryRecord
 	for _, entry := range desired {
 		path := filepath.Join(planned.Dir, entry.Path)
-		value, current, ok, err := docs.at(path, entry.Key)
+		value, current, ok, err := docs.at(planned.Dir, entry.Path, entry.Key)
 		if err != nil {
 			return err
 		}
@@ -568,7 +647,7 @@ func entryRemovals(docs nativeDocs, dir string, owned []EntryRecord) ([]EntryOp,
 			continue
 		}
 		path := filepath.Join(dir, entry.Path)
-		_, current, ok, err := docs.at(path, entry.Key)
+		_, current, ok, err := docs.at(dir, entry.Path, entry.Key)
 		if err != nil {
 			return nil, err
 		}
@@ -594,12 +673,17 @@ func Hash(content []byte) string {
 // it is read once.
 type nativeDocs map[string]map[string]any
 
-// at returns the value of the entry at key in the native file at path, its
-// content hash, and whether it is there. A native file that is not a
-// regular file is an error, like a generated file that isn't.
-func (d nativeDocs) at(path string, key []string) (any, string, bool, error) {
+// at returns the value of the entry at key in the native file at rel below
+// dir, its content hash, and whether it is there. A native file that is not
+// a regular file, or lies behind a symlinked dir, is an error, as for a
+// generated file.
+func (d nativeDocs) at(dir, rel string, key []string) (any, string, bool, error) {
+	path := filepath.Join(dir, rel)
 	doc, ok := d[path]
 	if !ok {
+		if err := RefuseSymlinkedParent(dir, rel); err != nil {
+			return nil, "", false, err
+		}
 		info, err := os.Lstat(path)
 		if err == nil && !info.Mode().IsRegular() {
 			return nil, "", false, fmt.Errorf("%s exists and is not a regular file", path)
@@ -653,6 +737,9 @@ func removals(dir string, owned []runtime.Link) ([]Op, error) {
 	var ops []Op
 	for _, link := range owned {
 		path := filepath.Join(dir, link.Path)
+		if err := RefuseSymlinkedParent(dir, link.Path); err != nil {
+			return nil, err
+		}
 		info, err := os.Lstat(path)
 		if errors.Is(err, fs.ErrNotExist) {
 			ops = append(ops, Op{Kind: Forget, Link: link})

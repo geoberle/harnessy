@@ -35,6 +35,12 @@ func Read(path string) (map[string]any, error) {
 	if err != nil {
 		return nil, err
 	}
+	return Decode(path, data)
+}
+
+// Decode decodes data, read from the file at path, as a document in the
+// format of path. Empty data is an empty document.
+func Decode(path string, data []byte) (map[string]any, error) {
 	doc, err := decode(path, data)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", path, err)

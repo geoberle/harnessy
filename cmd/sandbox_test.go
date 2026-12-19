@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"flag"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -29,6 +30,11 @@ type sandbox struct {
 	t      *testing.T
 	home   string
 	config string
+	// changedAfterPlan holds files and links (values starting with "-> ")
+	// that replace what is at their paths below the home dir the first time
+	// a command writes to stdout. apply first prints the plan it made, so
+	// they stand for someone else's change between planning and the writes.
+	changedAfterPlan map[string]string
 	// repo is the upstream repo dir, and commits its commit SHAs in order.
 	repo    string
 	commits []string
@@ -188,12 +194,38 @@ func (s *sandbox) run(args ...string) string {
 	command := cmd.NewCommand()
 	var out bytes.Buffer
 	command.SetArgs(args)
-	command.SetOut(&out)
+	var stdout io.Writer = &out
+	if len(s.changedAfterPlan) > 0 {
+		stdout = &onFirstWrite{Writer: &out, hook: func() {
+			for path := range s.changedAfterPlan {
+				if err := os.RemoveAll(filepath.Join(s.home, s.expand(path))); err != nil {
+					s.t.Fatal(err)
+				}
+			}
+			s.populate(s.changedAfterPlan)
+			s.changedAfterPlan = nil
+		}}
+	}
+	command.SetOut(stdout)
 	command.SetErr(&out)
 	if err := command.ExecuteContext(context.Background()); err != nil {
 		fmt.Fprintf(&out, "error: %v\n", err)
 	}
 	return s.normalize(fmt.Sprintf("$ harnessy %s\n%s", strings.Join(args, " "), out.String()))
+}
+
+// onFirstWrite calls hook before the first write to Writer.
+type onFirstWrite struct {
+	io.Writer
+	hook func()
+}
+
+func (w *onFirstWrite) Write(p []byte) (int, error) {
+	if w.hook != nil {
+		w.hook()
+		w.hook = nil
+	}
+	return w.Writer.Write(p)
 }
 
 func (s *sandbox) normalize(text string) string {

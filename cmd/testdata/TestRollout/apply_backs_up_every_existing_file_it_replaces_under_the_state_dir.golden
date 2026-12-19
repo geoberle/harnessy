@@ -1,0 +1,60 @@
+$ harnessy apply -v 1
+harness codex-test: runtime codex, dir $HOME/.codex-test
+  update file agents/plain.toml
+  create entry mcp_servers.local in config.toml
+"level"=1 "msg"="backed up file" "harness"="codex-test" "path"="$HOME/.local/state/harnessy/backups/codex-test/agents/plain.toml.1"
+"level"=1 "msg"="updated file" "harness"="codex-test" "path"="$HOME/.codex-test/agents/plain.toml"
+"level"=1 "msg"="created entry" "harness"="codex-test" "path"="$HOME/.codex-test/config.toml" "key"="mcp_servers.local"
+"level"=1 "msg"="backed up file" "harness"="codex-test" "path"="$HOME/.local/state/harnessy/backups/codex-test/config.toml.1"
+"level"=1 "msg"="wrote rollout record" "harness"="codex-test" "path"="$HOME/.local/state/harnessy/records/codex-test.json"
+--- home
+.codex-test/ 0755
+.codex-test/agents/ 0755
+.codex-test/agents/plain.toml 0644
+  | name = 'plain'
+  | description = 'New'
+  | developer_instructions = """
+  | Do it.
+  | """
+.codex-test/config.toml 0644
+  | model = 'gpt-5'
+  | 
+  | [mcp_servers]
+  | [mcp_servers.local]
+  | command = 'local-mcp'
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
+.local/state/harnessy/backups/ 0755
+.local/state/harnessy/backups/codex-test/ 0755
+.local/state/harnessy/backups/codex-test/agents/ 0755
+.local/state/harnessy/backups/codex-test/agents/plain.toml.1 0600
+  | name = 'plain'
+  | description = 'Old'
+  | developer_instructions = """
+  | Do it.
+  | """
+.local/state/harnessy/backups/codex-test/config.toml.1 0600
+  | model = "gpt-5" # hand-made
+.local/state/harnessy/records/ 0755
+.local/state/harnessy/records/codex-test.json 0600
+  | {
+  |   "configDir": "$CONFIG",
+  |   "dir": "$HOME/.codex-test",
+  |   "files": [
+  |     {
+  |       "path": "agents/plain.toml",
+  |       "hash": "sha256:ef1d700790cb8253df957748b822a428c6287ae9513b7b0cb283d6a921aa6f74"
+  |     }
+  |   ],
+  |   "entries": [
+  |     {
+  |       "path": "config.toml",
+  |       "key": [
+  |         "mcp_servers",
+  |         "local"
+  |       ],
+  |       "hash": "sha256:1e0994261543bfc7e7683a0fc786d719d0693886f3635cbc1ce7dd5db7e25772"
+  |     }
+  |   ]
+  | }

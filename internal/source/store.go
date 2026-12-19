@@ -119,7 +119,7 @@ func (s Store) lock(ctx context.Context, source Source, ref string) (Source, err
 	source.Commit = commit
 	source.Paths = slices.Clone(source.Paths)
 	for i, p := range source.Paths {
-		hash, err := hashDir(filepath.Join(tmp, filepath.FromSlash(p.Path)))
+		hash, err := HashDir(filepath.Join(tmp, filepath.FromSlash(p.Path)))
 		if err != nil {
 			return Source{}, fmt.Errorf("path %s: %w", p.Path, err)
 		}
@@ -331,7 +331,7 @@ func git(ctx context.Context, dir string, args ...string) (string, error) {
 
 func verify(checkout string, source Source) error {
 	for _, p := range source.Paths {
-		hash, err := hashDir(filepath.Join(checkout, filepath.FromSlash(p.Path)))
+		hash, err := HashDir(filepath.Join(checkout, filepath.FromSlash(p.Path)))
 		if err != nil {
 			return fmt.Errorf("path %s: %w", p.Path, err)
 		}
@@ -342,7 +342,7 @@ func verify(checkout string, source Source) error {
 	return nil
 }
 
-// hashDir is the content hash of a skill dir: the SHA-256 of one line per
+// HashDir is the content hash of a skill dir: the SHA-256 of one line per
 // file, sorted by path,
 //
 //	<hex SHA-256 of the content> <mode> <slash path relative to dir>
@@ -352,7 +352,7 @@ func verify(checkout string, source Source) error {
 // hashed. The result is written as sha256:<hex>. A path with a control
 // character, or a symlink pointing outside dir, fails: the first could
 // forge lines, the second would reach content the hash doesn't cover.
-func hashDir(dir string) (string, error) {
+func HashDir(dir string) (string, error) {
 	type file struct{ path, line string }
 	var files []file
 	err := filepath.WalkDir(dir, func(path string, entry fs.DirEntry, err error) error {

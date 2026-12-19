@@ -102,7 +102,8 @@ func runEntries(logger logr.Logger, harness plan.Harness) error {
 		byPath[path] = append(byPath[path], op)
 	}
 	for _, path := range paths {
-		if err := runFileEntries(logger, path, byPath[path]); err != nil {
+		ops := byPath[path]
+		if err := runFileEntries(logger, harness.EntryDir(ops[0]), ops[0].Entry.Path, harness.BackupDir, ops); err != nil {
 			return err
 		}
 	}
@@ -113,6 +114,9 @@ func runLink(logger logr.Logger, harness plan.Harness, op plan.Op) error {
 	path := filepath.Join(harness.Dir, op.Link.Path)
 	switch op.Kind {
 	case plan.Create:
+		if err := plan.RefuseSymlinkedParent(harness.Dir, op.Link.Path); err != nil {
+			return err
+		}
 		if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
 			return err
 		}
@@ -121,13 +125,34 @@ func runLink(logger logr.Logger, harness plan.Harness, op plan.Op) error {
 		}
 		logger.V(1).Info("created link", "path", path, "target", op.Link.Target)
 	case plan.Update:
+		if err := plan.RefuseSymlinkedParent(harness.Dir, op.Link.Path); err != nil {
+			return err
+		}
 		if err := replaceLink(path, op.Link.Target, op.Owned); err != nil {
 			return err
 		}
 		logger.V(1).Info("updated link", "path", path, "target", op.Link.Target)
 	case plan.Adopt:
+		if err := plan.RefuseSymlinkedParent(harness.Dir, op.Link.Path); err != nil {
+			return err
+		}
+		target, err := os.Readlink(path)
+		if err != nil {
+			return err
+		}
+		if target != op.Link.Target {
+			return fmt.Errorf("%s changed since the plan", path)
+		}
+		if len(op.Hash) > 0 {
+			if hash, err := plan.ResolvedHash(path); err != nil || hash != op.Hash {
+				return fmt.Errorf("the content %s links to changed since the plan", path)
+			}
+		}
 		logger.V(1).Info("adopted link", "path", path, "target", op.Link.Target)
 	case plan.Remove:
+		if err := plan.RefuseSymlinkedParent(harness.RemoveDir(), op.Link.Path); err != nil {
+			return err
+		}
 		path = filepath.Join(harness.RemoveDir(), op.Link.Path)
 		if err := removeLink(path, op.Link.Target); err != nil {
 			return err
@@ -141,7 +166,13 @@ func runLink(logger logr.Logger, harness plan.Harness, op plan.Op) error {
 	return nil
 }
 
-func runFileEntries(logger logr.Logger, path string, ops []plan.EntryOp) error {
+// runFileEntries performs the entry operations on the native file at rel
+// below dir, and backs it up to backupDir before it rewrites it.
+func runFileEntries(logger logr.Logger, dir, rel, backupDir string, ops []plan.EntryOp) error {
+	path := filepath.Join(dir, rel)
+	if err := plan.RefuseSymlinkedParent(dir, rel); err != nil {
+		return err
+	}
 	info, err := os.Lstat(path)
 	if err == nil && !info.Mode().IsRegular() {
 		return fmt.Errorf("%s exists and is not a regular file", path)
@@ -149,7 +180,12 @@ func runFileEntries(logger logr.Logger, path string, ops []plan.EntryOp) error {
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
-	doc, err := native.Read(path)
+	existing, err := os.ReadFile(path)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	exists := err == nil
+	doc, err := native.Decode(path, existing)
 	if err != nil {
 		return err
 	}
@@ -220,6 +256,11 @@ func runFileEntries(logger logr.Logger, path string, ops []plan.EntryOp) error {
 	} else if !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
+	if exists {
+		if err := backup(logger, backupDir, rel, existing); err != nil {
+			return err
+		}
+	}
 	if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
 		return err
 	}
@@ -233,6 +274,9 @@ func runDir(logger logr.Logger, harness plan.Harness, op plan.DirOp) error {
 	path := filepath.Join(harness.RemoveDir(), op.Path)
 	switch op.Kind {
 	case plan.Remove:
+		if err := plan.RefuseSymlinkedParent(harness.RemoveDir(), op.Path); err != nil {
+			return err
+		}
 		var dirs []string
 		err := filepath.WalkDir(path, func(dir string, entry fs.DirEntry, err error) error {
 			if err != nil {
@@ -317,26 +361,22 @@ func replaceLink(path, target, owned string) error {
 
 func runFile(logger logr.Logger, harness plan.Harness, op plan.FileOp) error {
 	path := filepath.Join(harness.Dir, op.Path)
-	if op.Kind == plan.Create || op.Kind == plan.Update {
-		// A dir on the way that became a symlink since the plan would
-		// lead the write elsewhere.
-		parent, err := plan.SymlinkedParent(harness.Dir, op.Path)
-		if err != nil {
-			return err
-		}
-		if len(parent) > 0 {
-			return fmt.Errorf("%s became a symlink since the plan", filepath.Join(harness.Dir, parent))
-		}
-	}
 	switch op.Kind {
 	case plan.Create:
+		if err := plan.RefuseSymlinkedParent(harness.Dir, op.Path); err != nil {
+			return err
+		}
 		if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
 			return err
 		}
 		// Linking the temp file in place fails if anything appeared at
 		// path since the plan, so nothing is overwritten.
 		err := writeTemp(path, op.Content, op.Mode, func(tmp string) error {
-			if err := os.Link(tmp, path); err != nil {
+			err := os.Link(tmp, path)
+			if errors.Is(err, fs.ErrExist) {
+				return fmt.Errorf("%s appeared since the plan", path)
+			}
+			if err != nil {
 				return fmt.Errorf("create %s (the filesystem must support hard links): %w", path, err)
 			}
 			return nil
@@ -346,7 +386,14 @@ func runFile(logger logr.Logger, harness plan.Harness, op plan.FileOp) error {
 		}
 		logger.V(1).Info("created file", "path", path)
 	case plan.Update:
-		if err := checkFile(path, op.Hash); err != nil {
+		if err := plan.RefuseSymlinkedParent(harness.Dir, op.Path); err != nil {
+			return err
+		}
+		content, err := checkFile(path, op.Hash)
+		if err != nil {
+			return err
+		}
+		if err := backup(logger, harness.BackupDir, op.Path, content); err != nil {
 			return err
 		}
 		if err := writeTemp(path, op.Content, op.Mode, func(tmp string) error { return os.Rename(tmp, path) }); err != nil {
@@ -354,10 +401,19 @@ func runFile(logger logr.Logger, harness plan.Harness, op plan.FileOp) error {
 		}
 		logger.V(1).Info("updated file", "path", path)
 	case plan.Adopt:
+		if err := plan.RefuseSymlinkedParent(harness.Dir, op.Path); err != nil {
+			return err
+		}
+		if _, err := checkFile(path, op.Hash); err != nil {
+			return err
+		}
 		logger.V(1).Info("adopted file", "path", path)
 	case plan.Remove:
+		if err := plan.RefuseSymlinkedParent(harness.RemoveDir(), op.Path); err != nil {
+			return err
+		}
 		path = filepath.Join(harness.RemoveDir(), op.Path)
-		err := checkFile(path, op.Hash)
+		_, err := checkFile(path, op.Hash)
 		if errors.Is(err, fs.ErrNotExist) {
 			return nil
 		}
@@ -376,25 +432,60 @@ func runFile(logger logr.Logger, harness plan.Harness, op plan.FileOp) error {
 	return nil
 }
 
-// checkFile checks again, right before a file is replaced or deleted, that
-// it is still a regular file with the planned content hash, so nobody's
-// later edit is lost. The window between this check and the write remains.
-func checkFile(path, hash string) error {
+// checkFile checks again, right before a file is replaced, adopted or
+// deleted, that it is still a regular file with the planned content hash,
+// so nobody's later edit is lost, and returns its content. The window
+// between this check and the write remains.
+func checkFile(path, hash string) ([]byte, error) {
 	info, err := os.Lstat(path)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if !info.Mode().IsRegular() {
-		return fmt.Errorf("%s changed since the plan", path)
+		return nil, fmt.Errorf("%s changed since the plan", path)
 	}
 	content, err := os.ReadFile(path)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if plan.Hash(content) != hash {
-		return fmt.Errorf("%s changed since the plan", path)
+		return nil, fmt.Errorf("%s changed since the plan", path)
 	}
-	return nil
+	return content, nil
+}
+
+// backup keeps content, the bytes of the file at rel below a harness dir
+// that is about to be replaced, at rel.<n> below dir, with n the lowest
+// number not taken yet, so no earlier backup is overwritten. A backup is
+// private, since a native file may hold the runtime's credentials.
+func backup(logger logr.Logger, dir, rel string, content []byte) error {
+	base := filepath.Join(dir, rel)
+	if err := os.MkdirAll(filepath.Dir(base), 0755); err != nil {
+		return err
+	}
+	for n := 1; ; n++ {
+		path := fmt.Sprintf("%s.%d", base, n)
+		file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+		if errors.Is(err, fs.ErrExist) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		if _, err := file.Write(content); err != nil {
+			file.Close()
+			return err
+		}
+		if err := file.Sync(); err != nil {
+			file.Close()
+			return err
+		}
+		if err := file.Close(); err != nil {
+			return err
+		}
+		logger.V(1).Info("backed up file", "path", path)
+		return nil
+	}
 }
 
 // writeTemp writes data to a synced temp file next to path, with mode, and

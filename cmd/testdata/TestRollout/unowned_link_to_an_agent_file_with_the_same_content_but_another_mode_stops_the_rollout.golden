@@ -1,0 +1,13 @@
+$ harnessy apply
+error: harness claude-test: $HOME/.claude-test/agents/plain.md exists and differs from the link to $CONFIG/catalog/agents/plain.md
+--- home
+.claude-test/ 0755
+.claude-test/agents/ 0755
+.claude-test/agents/plain.md -> $HOME/skillshare/plain.md
+skillshare/ 0755
+skillshare/plain.md 0600
+  | ---
+  | name: plain
+  | description: Plain
+  | ---
+  | Do it.

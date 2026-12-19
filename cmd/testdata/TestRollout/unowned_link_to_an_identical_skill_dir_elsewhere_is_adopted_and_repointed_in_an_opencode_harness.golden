@@ -1,0 +1,46 @@
+$ harnessy plan
+harness opencode-test: runtime opencode, dir $HOME/.opencode-test
+  adopt link config/opencode/skills/foo -> $HOME/skillshare/foo
+  update link config/opencode/skills/foo -> $CONFIG/catalog/skills/foo
+  create file config/opencode/service.json
+$ harnessy apply
+harness opencode-test: runtime opencode, dir $HOME/.opencode-test
+  adopt link config/opencode/skills/foo -> $HOME/skillshare/foo
+  update link config/opencode/skills/foo -> $CONFIG/catalog/skills/foo
+  create file config/opencode/service.json
+$ harnessy plan
+harness opencode-test: runtime opencode, dir $HOME/.opencode-test
+  no changes
+--- home
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
+.local/state/harnessy/records/ 0755
+.local/state/harnessy/records/opencode-test.json 0600
+  | {
+  |   "configDir": "$CONFIG",
+  |   "dir": "$HOME/.opencode-test",
+  |   "links": [
+  |     {
+  |       "path": "config/opencode/skills/foo",
+  |       "target": "$CONFIG/catalog/skills/foo"
+  |     }
+  |   ],
+  |   "files": [
+  |     {
+  |       "path": "config/opencode/service.json",
+  |       "hash": "sha256:eb02d34487ad9f05859fdf900d4f4086c54b4d99a8781c4aab7ab4ff58012b56"
+  |     }
+  |   ]
+  | }
+.opencode-test/ 0755
+.opencode-test/config/ 0755
+.opencode-test/config/opencode/ 0755
+.opencode-test/config/opencode/service.json 0644
+  | {"disabled":true}
+.opencode-test/config/opencode/skills/ 0755
+.opencode-test/config/opencode/skills/foo -> $CONFIG/catalog/skills/foo
+skillshare/ 0755
+skillshare/foo/ 0755
+skillshare/foo/SKILL.md 0644
+  | foo

@@ -1,0 +1,15 @@
+$ harnessy apply
+harness codex-test: runtime codex, dir $HOME/.codex-test
+  update entry mcp_servers.github in config.toml
+error: harness codex-test: $HOME/.codex-test/config.toml: entry mcp_servers.github changed since the plan
+--- home
+.codex-test/ 0755
+.codex-test/config.toml 0644
+  | [mcp_servers.github]
+  | url = "https://hand-edited.example.com/mcp"
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
+.local/state/harnessy/records/ 0755
+.local/state/harnessy/records/codex-test.json 0644
+  | {"dir": "$HOME/.codex-test", "entries": [{"path": "config.toml", "key": ["mcp_servers", "github"], "hash": "sha256:542e7e1283f8ff85803259f76e2a34c5bcf852a909af65f2fdf84a535f6a6012"}]}

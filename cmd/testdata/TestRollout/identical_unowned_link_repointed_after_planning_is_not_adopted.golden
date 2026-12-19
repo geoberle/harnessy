@@ -1,0 +1,8 @@
+$ harnessy apply
+harness claude-test: runtime claude, dir $HOME/.claude-test
+  adopt link skills/foo -> $CONFIG/catalog/skills/foo
+error: harness claude-test: $HOME/.claude-test/skills/foo changed since the plan
+--- home
+.claude-test/ 0755
+.claude-test/skills/ 0755
+.claude-test/skills/foo -> $HOME/elsewhere
