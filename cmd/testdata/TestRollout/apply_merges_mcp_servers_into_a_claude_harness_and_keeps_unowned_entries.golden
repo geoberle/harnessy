@@ -42,6 +42,10 @@ harness claude-test: runtime claude, dir $HOME/.claude-test
 .local/ 0755
 .local/state/ 0755
 .local/state/harnessy/ 0755
+.local/state/harnessy/backups/ 0755
+.local/state/harnessy/backups/claude-test/ 0755
+.local/state/harnessy/backups/claude-test/.claude.json.1 0600
+  | {"numStartups": 3, "mcpServers": {"hand-made": {"type": "stdio", "command": "hand-made-mcp"}}, "userID": "abc"}
 .local/state/harnessy/records/ 0755
 .local/state/harnessy/records/claude-test.json 0600
   | {

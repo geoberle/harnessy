@@ -38,7 +38,7 @@ These files belong to the runtime too, and Codex and OpenCode keep the harness's
 - removes an owned entry the harness no longer references, and leaves the maps around it, even empty ones;
 - stops, before writing anything, when an entry it would write or remove differs from what it wrote last, or when an entry it doesn't own has a declared name but a different value.
 
-Everything else in the file is kept. A file with nothing to set or remove keeps its bytes. A rewritten file keeps its values but not its formatting: JSON comes out with sorted keys and two-space indents, and TOML with sorted keys and without comments. A native file that doesn't parse stops the rollout, which includes an `opencode.json` with comments, and so does one that is a symlink. A new native file is created with mode 0600, since the runtime keeps its own state in it; an existing one keeps its mode.
+Everything else in the file is kept. A file with nothing to set or remove keeps its bytes. A rewritten file keeps its values but not its formatting: JSON comes out with sorted keys and two-space indents, and TOML with sorted keys and without comments. A native file that doesn't parse stops the rollout, which includes an `opencode.json` with comments, and so does one that is a symlink or lies behind a symlinked dir. A new native file is created with mode 0600, since the runtime keeps its own state in it; an existing one keeps its mode, and is copied byte for byte to `~/.local/state/harnessy/backups/<harness>/<path>.<n>` before it is rewritten.
 
 The runtime rewrites these files itself, Claude while it runs, so roll out while the harness is not running. Otherwise one of the two writes can be lost.
 

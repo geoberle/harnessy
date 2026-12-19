@@ -4,6 +4,7 @@ harness claude-test: runtime claude, dir $HOME/.claude-test
   remove entry mcpServers.old in .claude.json
 "level"=1 "msg"="created entry" "harness"="claude-test" "path"="$HOME/.claude-test/.claude.json" "key"="mcpServers.local"
 "level"=1 "msg"="removed entry" "harness"="claude-test" "path"="$HOME/.claude-test/.claude.json" "key"="mcpServers.old"
+"level"=1 "msg"="backed up file" "harness"="claude-test" "path"="$HOME/.local/state/harnessy/backups/claude-test/.claude.json.1"
 "level"=1 "msg"="wrote rollout record" "harness"="claude-test" "path"="$HOME/.local/state/harnessy/records/claude-test.json"
 --- home
 .claude-test/ 0755
@@ -25,6 +26,10 @@ harness claude-test: runtime claude, dir $HOME/.claude-test
 .local/ 0755
 .local/state/ 0755
 .local/state/harnessy/ 0755
+.local/state/harnessy/backups/ 0755
+.local/state/harnessy/backups/claude-test/ 0755
+.local/state/harnessy/backups/claude-test/.claude.json.1 0600
+  | {"mcpServers": {"old": {"type": "stdio", "command": "old-mcp"}}}
 .local/state/harnessy/records/ 0755
 .local/state/harnessy/records/claude-test.json 0600
   | {

@@ -13,6 +13,12 @@ harness opencode-test: runtime opencode, dir $HOME/.opencode-test
 .local/ 0755
 .local/state/ 0755
 .local/state/harnessy/ 0755
+.local/state/harnessy/backups/ 0755
+.local/state/harnessy/backups/opencode-test/ 0755
+.local/state/harnessy/backups/opencode-test/config/ 0755
+.local/state/harnessy/backups/opencode-test/config/opencode/ 0755
+.local/state/harnessy/backups/opencode-test/config/opencode/opencode.json.1 0600
+  | {"mcp": {"servers": {"hand-made": {"type": "local", "command": ["hand-made-mcp"]}, "old": {"type": "local", "command": ["old-mcp"]}}}}
 .local/state/harnessy/records/ 0755
 .local/state/harnessy/records/opencode-test.json 0600
   | {

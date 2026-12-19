@@ -76,6 +76,12 @@ harnessy.lock 0644
 .local/ 0755
 .local/state/ 0755
 .local/state/harnessy/ 0755
+.local/state/harnessy/backups/ 0755
+.local/state/harnessy/backups/claude-test/ 0755
+.local/state/harnessy/backups/claude-test/skills/ 0755
+.local/state/harnessy/backups/claude-test/skills/foo/ 0755
+.local/state/harnessy/backups/claude-test/skills/foo/SKILL.md.1 0600
+  | Read $HOME/.cache/harnessy/sources/$KEY/$COMMIT0/plugins/ci/skills/foo/notes.md.
 .local/state/harnessy/records/ 0755
 .local/state/harnessy/records/claude-test.json 0600
   | {

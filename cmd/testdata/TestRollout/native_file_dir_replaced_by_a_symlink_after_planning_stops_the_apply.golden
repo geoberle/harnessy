@@ -1,0 +1,17 @@
+$ harnessy apply
+harness opencode-test: runtime opencode, dir $HOME/.opencode-test
+  create entry mcp.servers.local in config/opencode/opencode.json
+error: harness opencode-test: $HOME/.opencode-test/config is a symlink, and Harnessy doesn't write through it
+--- home
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
+.local/state/harnessy/records/ 0755
+.local/state/harnessy/records/opencode-test.json 0644
+  | {"dir": "$HOME/.opencode-test", "files": [{"path": "config/opencode/service.json", "hash": "sha256:eb02d34487ad9f05859fdf900d4f4086c54b4d99a8781c4aab7ab4ff58012b56"}]}
+.opencode-test/ 0755
+.opencode-test/config -> $HOME/elsewhere
+elsewhere/ 0755
+elsewhere/opencode/ 0755
+elsewhere/opencode/opencode.json 0644
+  | {}

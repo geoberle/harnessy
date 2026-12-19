@@ -1,0 +1,13 @@
+$ harnessy apply
+error: harness claude-test: $HOME/.claude-test/skills is a symlink, and Harnessy doesn't write through it
+--- home
+.claude-test/ 0755
+.claude-test/skills -> $HOME/elsewhere
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
+.local/state/harnessy/records/ 0755
+.local/state/harnessy/records/claude-test.json 0644
+  | {"dir": "$HOME/.claude-test", "links": [{"path": "skills/foo", "target": "$CONFIG/catalog/skills/foo"}]}
+elsewhere/ 0755
+elsewhere/foo -> $CONFIG/catalog/skills/foo

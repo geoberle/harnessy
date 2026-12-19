@@ -1,0 +1,12 @@
+$ harnessy apply
+harness claude-test: runtime claude, dir $HOME/.claude-test
+  create link skills/foo -> $CONFIG/catalog/skills/foo
+error: harness claude-test: $HOME/.claude-test/skills is a symlink, and Harnessy doesn't write through it
+--- home
+.claude-test/ 0755
+.claude-test/settings.json 0644
+  | {}
+.claude-test/skills -> $HOME/elsewhere
+elsewhere/ 0755
+elsewhere/keep 0644
+  | keep

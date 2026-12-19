@@ -1,0 +1,15 @@
+$ harnessy apply
+error: harness opencode-test: $HOME/.opencode-old/config is a symlink, and Harnessy doesn't write through it
+--- home
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
+.local/state/harnessy/records/ 0755
+.local/state/harnessy/records/opencode-test.json 0644
+  | {"dir": "$HOME/.opencode-old", "entries": [{"path": "config/opencode/opencode.json", "key": ["mcp", "servers", "old"], "hash": "sha256:6bbda5c5c30470a4c0c5331dd042eb3c13566dafa93f2b4583cd950b3f89b0f2"}]}
+.opencode-old/ 0755
+.opencode-old/config -> $HOME/elsewhere
+elsewhere/ 0755
+elsewhere/opencode/ 0755
+elsewhere/opencode/opencode.json 0644
+  | {"mcp": {"servers": {"old": {"type": "local", "command": ["old-mcp"]}}}}

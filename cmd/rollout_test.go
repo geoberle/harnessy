@@ -31,8 +31,12 @@ func TestRollout(t *testing.T) {
 		// hashed lists string values, with $HOME and $CONFIG expanded,
 		// whose content hash in the rollout record depends on the sandbox
 		// dirs; the golden shows hash("<value>") in its place.
-		hashed   []string
-		commands [][]string
+		hashed []string
+		// changedAfterPlan holds files and links to put below the home dir
+		// once apply planned, before it writes anything; $HOME and $CONFIG
+		// are expanded.
+		changedAfterPlan map[string]string
+		commands         [][]string
 	}{
 		{
 			name: "plan lists skill links and writes nothing",
@@ -1309,6 +1313,199 @@ func TestRollout(t *testing.T) {
 			},
 			commands: [][]string{{"plan"}},
 		},
+		{
+			name: "symlinked skills dir stops the rollout",
+			config: map[string]string{
+				"harnesses/claude-test.yaml":  "runtime: claude\ndir: ~/.claude-test\nskills: [foo]\n",
+				"catalog/skills/foo/SKILL.md": "foo\n",
+			},
+			home: map[string]string{
+				".claude-test/skills": "-> $HOME/elsewhere",
+				"elsewhere/keep":      "keep\n",
+			},
+			commands: [][]string{{"plan"}, {"apply"}},
+		},
+		{
+			name: "dropped skill behind a symlinked skills dir stops the rollout",
+			config: map[string]string{
+				"harnesses/claude-test.yaml":  "runtime: claude\ndir: ~/.claude-test\n",
+				"catalog/skills/foo/SKILL.md": "foo\n",
+			},
+			home: map[string]string{
+				".claude-test/skills": "-> $HOME/elsewhere",
+				"elsewhere/foo":       "-> $CONFIG/catalog/skills/foo",
+				".local/state/harnessy/records/claude-test.json": `{"dir": "$HOME/.claude-test", "links": [{"path": "skills/foo", "target": "$CONFIG/catalog/skills/foo"}]}` + "\n",
+			},
+			commands: [][]string{{"apply"}},
+		},
+		{
+			name: "moving an opencode harness whose old config dir is a symlink stops the rollout",
+			config: map[string]string{
+				"harnesses/opencode-test.yaml": "runtime: opencode\ndir: ~/.opencode-test\n",
+			},
+			home: map[string]string{
+				".opencode-old/config":                             "-> $HOME/elsewhere",
+				"elsewhere/opencode/opencode.json":                 `{"mcp": {"servers": {"old": {"type": "local", "command": ["old-mcp"]}}}}` + "\n",
+				".local/state/harnessy/records/opencode-test.json": `{"dir": "$HOME/.opencode-old", "entries": [{"path": "config/opencode/opencode.json", "key": ["mcp", "servers", "old"], "hash": "sha256:6bbda5c5c30470a4c0c5331dd042eb3c13566dafa93f2b4583cd950b3f89b0f2"}]}` + "\n",
+			},
+			commands: [][]string{{"apply"}},
+		},
+		{
+			name: "skills dir replaced by a symlink after planning stops the apply",
+			config: map[string]string{
+				"harnesses/claude-test.yaml":  "runtime: claude\ndir: ~/.claude-test\nskills: [foo]\n",
+				"catalog/skills/foo/SKILL.md": "foo\n",
+			},
+			home: map[string]string{
+				".claude-test/settings.json": "{}\n",
+			},
+			changedAfterPlan: map[string]string{
+				".claude-test/skills": "-> $HOME/elsewhere",
+				"elsewhere/keep":      "keep\n",
+			},
+			commands: [][]string{{"apply"}},
+		},
+		{
+			name: "native file dir replaced by a symlink after planning stops the apply",
+			config: map[string]string{
+				"harnesses/opencode-test.yaml": "runtime: opencode\ndir: ~/.opencode-test\nmcp: [local]\n",
+				"catalog/mcp.yaml":             "local:\n  type: stdio\n  command: local-mcp\n",
+			},
+			home: map[string]string{
+				".opencode-test/config/opencode/service.json":      `{"disabled":true}` + "\n",
+				".local/state/harnessy/records/opencode-test.json": `{"dir": "$HOME/.opencode-test", "files": [{"path": "config/opencode/service.json", "hash": "sha256:eb02d34487ad9f05859fdf900d4f4086c54b4d99a8781c4aab7ab4ff58012b56"}]}` + "\n",
+			},
+			changedAfterPlan: map[string]string{
+				".opencode-test/config":            "-> $HOME/elsewhere",
+				"elsewhere/opencode/opencode.json": "{}\n",
+			},
+			commands: [][]string{{"apply"}},
+		},
+		{
+			name: "apply backs up every existing file it replaces under the state dir",
+			config: map[string]string{
+				"harnesses/codex-test.yaml": "runtime: codex\ndir: ~/.codex-test\nagents: [plain]\nmcp: [local]\n",
+				"catalog/agents/plain.md":   "---\nname: plain\ndescription: New\n---\nDo it.\n",
+				"catalog/mcp.yaml":          "local:\n  type: stdio\n  command: local-mcp\n",
+			},
+			home: map[string]string{
+				".codex-test/config.toml":                       "model = \"gpt-5\" # hand-made\n",
+				".codex-test/agents/plain.toml":                 "name = 'plain'\ndescription = 'Old'\ndeveloper_instructions = \"\"\"\nDo it.\n\"\"\"\n",
+				".local/state/harnessy/records/codex-test.json": `{"dir": "$HOME/.codex-test", "files": [{"path": "agents/plain.toml", "hash": "sha256:09b0574b59befc72bb2d0fd609111502931a5f31cb3ed5e141deb3900ae2d227"}]}` + "\n",
+			},
+			commands: [][]string{{"apply", "-v", "1"}},
+		},
+		{
+			name: "a new backup of a file keeps the earlier ones",
+			config: map[string]string{
+				"harnesses/codex-test.yaml": "runtime: codex\ndir: ~/.codex-test\nmcp: [local]\n",
+				"catalog/mcp.yaml":          "local:\n  type: stdio\n  command: local-mcp\n",
+			},
+			home: map[string]string{
+				".codex-test/config.toml":                                "model = \"gpt-5\"\n",
+				".local/state/harnessy/backups/codex-test/config.toml.1": "model = \"gpt-4\"\n",
+			},
+			commands: [][]string{{"apply"}},
+		},
+		{
+			name: "owned agent file edited after planning stops the apply",
+			config: map[string]string{
+				"harnesses/codex-test.yaml": "runtime: codex\ndir: ~/.codex-test\nagents: [plain]\n",
+				"catalog/agents/plain.md":   "---\nname: plain\ndescription: New\n---\nDo it.\n",
+			},
+			home: map[string]string{
+				".codex-test/agents/plain.toml":                 "name = 'plain'\ndescription = 'Old'\ndeveloper_instructions = \"\"\"\nDo it.\n\"\"\"\n",
+				".local/state/harnessy/records/codex-test.json": `{"dir": "$HOME/.codex-test", "files": [{"path": "agents/plain.toml", "hash": "sha256:09b0574b59befc72bb2d0fd609111502931a5f31cb3ed5e141deb3900ae2d227"}]}` + "\n",
+			},
+			changedAfterPlan: map[string]string{
+				".codex-test/agents/plain.toml": "hand-edited\n",
+			},
+			commands: [][]string{{"apply"}},
+		},
+		{
+			name: "identical unowned agent file edited after planning is not adopted",
+			config: map[string]string{
+				"harnesses/codex-test.yaml": "runtime: codex\ndir: ~/.codex-test\nagents: [plain]\n",
+				"catalog/agents/plain.md":   "---\nname: plain\ndescription: Plain\n---\nDo it.\n",
+			},
+			home: map[string]string{
+				".codex-test/agents/plain.toml": "name = 'plain'\ndescription = 'Plain'\ndeveloper_instructions = \"\"\"\nDo it.\n\"\"\"\n",
+			},
+			changedAfterPlan: map[string]string{
+				".codex-test/agents/plain.toml": "hand-edited\n",
+			},
+			commands: [][]string{{"apply"}},
+		},
+		{
+			name: "file appearing at an agent path after planning is not overwritten",
+			config: map[string]string{
+				"harnesses/codex-test.yaml": "runtime: codex\ndir: ~/.codex-test\nagents: [plain]\n",
+				"catalog/agents/plain.md":   "---\nname: plain\ndescription: Plain\n---\nDo it.\n",
+			},
+			changedAfterPlan: map[string]string{
+				".codex-test/agents/plain.toml": "hand-made\n",
+			},
+			commands: [][]string{{"apply"}},
+		},
+		{
+			name: "identical unowned link repointed after planning is not adopted",
+			config: map[string]string{
+				"harnesses/claude-test.yaml":  "runtime: claude\ndir: ~/.claude-test\nskills: [foo]\n",
+				"catalog/skills/foo/SKILL.md": "foo\n",
+			},
+			home: map[string]string{
+				".claude-test/skills/foo": "-> $CONFIG/catalog/skills/foo",
+			},
+			changedAfterPlan: map[string]string{
+				".claude-test/skills/foo": "-> $HOME/elsewhere",
+			},
+			commands: [][]string{{"apply"}},
+		},
+		{
+			name: "owned link repointed after planning stops the apply",
+			config: map[string]string{
+				"harnesses/claude-test.yaml":  "runtime: claude\ndir: ~/.claude-test\nskills: [foo]\n",
+				"catalog/skills/foo/SKILL.md": "foo\n",
+			},
+			home: map[string]string{
+				".claude-test/skills/foo":                        "-> $HOME/old",
+				".local/state/harnessy/records/claude-test.json": `{"dir": "$HOME/.claude-test", "links": [{"path": "skills/foo", "target": "$HOME/old"}]}` + "\n",
+			},
+			changedAfterPlan: map[string]string{
+				".claude-test/skills/foo": "-> $HOME/elsewhere",
+			},
+			commands: [][]string{{"apply"}},
+		},
+		{
+			name: "dropped agent whose dir became a symlink after planning stops the apply",
+			config: map[string]string{
+				"harnesses/codex-test.yaml": "runtime: codex\ndir: ~/.codex-test\n",
+			},
+			home: map[string]string{
+				".codex-test/agents/plain.toml":                 "x\n",
+				".local/state/harnessy/records/codex-test.json": `{"dir": "$HOME/.codex-test", "files": [{"path": "agents/plain.toml", "hash": "sha256:73cb3858a687a8494ca3323053016282f3dad39d42cf62ca4e79dda2aac7d9ac"}]}` + "\n",
+			},
+			changedAfterPlan: map[string]string{
+				".codex-test/agents":   "-> $HOME/elsewhere",
+				"elsewhere/plain.toml": "x\n",
+			},
+			commands: [][]string{{"apply"}},
+		},
+		{
+			name: "owned mcp entry edited after planning stops the apply",
+			config: map[string]string{
+				"harnesses/codex-test.yaml": "runtime: codex\ndir: ~/.codex-test\nmcp: [github]\n",
+				"catalog/mcp.yaml":          "github:\n  type: http\n  url: https://new.example.com/mcp\n",
+			},
+			home: map[string]string{
+				".codex-test/config.toml":                       "[mcp_servers.github]\nurl = \"https://old.example.com/mcp\"\n",
+				".local/state/harnessy/records/codex-test.json": `{"dir": "$HOME/.codex-test", "entries": [{"path": "config.toml", "key": ["mcp_servers", "github"], "hash": "sha256:542e7e1283f8ff85803259f76e2a34c5bcf852a909af65f2fdf84a535f6a6012"}]}` + "\n",
+			},
+			changedAfterPlan: map[string]string{
+				".codex-test/config.toml": "[mcp_servers.github]\nurl = \"https://hand-edited.example.com/mcp\"\n",
+			},
+			commands: [][]string{{"apply"}},
+		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			s := newSandbox(t, tt.config)
@@ -1318,6 +1515,7 @@ func TestRollout(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
+			s.changedAfterPlan = tt.changedAfterPlan
 			var out strings.Builder
 			for _, args := range tt.commands {
 				out.WriteString(s.run(args...))
