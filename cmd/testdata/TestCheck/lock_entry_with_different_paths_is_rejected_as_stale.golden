@@ -1,0 +1,2 @@
+$ harnessy check
+error: source https://example.com/skills.git: the entry in harnessy.lock is stale: its paths differ; run harnessy update or harnessy import

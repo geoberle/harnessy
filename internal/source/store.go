@@ -1,0 +1,303 @@
+package source
+
+import (
+	"bytes"
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
+	"sort"
+	"strings"
+
+	"github.com/go-logr/logr"
+)
+
+// Store is the cache of fetched sources. Each source commit is one partial,
+// shallow git checkout at <Dir>/sources/<key>/<commit>, sparse on the
+// declared paths, where key is the first 16 hex digits of the SHA-256 of
+// the repo URL. A checkout only takes the place of the cached one after
+// its declared paths match the lock.
+type Store struct {
+	// Dir is the cache root, ~/.cache/harnessy.
+	Dir string
+}
+
+// checkout is the dir of the source's checkout in the cache.
+func (s Store) checkout(source Source) string {
+	sum := sha256.Sum256([]byte(source.Repo))
+	return filepath.Join(s.Dir, "sources", hex.EncodeToString(sum[:])[:16], source.Commit)
+}
+
+// SkillDir is the dir of one of the source's paths in the cache.
+func (s Store) SkillDir(source Source, p Path) string {
+	return filepath.Join(s.checkout(source), filepath.FromSlash(p.Path))
+}
+
+// Sync makes sure the cache holds every source's paths with the hashes the
+// lock records. A checkout that already holds every path is verified
+// without using the network; otherwise the source is fetched again.
+func (s Store) Sync(ctx context.Context, sources []Source) error {
+	logger, err := logr.FromContext(ctx)
+	if err != nil {
+		return err
+	}
+	for _, source := range sources {
+		if err := s.sync(ctx, logger.WithValues("source", source.Repo), source); err != nil {
+			return fmt.Errorf("source %s: %w", source.Repo, err)
+		}
+	}
+	return nil
+}
+
+func (s Store) sync(ctx context.Context, logger logr.Logger, source Source) error {
+	checkout := s.checkout(source)
+	cached, err := holdsPaths(checkout, source)
+	if err != nil {
+		return err
+	}
+	if cached {
+		if err := verify(checkout, source); err != nil {
+			return fmt.Errorf("cached checkout %s: %w; delete it to fetch the source again", checkout, err)
+		}
+		return nil
+	}
+	// The checkout may hold paths another config dir declared for the same
+	// commit; keep them, so that its harnesses' links stay valid.
+	paths, err := sparsePaths(ctx, checkout)
+	if err != nil {
+		return err
+	}
+	for _, p := range source.Paths {
+		if !slices.Contains(paths, p.Path) {
+			paths = append(paths, p.Path)
+		}
+	}
+	parent := filepath.Dir(checkout)
+	if err := os.MkdirAll(parent, 0755); err != nil {
+		return err
+	}
+	tmp, err := os.MkdirTemp(parent, "."+source.Commit+".*")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(tmp)
+	if err := os.Chmod(tmp, 0755); err != nil {
+		return err
+	}
+	if err := fetch(ctx, tmp, source, paths); err != nil {
+		return err
+	}
+	if err := verify(tmp, source); err != nil {
+		return err
+	}
+	if err := replace(checkout, tmp); err != nil {
+		return err
+	}
+	logger.V(1).Info("fetched source", "ref", source.Ref, "commit", source.Commit, "path", checkout)
+	return nil
+}
+
+func holdsPaths(checkout string, source Source) (bool, error) {
+	for _, p := range source.Paths {
+		_, err := os.Lstat(filepath.Join(checkout, filepath.FromSlash(p.Path)))
+		if errors.Is(err, fs.ErrNotExist) {
+			return false, nil
+		}
+		if err != nil {
+			return false, err
+		}
+	}
+	return true, nil
+}
+
+// sparsePaths lists the paths an existing checkout holds; none when there
+// is no checkout.
+func sparsePaths(ctx context.Context, checkout string) ([]string, error) {
+	if _, err := os.Lstat(checkout); errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	} else if err != nil {
+		return nil, err
+	}
+	out, err := git(ctx, checkout, "sparse-checkout", "list")
+	if err != nil {
+		return nil, fmt.Errorf("cached checkout %s: %w", checkout, err)
+	}
+	var paths []string
+	for _, pattern := range strings.Fields(out) {
+		paths = append(paths, strings.TrimPrefix(pattern, "/"))
+	}
+	return paths, nil
+}
+
+// replace puts the new checkout in place of the old one with two renames,
+// so that links into it dangle only between them.
+func replace(checkout, tmp string) error {
+	old := tmp + ".old"
+	err := os.Rename(checkout, old)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	if err := os.Rename(tmp, checkout); err != nil {
+		return err
+	}
+	return os.RemoveAll(old)
+}
+
+// fetch checks out the source's ref into dir: a shallow, blobless fetch of
+// the commit SHA or tag, then a detached checkout, sparse on paths. It fails
+// when the ref no longer points at the locked commit or a declared path is
+// not a dir.
+func fetch(ctx context.Context, dir string, source Source, paths []string) error {
+	ref := source.Ref
+	if !commitSHA.MatchString(ref) {
+		ref = "refs/tags/" + ref
+	}
+	if _, err := git(ctx, dir, "init", "-q"); err != nil {
+		return err
+	}
+	if _, err := git(ctx, dir, "remote", "add", "--", "origin", source.Repo); err != nil {
+		return err
+	}
+	if _, err := git(ctx, dir, "fetch", "-q", "--depth", "1", "--filter=blob:none", "--", "origin", ref); err != nil {
+		return err
+	}
+	commit, err := git(ctx, dir, "rev-parse", "FETCH_HEAD^{commit}")
+	if err != nil {
+		return err
+	}
+	if commit != source.Commit {
+		return fmt.Errorf("ref %s is at commit %s, but %s pins commit %s; run harnessy update to review the change", source.Ref, commit, lockName, source.Commit)
+	}
+	patterns := []string{"sparse-checkout", "set", "--no-cone", "--"}
+	for _, p := range paths {
+		patterns = append(patterns, "/"+p)
+	}
+	if _, err := git(ctx, dir, patterns...); err != nil {
+		return err
+	}
+	if _, err := git(ctx, dir, "-c", "core.autocrlf=false", "checkout", "-q", "--detach", commit); err != nil {
+		return err
+	}
+	for _, p := range source.Paths {
+		info, err := os.Lstat(filepath.Join(dir, filepath.FromSlash(p.Path)))
+		if errors.Is(err, fs.ErrNotExist) || (err == nil && !info.IsDir()) {
+			return fmt.Errorf("path %s is not a dir at commit %s", p.Path, commit)
+		}
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// repoEnv are the git env vars that would point git at another repo than
+// the one in its working dir.
+var repoEnv = []string{"GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_COMMON_DIR"}
+
+// git runs the git binary in dir and returns its trimmed stdout. It keeps
+// the user's environment, so SSH config and credential helpers apply,
+// except for the vars that would redirect it to another repo.
+func git(ctx context.Context, dir string, args ...string) (string, error) {
+	command := exec.CommandContext(ctx, "git", args...)
+	command.Dir = dir
+	for _, v := range os.Environ() {
+		name, _, _ := strings.Cut(v, "=")
+		if !slices.Contains(repoEnv, name) {
+			command.Env = append(command.Env, v)
+		}
+	}
+	var stdout, stderr bytes.Buffer
+	command.Stdout = &stdout
+	command.Stderr = &stderr
+	if err := command.Run(); err != nil {
+		return "", fmt.Errorf("git %s: %w: %s", strings.Join(args, " "), err, strings.TrimSpace(stderr.String()))
+	}
+	return strings.TrimSpace(stdout.String()), nil
+}
+
+func verify(checkout string, source Source) error {
+	for _, p := range source.Paths {
+		hash, err := hashDir(filepath.Join(checkout, filepath.FromSlash(p.Path)))
+		if err != nil {
+			return fmt.Errorf("path %s: %w", p.Path, err)
+		}
+		if hash != p.Hash {
+			return fmt.Errorf("path %s has content hash %s, but %s records %s", p.Path, hash, lockName, p.Hash)
+		}
+	}
+	return nil
+}
+
+// hashDir is the content hash of a skill dir: the SHA-256 of one line per
+// file, sorted by path,
+//
+//	<hex SHA-256 of the content> <mode> <slash path relative to dir>
+//
+// where mode is 100644, 100755 for a file with any execute bit, or 120000
+// for a symlink, whose content is its target. Dirs themselves are not
+// hashed. The result is written as sha256:<hex>. A path with a control
+// character, or a symlink pointing outside dir, fails: the first could
+// forge lines, the second would reach content the hash doesn't cover.
+func hashDir(dir string) (string, error) {
+	type file struct{ path, line string }
+	var files []file
+	err := filepath.WalkDir(dir, func(path string, entry fs.DirEntry, err error) error {
+		if err != nil || entry.IsDir() {
+			return err
+		}
+		rel, err := filepath.Rel(dir, path)
+		if err != nil {
+			return err
+		}
+		rel = filepath.ToSlash(rel)
+		if strings.ContainsFunc(rel, func(r rune) bool { return r < ' ' || r == 0x7f }) {
+			return fmt.Errorf("file %q has a control character in its name", rel)
+		}
+		var content []byte
+		var mode string
+		switch {
+		case entry.Type()&fs.ModeSymlink != 0:
+			target, err := os.Readlink(path)
+			if err != nil {
+				return err
+			}
+			if filepath.IsAbs(target) || !filepath.IsLocal(filepath.Join(filepath.Dir(filepath.FromSlash(rel)), target)) {
+				return fmt.Errorf("symlink %s points outside the skill dir, at %s", rel, target)
+			}
+			content, mode = []byte(target), "120000"
+		case entry.Type().IsRegular():
+			info, err := entry.Info()
+			if err != nil {
+				return err
+			}
+			content, err = os.ReadFile(path)
+			if err != nil {
+				return err
+			}
+			mode = "100644"
+			if info.Mode().Perm()&0111 != 0 {
+				mode = "100755"
+			}
+		default:
+			return fmt.Errorf("%s is not a file, dir or symlink", rel)
+		}
+		sum := sha256.Sum256(content)
+		files = append(files, file{path: rel, line: fmt.Sprintf("%s %s %s\n", hex.EncodeToString(sum[:]), mode, rel)})
+		return nil
+	})
+	if err != nil {
+		return "", err
+	}
+	sort.Slice(files, func(i, j int) bool { return files[i].path < files[j].path })
+	h := sha256.New()
+	for _, f := range files {
+		h.Write([]byte(f.line))
+	}
+	return "sha256:" + hex.EncodeToString(h.Sum(nil)), nil
+}

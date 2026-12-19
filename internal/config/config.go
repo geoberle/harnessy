@@ -14,6 +14,8 @@ import (
 	"strings"
 
 	"go.yaml.in/yaml/v3"
+
+	"github.com/geoberle/harnessy/internal/source"
 )
 
 // Runtime is the agent application a harness is an instance of.
@@ -36,11 +38,14 @@ type Config struct {
 
 // Catalog holds the resources harnesses can reference.
 type Catalog struct {
-	// Skills maps a skill name to the absolute path of its dir.
+	// Skills maps a skill name to the absolute path of its dir: an own
+	// skill in the config dir, or a source skill in the cache.
 	Skills map[string]string
 	// Bundles maps a bundle name to its members, each present in the
 	// catalog.
 	Bundles map[string]Bundle
+	// Sources provide the source skills.
+	Sources []source.Source
 }
 
 // Bundle is a named group of catalog resources that a harness references
@@ -91,11 +96,32 @@ func ResolveDir(flag, env, home string) string {
 	}
 }
 
-// Load reads the catalog and harness files from dir.
-func Load(dir, home string) (Config, error) {
+// Load reads the catalog and harness files from dir. Source skills point at
+// their dirs in store, whether or not they have been fetched yet.
+func Load(dir, home string, store source.Store) (Config, error) {
 	skills, err := loadSkills(filepath.Join(dir, "catalog", "skills"))
 	if err != nil {
 		return Config{}, err
+	}
+	sources, err := source.Load(dir)
+	if err != nil {
+		return Config{}, err
+	}
+	providers := map[string]string{}
+	for _, src := range sources {
+		for _, p := range src.Paths {
+			name := p.Name()
+			provider := fmt.Sprintf("path %s of source %s", p.Path, src.Repo)
+			if _, ok := skills[name]; ok {
+				other, ok := providers[name]
+				if !ok {
+					other = "catalog/skills"
+				}
+				return Config{}, fmt.Errorf("skill %q: provided by %s and by %s", name, other, provider)
+			}
+			skills[name] = store.SkillDir(src, p)
+			providers[name] = provider
+		}
 	}
 	files, err := filepath.Glob(filepath.Join(dir, "harnesses", "*.yaml"))
 	if err != nil {
@@ -107,7 +133,7 @@ func Load(dir, home string) (Config, error) {
 	if err != nil {
 		return Config{}, fmt.Errorf("bundles file %s: %w", bundlesFile, err)
 	}
-	cfg := Config{Catalog: Catalog{Skills: skills, Bundles: bundles}}
+	cfg := Config{Catalog: Catalog{Skills: skills, Bundles: bundles, Sources: sources}}
 	dirs := map[string]string{}
 	for _, file := range files {
 		harness, err := loadHarness(file, dir, home, cfg.Catalog)

@@ -1,0 +1,2 @@
+$ harnessy check
+error: sources file $CONFIG/catalog/sources.yaml: source https://example.com/skills.git: path ".git/hooks" must be a relative, slash-separated path inside the repo, outside .git and without glob or control characters

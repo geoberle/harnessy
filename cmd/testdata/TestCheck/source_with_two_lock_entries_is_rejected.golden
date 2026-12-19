@@ -1,0 +1,2 @@
+$ harnessy check
+error: source https://example.com/skills.git: 2 entries in harnessy.lock; run harnessy update or harnessy import

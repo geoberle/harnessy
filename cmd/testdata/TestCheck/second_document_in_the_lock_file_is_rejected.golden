@@ -1,0 +1,2 @@
+$ harnessy check
+error: lock file $CONFIG/harnessy.lock: must hold a single YAML document

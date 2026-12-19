@@ -1,0 +1,71 @@
+$ harnessy apply
+harness claude-test: runtime claude, dir $HOME/.claude-test
+  create dir
+  create link skills/foo -> $HOME/.cache/harnessy/sources/$KEY/$COMMIT0/skills/foo
+$ harnessy apply --config $HOME/other-config --allow-teardown
+harness claude-other: runtime claude, dir $HOME/.claude-other
+  create dir
+  create link skills/bar -> $HOME/.cache/harnessy/sources/$KEY/$COMMIT0/skills/bar
+harness claude-test: tear down, dir $HOME/.claude-test
+  remove link skills/foo -> $HOME/.cache/harnessy/sources/$KEY/$COMMIT0/skills/foo
+  delete rollout record
+$ rm-upstream
+$ harnessy apply --allow-teardown
+harness claude-other: tear down, dir $HOME/.claude-other
+  remove link skills/bar -> $HOME/.cache/harnessy/sources/$KEY/$COMMIT0/skills/bar
+  delete rollout record
+harness claude-test: runtime claude, dir $HOME/.claude-test
+  create link skills/foo -> $HOME/.cache/harnessy/sources/$KEY/$COMMIT0/skills/foo
+--- home
+.cache/ 0755
+.cache/harnessy/ 0755
+.cache/harnessy/sources/ 0755
+.cache/harnessy/sources/$KEY/ 0755
+.cache/harnessy/sources/$KEY/$COMMIT0/ 0755
+.cache/harnessy/sources/$KEY/$COMMIT0/.git/
+.cache/harnessy/sources/$KEY/$COMMIT0/skills/ 0755
+.cache/harnessy/sources/$KEY/$COMMIT0/skills/bar/ 0755
+.cache/harnessy/sources/$KEY/$COMMIT0/skills/bar/SKILL.md 0644
+  | bar
+.cache/harnessy/sources/$KEY/$COMMIT0/skills/foo/ 0755
+.cache/harnessy/sources/$KEY/$COMMIT0/skills/foo/SKILL.md 0644
+  | foo
+.claude-other/ 0755
+.claude-other/skills/ 0755
+.claude-test/ 0755
+.claude-test/skills/ 0755
+.claude-test/skills/foo -> $HOME/.cache/harnessy/sources/$KEY/$COMMIT0/skills/foo
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
+.local/state/harnessy/records/ 0755
+.local/state/harnessy/records/claude-test.json 0600
+  | {
+  |   "dir": "$HOME/.claude-test",
+  |   "links": [
+  |     {
+  |       "path": "skills/foo",
+  |       "target": "$HOME/.cache/harnessy/sources/$KEY/$COMMIT0/skills/foo"
+  |     }
+  |   ]
+  | }
+other-config/ 0755
+other-config/catalog/ 0755
+other-config/catalog/sources.yaml 0644
+  | sources:
+  | - repo: file://$REPO
+  |   ref: $COMMIT0
+  |   paths:
+  |   - path: skills/bar
+other-config/harnesses/ 0755
+other-config/harnesses/claude-other.yaml 0644
+  | runtime: claude
+  | dir: ~/.claude-other
+  | skills: [bar]
+other-config/harnessy.lock 0644
+  | sources:
+  | - repo: file://$REPO
+  |   ref: $COMMIT0
+  |   commit: $COMMIT0
+  |   paths:
+  |     skills/bar: sha256:fb8d0dc93147af691b798f66392f03f4632f9221e53711949fad85d8426673aa

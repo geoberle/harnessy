@@ -1,0 +1,2 @@
+$ harnessy check
+error: skill "foo": provided by path skills/foo of source https://example.com/skills.git and by path skills/bar of source https://example.com/skills.git

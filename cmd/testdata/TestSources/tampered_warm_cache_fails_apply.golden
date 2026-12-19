@@ -1,0 +1,12 @@
+$ harnessy apply
+error: source file://$REPO: cached checkout $HOME/.cache/harnessy/sources/$KEY/$COMMIT0: path skills/foo has content hash sha256:3308095b0c9aa3e89d324caa00649c65bb8fb7e2303e6c7530f0a7e2f6c39b4f, but harnessy.lock records sha256:56e01dff5a10bcbb82b5792c6a707e9410b40f6a5953e476681b3693ec0553c7; delete it to fetch the source again
+--- home
+.cache/ 0755
+.cache/harnessy/ 0755
+.cache/harnessy/sources/ 0755
+.cache/harnessy/sources/$KEY/ 0755
+.cache/harnessy/sources/$KEY/$COMMIT0/ 0755
+.cache/harnessy/sources/$KEY/$COMMIT0/skills/ 0755
+.cache/harnessy/sources/$KEY/$COMMIT0/skills/foo/ 0755
+.cache/harnessy/sources/$KEY/$COMMIT0/skills/foo/SKILL.md 0644
+  | tampered

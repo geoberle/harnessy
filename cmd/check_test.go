@@ -231,6 +231,132 @@ func TestCheck(t *testing.T) {
 				"harnesses/claude-test.yaml": "runtime: claude\ndir: $CONFIG/harnesses/claude-test\n",
 			},
 		},
+		{
+			name: "sources and their lock pass without fetching",
+			config: map[string]string{
+				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nskills: [foo, baz]\n",
+				"catalog/sources.yaml":       "sources:\n- repo: https://example.com/skills.git\n  ref: v1\n  paths:\n  - path: skills/foo\n  - path: skills/bar\n    as: baz\n",
+				"harnessy.lock":              "sources:\n- repo: https://example.com/skills.git\n  ref: v1\n  commit: 0123456789abcdef0123456789abcdef01234567\n  paths:\n    skills/foo: sha256:56e01dff5a10bcbb82b5792c6a707e9410b40f6a5953e476681b3693ec0553c7\n    skills/bar: sha256:fb8d0dc93147af691b798f66392f03f4632f9221e53711949fad85d8426673aa\n",
+			},
+		},
+		{
+			name: "source without a lock entry is rejected",
+			config: map[string]string{
+				"catalog/sources.yaml": "sources:\n- repo: https://example.com/skills.git\n  ref: v1\n  paths:\n  - path: skills/foo\n",
+			},
+		},
+		{
+			name: "lock entry with a different ref is rejected as stale",
+			config: map[string]string{
+				"catalog/sources.yaml": "sources:\n- repo: https://example.com/skills.git\n  ref: v2\n  paths:\n  - path: skills/foo\n",
+				"harnessy.lock":        "sources:\n- repo: https://example.com/skills.git\n  ref: v1\n  commit: 0123456789abcdef0123456789abcdef01234567\n  paths:\n    skills/foo: sha256:56e01dff5a10bcbb82b5792c6a707e9410b40f6a5953e476681b3693ec0553c7\n",
+			},
+		},
+		{
+			name: "lock entry with different paths is rejected as stale",
+			config: map[string]string{
+				"catalog/sources.yaml": "sources:\n- repo: https://example.com/skills.git\n  ref: v1\n  paths:\n  - path: skills/foo\n  - path: skills/bar\n",
+				"harnessy.lock":        "sources:\n- repo: https://example.com/skills.git\n  ref: v1\n  commit: 0123456789abcdef0123456789abcdef01234567\n  paths:\n    skills/foo: sha256:56e01dff5a10bcbb82b5792c6a707e9410b40f6a5953e476681b3693ec0553c7\n",
+			},
+		},
+		{
+			name: "unknown field in the sources file is rejected",
+			config: map[string]string{
+				"catalog/sources.yaml": "sources:\n- repo: https://example.com/skills.git\n  ref: v1\n  branch: main\n  paths:\n  - path: skills/foo\n",
+				"harnessy.lock":        "sources:\n- repo: https://example.com/skills.git\n  ref: v1\n  commit: 0123456789abcdef0123456789abcdef01234567\n  paths:\n    skills/foo: sha256:56e01dff5a10bcbb82b5792c6a707e9410b40f6a5953e476681b3693ec0553c7\n",
+			},
+		},
+		{
+			name: "unknown field in the lock file is rejected",
+			config: map[string]string{
+				"catalog/sources.yaml": "sources:\n- repo: https://example.com/skills.git\n  ref: v1\n  paths:\n  - path: skills/foo\n",
+				"harnessy.lock":        "sources:\n- repo: https://example.com/skills.git\n  ref: v1\n  commit: 0123456789abcdef0123456789abcdef01234567\n  date: today\n  paths:\n    skills/foo: sha256:56e01dff5a10bcbb82b5792c6a707e9410b40f6a5953e476681b3693ec0553c7\n",
+			},
+		},
+		{
+			name: "source path outside the repo is rejected",
+			config: map[string]string{
+				"catalog/sources.yaml": "sources:\n- repo: https://example.com/skills.git\n  ref: v1\n  paths:\n  - path: ../foo\n",
+				"harnessy.lock":        "sources:\n- repo: https://example.com/skills.git\n  ref: v1\n  commit: 0123456789abcdef0123456789abcdef01234567\n  paths:\n    ../foo: sha256:56e01dff5a10bcbb82b5792c6a707e9410b40f6a5953e476681b3693ec0553c7\n",
+			},
+		},
+		{
+			name: "source skill named like an own skill is rejected",
+			config: map[string]string{
+				"catalog/skills/foo/SKILL.md": "own\n",
+				"catalog/sources.yaml":        "sources:\n- repo: https://example.com/skills.git\n  ref: v1\n  paths:\n  - path: skills/foo\n",
+				"harnessy.lock":               "sources:\n- repo: https://example.com/skills.git\n  ref: v1\n  commit: 0123456789abcdef0123456789abcdef01234567\n  paths:\n    skills/foo: sha256:56e01dff5a10bcbb82b5792c6a707e9410b40f6a5953e476681b3693ec0553c7\n",
+			},
+		},
+		{
+			name: "two source skills with the same name are rejected",
+			config: map[string]string{
+				"catalog/sources.yaml": "sources:\n- repo: https://example.com/skills.git\n  ref: v1\n  paths:\n  - path: skills/foo\n  - path: skills/bar\n    as: foo\n",
+				"harnessy.lock":        "sources:\n- repo: https://example.com/skills.git\n  ref: v1\n  commit: 0123456789abcdef0123456789abcdef01234567\n  paths:\n    skills/foo: sha256:56e01dff5a10bcbb82b5792c6a707e9410b40f6a5953e476681b3693ec0553c7\n    skills/bar: sha256:fb8d0dc93147af691b798f66392f03f4632f9221e53711949fad85d8426673aa\n",
+			},
+		},
+		{
+			name: "source ref read as a git option is rejected",
+			config: map[string]string{
+				"catalog/sources.yaml": "sources:\n- repo: https://example.com/skills.git\n  ref: '--upload-pack=touch pwned'\n  paths:\n  - path: skills/foo\n",
+				"harnessy.lock":        "sources:\n- repo: https://example.com/skills.git\n  ref: '--upload-pack=touch pwned'\n  commit: 0123456789abcdef0123456789abcdef01234567\n  paths:\n    skills/foo: sha256:56e01dff5a10bcbb82b5792c6a707e9410b40f6a5953e476681b3693ec0553c7\n",
+			},
+		},
+		{
+			name: "source ref that is a revision expression is rejected",
+			config: map[string]string{
+				"catalog/sources.yaml": "sources:\n- repo: https://example.com/skills.git\n  ref: v1~1\n  paths:\n  - path: skills/foo\n",
+				"harnessy.lock":        "sources:\n- repo: https://example.com/skills.git\n  ref: v1~1\n  commit: 0123456789abcdef0123456789abcdef01234567\n  paths:\n    skills/foo: sha256:56e01dff5a10bcbb82b5792c6a707e9410b40f6a5953e476681b3693ec0553c7\n",
+			},
+		},
+		{
+			name: "source repo read as a git option is rejected",
+			config: map[string]string{
+				"catalog/sources.yaml": "sources:\n- repo: --config=x\n  ref: v1\n  paths:\n  - path: skills/foo\n",
+			},
+		},
+		{
+			name: "source path inside .git is rejected",
+			config: map[string]string{
+				"catalog/sources.yaml": "sources:\n- repo: https://example.com/skills.git\n  ref: v1\n  paths:\n  - path: .git/hooks\n",
+				"harnessy.lock":        "sources:\n- repo: https://example.com/skills.git\n  ref: v1\n  commit: 0123456789abcdef0123456789abcdef01234567\n  paths:\n    .git/hooks: sha256:56e01dff5a10bcbb82b5792c6a707e9410b40f6a5953e476681b3693ec0553c7\n",
+			},
+		},
+		{
+			name: "source path with a glob character is rejected",
+			config: map[string]string{
+				"catalog/sources.yaml": "sources:\n- repo: https://example.com/skills.git\n  ref: v1\n  paths:\n  - path: skills/*\n",
+				"harnessy.lock":        "sources:\n- repo: https://example.com/skills.git\n  ref: v1\n  commit: 0123456789abcdef0123456789abcdef01234567\n  paths:\n    skills/*: sha256:56e01dff5a10bcbb82b5792c6a707e9410b40f6a5953e476681b3693ec0553c7\n",
+			},
+		},
+		{
+			name: "lock commit that is not a full commit SHA is rejected",
+			config: map[string]string{
+				"catalog/sources.yaml": "sources:\n- repo: https://example.com/skills.git\n  ref: v1\n  paths:\n  - path: skills/foo\n",
+				"harnessy.lock":        "sources:\n- repo: https://example.com/skills.git\n  ref: v1\n  commit: ../../escape\n  paths:\n    skills/foo: sha256:56e01dff5a10bcbb82b5792c6a707e9410b40f6a5953e476681b3693ec0553c7\n",
+			},
+		},
+		{
+			name: "source with two lock entries is rejected",
+			config: map[string]string{
+				"catalog/sources.yaml": "sources:\n- repo: https://example.com/skills.git\n  ref: v1\n  paths:\n  - path: skills/foo\n",
+				"harnessy.lock":        "sources:\n- repo: https://example.com/skills.git\n  ref: v1\n  commit: 0123456789abcdef0123456789abcdef01234567\n  paths:\n    skills/foo: sha256:56e01dff5a10bcbb82b5792c6a707e9410b40f6a5953e476681b3693ec0553c7\n- repo: https://example.com/skills.git\n  ref: v1\n  commit: 0123456789abcdef0123456789abcdef01234567\n  paths:\n    skills/foo: sha256:56e01dff5a10bcbb82b5792c6a707e9410b40f6a5953e476681b3693ec0553c7\n",
+			},
+		},
+		{
+			name: "duplicate field in the sources file is rejected",
+			config: map[string]string{
+				"catalog/sources.yaml": "sources:\n- repo: https://example.com/skills.git\n  ref: v1\n  ref: v2\n  paths:\n  - path: skills/foo\n",
+				"harnessy.lock":        "sources:\n- repo: https://example.com/skills.git\n  ref: v1\n  commit: 0123456789abcdef0123456789abcdef01234567\n  paths:\n    skills/foo: sha256:56e01dff5a10bcbb82b5792c6a707e9410b40f6a5953e476681b3693ec0553c7\n",
+			},
+		},
+		{
+			name: "second document in the lock file is rejected",
+			config: map[string]string{
+				"catalog/sources.yaml": "sources:\n- repo: https://example.com/skills.git\n  ref: v1\n  paths:\n  - path: skills/foo\n",
+				"harnessy.lock":        "sources:\n- repo: https://example.com/skills.git\n  ref: v1\n  commit: 0123456789abcdef0123456789abcdef01234567\n  paths:\n    skills/foo: sha256:56e01dff5a10bcbb82b5792c6a707e9410b40f6a5953e476681b3693ec0553c7\n---\nsources: []\n",
+			},
+		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			s := newSandbox(t, tt.config)

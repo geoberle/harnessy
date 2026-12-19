@@ -13,6 +13,7 @@ import (
 	"github.com/geoberle/harnessy/internal/apply"
 	"github.com/geoberle/harnessy/internal/config"
 	"github.com/geoberle/harnessy/internal/plan"
+	"github.com/geoberle/harnessy/internal/source"
 	"github.com/spf13/cobra"
 	"golang.org/x/term"
 )
@@ -30,19 +31,24 @@ type ValidatedOptions struct {
 	StateDir      string
 	Home          string
 	AllowTeardown bool
+	// Store is the source cache below the home dir.
+	Store source.Store
 }
 
 // CompletedOptions carry the planned rollout.
 type CompletedOptions struct {
 	*ValidatedOptions
 	Planned plan.Plan
+	// Sources are fetched and verified before the rollout.
+	Sources []source.Source
 }
 
 func bindOptions(o *RawOptions, cmd *cobra.Command) {
 	cmd.Flags().StringVar(&o.ConfigDir, "config", o.ConfigDir, "Config dir (defaults to $HARNESSY_CONFIG, then ~/.config/harnessy)")
 }
 
-// Validate resolves the config dir and the state dir below the home dir.
+// Validate resolves the config dir, and the state dir and source cache
+// below the home dir.
 func (o *RawOptions) Validate() (*ValidatedOptions, error) {
 	home, err := os.UserHomeDir()
 	if err != nil {
@@ -66,12 +72,14 @@ func (o *RawOptions) Validate() (*ValidatedOptions, error) {
 		StateDir:      filepath.Join(home, ".local", "state", "harnessy"),
 		Home:          home,
 		AllowTeardown: o.AllowTeardown,
+		Store:         source.Store{Dir: filepath.Join(home, ".cache", "harnessy")},
 	}, nil
 }
 
-// Complete loads the config dir and plans the rollout.
+// Complete loads the config dir and plans the rollout. It never fetches
+// sources.
 func (o *ValidatedOptions) Complete() (*CompletedOptions, error) {
-	cfg, err := config.Load(o.ConfigDir, o.Home)
+	cfg, err := config.Load(o.ConfigDir, o.Home, o.Store)
 	if err != nil {
 		return nil, err
 	}
@@ -79,7 +87,7 @@ func (o *ValidatedOptions) Complete() (*CompletedOptions, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &CompletedOptions{ValidatedOptions: o, Planned: p}, nil
+	return &CompletedOptions{ValidatedOptions: o, Planned: p, Sources: cfg.Catalog.Sources}, nil
 }
 
 func (o *RawOptions) complete() (*CompletedOptions, error) {
@@ -95,11 +103,14 @@ func (o *CompletedOptions) Plan(out io.Writer) error {
 	return o.Planned.Print(out)
 }
 
-// Apply shows the planned rollout and performs it. A planned teardown needs
-// --allow-teardown or a "y" or "yes" answer typed on a terminal; when in is
-// a file that is not a terminal, or nobody answers, apply fails before
-// writing anything.
+// Apply fetches and verifies the sources, shows the planned rollout and
+// performs it. A planned teardown needs --allow-teardown or a "y" or "yes"
+// answer typed on a terminal; when in is a file that is not a terminal, or
+// nobody answers, apply fails before writing anything.
 func (o *CompletedOptions) Apply(ctx context.Context, in io.Reader, out io.Writer) error {
+	if err := o.Store.Sync(ctx, o.Sources); err != nil {
+		return err
+	}
 	if err := o.Planned.Print(out); err != nil {
 		return err
 	}
