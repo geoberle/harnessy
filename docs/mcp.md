@@ -31,7 +31,7 @@ Values in `env` are written as they are, so keep secrets out of them.
 
 ## Ownership
 
-These files belong to the runtime too, so Harnessy owns only its entries. The rollout record lists each owned entry by file and key, with the content hash of the value Harnessy wrote. A rollout:
+These files belong to the runtime too, and Codex and OpenCode keep the harness's [settings](settings.md) in them as well, so Harnessy owns only its entries. The rollout record lists each owned entry by file and key, with the content hash of the value Harnessy wrote. A rollout:
 
 - creates a declared entry that is missing, and adopts one that is already identical;
 - updates an owned entry whose server changed in the catalog;

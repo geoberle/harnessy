@@ -89,9 +89,9 @@ func Encode(path string, doc map[string]any) ([]byte, error) {
 	return out.Bytes(), nil
 }
 
-// get returns the value at key, and whether there is one. A value on the
+// Get returns the value at key, and whether there is one. A value on the
 // way that is not a map is an error, since no entry can be set below it.
-func get(doc map[string]any, key []string) (any, bool, error) {
+func Get(doc map[string]any, key []string) (any, bool, error) {
 	var value any = doc
 	for i, name := range key {
 		parent, ok := value.(map[string]any)
@@ -156,7 +156,7 @@ func Hash(value any) (string, error) {
 // HashAt returns the content hash of the value at key, and whether there
 // is one.
 func HashAt(doc map[string]any, key []string) (string, bool, error) {
-	value, ok, err := get(doc, key)
+	value, ok, err := Get(doc, key)
 	if err != nil || !ok {
 		return "", false, err
 	}

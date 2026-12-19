@@ -102,11 +102,7 @@ func runEntries(logger logr.Logger, harness plan.Harness) error {
 	var paths []string
 	byPath := map[string][]plan.EntryOp{}
 	for _, op := range harness.EntryOps {
-		dir := harness.Dir
-		if op.Kind == plan.Remove || op.Kind == plan.Forget {
-			dir = harness.RemoveDir()
-		}
-		path := filepath.Join(dir, op.Entry.Path)
+		path := filepath.Join(harness.EntryDir(op), op.Entry.Path)
 		if _, ok := byPath[path]; !ok {
 			paths = append(paths, path)
 		}

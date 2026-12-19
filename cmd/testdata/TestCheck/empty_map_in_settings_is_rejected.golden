@@ -1,0 +1,2 @@
+$ harnessy check
+error: harness file $CONFIG/harnesses/claude-test.yaml: settings: permissions: an empty map declares nothing; use null to remove the key

@@ -1,0 +1,48 @@
+$ harnessy plan
+harness claude-test: runtime claude, dir $HOME/.claude-test
+  create dir
+  create entry apiKeyHelper in settings.json
+  create setting model in settings.json: "opus"
+$ harnessy apply
+harness claude-test: runtime claude, dir $HOME/.claude-test
+  create dir
+  create entry apiKeyHelper in settings.json
+  create setting model in settings.json: "opus"
+$ harnessy plan
+harness claude-test: runtime claude, dir $HOME/.claude-test
+  no changes
+--- home
+.claude-test/ 0755
+.claude-test/settings.json 0600
+  | {
+  |   "apiKeyHelper": "cat '$HOME/secrets/it'\\''s a key'",
+  |   "model": "opus"
+  | }
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
+.local/state/harnessy/records/ 0755
+.local/state/harnessy/records/claude-test.json 0600
+  | {
+  |   "dir": "$HOME/.claude-test",
+  |   "entries": [
+  |     {
+  |       "path": "settings.json",
+  |       "key": [
+  |         "apiKeyHelper"
+  |       ],
+  |       "hash": "hash("cat '$HOME/secrets/it'\\''s a key'")"
+  |     },
+  |     {
+  |       "path": "settings.json",
+  |       "key": [
+  |         "model"
+  |       ],
+  |       "hash": "sha256:242dbbf670c011d544cda19dacb3c55bfe51a769e1cc083b365e792538ceb90e",
+  |       "setting": true
+  |     }
+  |   ]
+  | }
+secrets/ 0755
+secrets/it's a key 0600
+  | sk-test

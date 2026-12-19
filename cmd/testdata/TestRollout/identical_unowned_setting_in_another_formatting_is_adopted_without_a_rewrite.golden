@@ -1,0 +1,36 @@
+$ harnessy plan
+harness claude-test: runtime claude, dir $HOME/.claude-test
+  adopt setting permissions.allow in settings.json: ["Read","Grep"]
+$ harnessy apply
+harness claude-test: runtime claude, dir $HOME/.claude-test
+  adopt setting permissions.allow in settings.json: ["Read","Grep"]
+$ harnessy plan
+harness claude-test: runtime claude, dir $HOME/.claude-test
+  no changes
+--- home
+.claude-test/ 0755
+.claude-test/settings.json 0644
+  | {
+  |     "theme":"dark",
+  |     "permissions": {"allow": [ "Read",
+  |  "Grep" ]}
+  | }
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
+.local/state/harnessy/records/ 0755
+.local/state/harnessy/records/claude-test.json 0600
+  | {
+  |   "dir": "$HOME/.claude-test",
+  |   "entries": [
+  |     {
+  |       "path": "settings.json",
+  |       "key": [
+  |         "permissions",
+  |         "allow"
+  |       ],
+  |       "hash": "sha256:66d3fb656e74dc0e9fb72893ee73e073f0bedba7a7a7e5bde5878627883320b3",
+  |       "setting": true
+  |     }
+  |   ]
+  | }

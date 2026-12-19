@@ -1,0 +1,40 @@
+$ harnessy plan
+harness claude-test: runtime claude, dir $HOME/.claude-test
+  create dir
+  create setting model in settings.json: "sonnet"
+  forget setting model in $HOME/.claude-old/settings.json
+$ harnessy apply
+harness claude-test: runtime claude, dir $HOME/.claude-test
+  create dir
+  create setting model in settings.json: "sonnet"
+  forget setting model in $HOME/.claude-old/settings.json
+$ harnessy plan
+harness claude-test: runtime claude, dir $HOME/.claude-test
+  no changes
+--- home
+.claude-old/ 0755
+.claude-old/settings.json 0644
+  | {"model": "sonnet"}
+.claude-test/ 0755
+.claude-test/settings.json 0600
+  | {
+  |   "model": "sonnet"
+  | }
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
+.local/state/harnessy/records/ 0755
+.local/state/harnessy/records/claude-test.json 0600
+  | {
+  |   "dir": "$HOME/.claude-test",
+  |   "entries": [
+  |     {
+  |       "path": "settings.json",
+  |       "key": [
+  |         "model"
+  |       ],
+  |       "hash": "sha256:64cf7274ef5e9d5b9655b1fc69bb348cebe0d6dbe5fd531286991d6b05be3c00",
+  |       "setting": true
+  |     }
+  |   ]
+  | }

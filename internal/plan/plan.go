@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -106,9 +107,15 @@ type EntryOp struct {
 	Entry EntryRecord
 	// Value is what create and update write.
 	Value any
+	// Current is the value in the file when the plan was made, for update,
+	// adopt and remove.
+	Current any
 	// OwnedHash is the content hash the entry must still have when update
 	// acts on it.
 	OwnedHash string
+	// Null marks the remove or forget of a key declared null, which acts
+	// on the harness dir even after a move.
+	Null bool
 }
 
 // DirOp is one operation on the dir of a rewritten skill's copy that is no
@@ -535,32 +542,45 @@ func planEntries(planned *Harness, desired []runtime.Entry, record *Record) erro
 	if record != nil && len(planned.PreviousDir) == 0 {
 		owned = record.Entries
 	}
+	// Keys declared null are removed whoever set them, so they are not
+	// owned afterwards.
+	var deleted []EntryRecord
 	for _, entry := range desired {
+		path := filepath.Join(planned.Dir, entry.Path)
+		value, current, ok, err := docs.at(path, entry.Key)
+		if err != nil {
+			return err
+		}
+		i := slices.IndexFunc(owned, func(owned EntryRecord) bool { return owned.Path == entry.Path && slices.Equal(owned.Key, entry.Key) })
+		if entry.Delete {
+			deleted = append(deleted, EntryRecord{Path: entry.Path, Key: entry.Key})
+			switch {
+			case ok:
+				planned.EntryOps = append(planned.EntryOps, EntryOp{Kind: Remove, Entry: EntryRecord{Path: entry.Path, Key: entry.Key, Hash: current, Setting: true}, Current: value, Null: true})
+			case i >= 0:
+				planned.EntryOps = append(planned.EntryOps, EntryOp{Kind: Forget, Entry: owned[i], Null: true})
+			}
+			continue
+		}
 		hash, err := native.Hash(entry.Value)
 		if err != nil {
 			return err
 		}
-		declared := EntryRecord{Path: entry.Path, Key: entry.Key, Hash: hash}
+		declared := EntryRecord{Path: entry.Path, Key: entry.Key, Hash: hash, Setting: entry.Setting}
 		planned.Record.Entries = append(planned.Record.Entries, declared)
-		path := filepath.Join(planned.Dir, entry.Path)
-		current, ok, err := docs.hashAt(path, entry.Key)
-		if err != nil {
-			return err
-		}
-		i := slices.IndexFunc(owned, func(owned EntryRecord) bool { return sameKey(owned, declared) })
 		switch {
 		case !ok:
 			planned.EntryOps = append(planned.EntryOps, EntryOp{Kind: Create, Entry: declared, Value: entry.Value})
 		case current == hash:
 			if i < 0 || owned[i].Hash != hash {
-				planned.EntryOps = append(planned.EntryOps, EntryOp{Kind: Adopt, Entry: declared})
+				planned.EntryOps = append(planned.EntryOps, EntryOp{Kind: Adopt, Entry: declared, Current: value})
 			}
 		case i >= 0 && current == owned[i].Hash:
-			planned.EntryOps = append(planned.EntryOps, EntryOp{Kind: Update, Entry: declared, Value: entry.Value, OwnedHash: owned[i].Hash})
+			planned.EntryOps = append(planned.EntryOps, EntryOp{Kind: Update, Entry: declared, Value: entry.Value, Current: value, OwnedHash: owned[i].Hash})
 		case i >= 0:
-			return fmt.Errorf("%s: entry %s changed since the last rollout", path, native.Path(entry.Key))
+			return fmt.Errorf("%s: %s %s changed since the last rollout", path, entryNoun(declared), native.Path(entry.Key))
 		default:
-			return fmt.Errorf("%s: entry %s exists and differs from the declared one", path, native.Path(entry.Key))
+			return fmt.Errorf("%s: %s %s exists and differs from the declared one", path, entryNoun(declared), native.Path(entry.Key))
 		}
 	}
 	if record == nil {
@@ -568,7 +588,7 @@ func planEntries(planned *Harness, desired []runtime.Entry, record *Record) erro
 	}
 	var undeclared []EntryRecord
 	for _, entry := range record.Entries {
-		if len(planned.PreviousDir) > 0 || !slices.ContainsFunc(planned.Record.Entries, func(declared EntryRecord) bool { return sameKey(declared, entry) }) {
+		if len(planned.PreviousDir) > 0 || !slices.ContainsFunc(append(deleted, planned.Record.Entries...), func(declared EntryRecord) bool { return sameKey(declared, entry) }) {
 			undeclared = append(undeclared, entry)
 		}
 	}
@@ -581,13 +601,18 @@ func planEntries(planned *Harness, desired []runtime.Entry, record *Record) erro
 }
 
 // entryRemovals plans removing the owned entries from the native files in
-// dir: remove for those still there, forget for those already gone. An
-// owned entry that changed since the rollout that recorded it is an error.
+// dir: remove for those still there, forget for those already gone and for
+// settings, which stay in place. An owned entry that changed since the
+// rollout that recorded it is an error.
 func entryRemovals(docs nativeDocs, dir string, owned []EntryRecord) ([]EntryOp, error) {
 	var ops []EntryOp
 	for _, entry := range owned {
+		if entry.Setting {
+			ops = append(ops, EntryOp{Kind: Forget, Entry: entry})
+			continue
+		}
 		path := filepath.Join(dir, entry.Path)
-		current, ok, err := docs.hashAt(path, entry.Key)
+		_, current, ok, err := docs.at(path, entry.Key)
 		if err != nil {
 			return nil, err
 		}
@@ -613,29 +638,36 @@ func Hash(content []byte) string {
 // it is read once.
 type nativeDocs map[string]map[string]any
 
-// hashAt returns the content hash of the entry at key in the native file at
-// path, and whether it is there. A native file that is not a regular file
-// is an error, like a generated file that isn't.
-func (d nativeDocs) hashAt(path string, key []string) (string, bool, error) {
+// at returns the value of the entry at key in the native file at path, its
+// content hash, and whether it is there. A native file that is not a
+// regular file is an error, like a generated file that isn't.
+func (d nativeDocs) at(path string, key []string) (any, string, bool, error) {
 	doc, ok := d[path]
 	if !ok {
 		info, err := os.Lstat(path)
 		if err == nil && !info.Mode().IsRegular() {
-			return "", false, fmt.Errorf("%s exists and is not a regular file", path)
+			return nil, "", false, fmt.Errorf("%s exists and is not a regular file", path)
 		}
 		if err != nil && !errors.Is(err, fs.ErrNotExist) {
-			return "", false, err
+			return nil, "", false, err
 		}
 		if doc, err = native.Read(path); err != nil {
-			return "", false, err
+			return nil, "", false, err
 		}
 		d[path] = doc
 	}
-	hash, ok, err := native.HashAt(doc, key)
+	value, ok, err := native.Get(doc, key)
 	if err != nil {
-		return "", false, fmt.Errorf("%s: %w", path, err)
+		return nil, "", false, fmt.Errorf("%s: %w", path, err)
 	}
-	return hash, ok, nil
+	if !ok {
+		return nil, "", false, nil
+	}
+	hash, err := native.Hash(value)
+	if err != nil {
+		return nil, "", false, err
+	}
+	return value, hash, true, nil
 }
 
 // sameKey reports whether a and b address the same entry.
@@ -693,6 +725,15 @@ func removals(dir string, owned []runtime.Link) ([]Op, error) {
 	return ops, nil
 }
 
+// EntryDir is the dir an entry operation acts on: remove and forget act on
+// RemoveDir, except for a key declared null.
+func (h Harness) EntryDir(op EntryOp) string {
+	if (op.Kind == Remove || op.Kind == Forget) && !op.Null {
+		return h.RemoveDir()
+	}
+	return h.Dir
+}
+
 // RemoveDir is the dir remove operations act on.
 func (h Harness) RemoveDir() string {
 	if len(h.PreviousDir) > 0 {
@@ -745,10 +786,14 @@ func (p Plan) Print(out io.Writer) error {
 		}
 		for _, op := range harness.EntryOps {
 			path := op.Entry.Path
-			if (op.Kind == Remove || op.Kind == Forget) && len(harness.PreviousDir) > 0 {
-				path = filepath.Join(harness.PreviousDir, path)
+			if harness.EntryDir(op) != harness.Dir {
+				path = filepath.Join(harness.EntryDir(op), path)
 			}
-			if _, err := fmt.Fprintf(out, "  %s entry %s in %s\n", op.Kind, native.Path(op.Entry.Key), path); err != nil {
+			change, err := settingChange(op)
+			if err != nil {
+				return err
+			}
+			if _, err := fmt.Fprintf(out, "  %s %s %s in %s%s\n", op.Kind, entryNoun(op.Entry), native.Path(op.Entry.Key), path, change); err != nil {
 				return err
 			}
 		}
@@ -786,4 +831,46 @@ func (p Plan) Print(out io.Writer) error {
 		}
 	}
 	return nil
+}
+
+// entryNoun names what an entry is in messages: a setting, or an entry such
+// as an MCP server.
+func entryNoun(entry EntryRecord) string {
+	if entry.Setting {
+		return "setting"
+	}
+	return "entry"
+}
+
+// settingChange shows the values an operation on a setting acts on, as
+// compact JSON with sorted keys: the new one for create, the old and new
+// one for update, and the one in the file for adopt and remove. A change
+// then reads as a change of value, never of formatting. Other entries show
+// no values.
+func settingChange(op EntryOp) (string, error) {
+	if !op.Entry.Setting {
+		return "", nil
+	}
+	var values []any
+	switch op.Kind {
+	case Create:
+		values = []any{op.Value}
+	case Update:
+		values = []any{op.Current, op.Value}
+	case Adopt, Remove:
+		values = []any{op.Current}
+	default:
+		return "", nil
+	}
+	var rendered []string
+	for _, value := range values {
+		var out bytes.Buffer
+		encoder := json.NewEncoder(&out)
+		encoder.SetEscapeHTML(false)
+		if err := encoder.Encode(value); err != nil {
+			return "", err
+		}
+		rendered = append(rendered, strings.TrimSuffix(out.String(), "\n"))
+	}
+	return ": " + strings.Join(rendered, " → "), nil
 }

@@ -1,0 +1,2 @@
+$ harnessy check
+error: harness file $CONFIG/harnesses/opencode-test.yaml: settings: mcp: declare MCP servers in catalog/mcp.yaml and reference them in mcp

@@ -41,6 +41,10 @@ type EntryRecord struct {
 	Path string   `json:"path"`
 	Key  []string `json:"key"`
 	Hash string   `json:"hash"`
+	// Setting marks an entry from the harness's settings: once no longer
+	// declared it is forgotten and stays in place, instead of being
+	// removed.
+	Setting bool `json:"setting,omitempty"`
 }
 
 // Marshal renders the record as it is stored.

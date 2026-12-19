@@ -1,0 +1,85 @@
+$ harnessy plan
+harness codex-test: runtime codex, dir $HOME/.codex-test
+  remove setting approval_policy in config.toml: "never"
+  create setting features.web_search_request in config.toml: true
+  create entry mcp_servers.local in config.toml
+  create setting model in config.toml: "gpt-5"
+  create setting model_reasoning_effort in config.toml: "high"
+  create setting notify in config.toml: ["notify-send","done"]
+$ harnessy apply
+harness codex-test: runtime codex, dir $HOME/.codex-test
+  remove setting approval_policy in config.toml: "never"
+  create setting features.web_search_request in config.toml: true
+  create entry mcp_servers.local in config.toml
+  create setting model in config.toml: "gpt-5"
+  create setting model_reasoning_effort in config.toml: "high"
+  create setting notify in config.toml: ["notify-send","done"]
+$ harnessy plan
+harness codex-test: runtime codex, dir $HOME/.codex-test
+  no changes
+--- home
+.codex-test/ 0755
+.codex-test/config.toml 0644
+  | model = 'gpt-5'
+  | model_provider = 'openai'
+  | model_reasoning_effort = 'high'
+  | notify = ['notify-send', 'done']
+  | 
+  | [features]
+  | unified_exec = true
+  | web_search_request = true
+  | 
+  | [mcp_servers]
+  | [mcp_servers.local]
+  | command = 'local-mcp'
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
+.local/state/harnessy/records/ 0755
+.local/state/harnessy/records/codex-test.json 0600
+  | {
+  |   "dir": "$HOME/.codex-test",
+  |   "entries": [
+  |     {
+  |       "path": "config.toml",
+  |       "key": [
+  |         "features",
+  |         "web_search_request"
+  |       ],
+  |       "hash": "sha256:b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b",
+  |       "setting": true
+  |     },
+  |     {
+  |       "path": "config.toml",
+  |       "key": [
+  |         "mcp_servers",
+  |         "local"
+  |       ],
+  |       "hash": "sha256:1e0994261543bfc7e7683a0fc786d719d0693886f3635cbc1ce7dd5db7e25772"
+  |     },
+  |     {
+  |       "path": "config.toml",
+  |       "key": [
+  |         "model"
+  |       ],
+  |       "hash": "sha256:8e5489c9c5c3b51bc9c0da7b76d7f0b257ca0036f76dca1902763972c06fd275",
+  |       "setting": true
+  |     },
+  |     {
+  |       "path": "config.toml",
+  |       "key": [
+  |         "model_reasoning_effort"
+  |       ],
+  |       "hash": "sha256:b57c4299afe3cda154124bdb96ceaf618a9d8d9cd8d2c8f6580ff26faa5fe5ca",
+  |       "setting": true
+  |     },
+  |     {
+  |       "path": "config.toml",
+  |       "key": [
+  |         "notify"
+  |       ],
+  |       "hash": "sha256:ebf4b8e517bb772f2e63111453fd44a96caf0fefdca5e22149332adf00abb0ab",
+  |       "setting": true
+  |     }
+  |   ]
+  | }

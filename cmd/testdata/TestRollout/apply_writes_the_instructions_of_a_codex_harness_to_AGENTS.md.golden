@@ -1,0 +1,29 @@
+$ harnessy plan
+harness codex-test: runtime codex, dir $HOME/.codex-test
+  create dir
+  create file AGENTS.md
+$ harnessy apply
+harness codex-test: runtime codex, dir $HOME/.codex-test
+  create dir
+  create file AGENTS.md
+$ harnessy plan
+harness codex-test: runtime codex, dir $HOME/.codex-test
+  no changes
+--- home
+.codex-test/ 0755
+.codex-test/AGENTS.md 0644
+  | Be concise.
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
+.local/state/harnessy/records/ 0755
+.local/state/harnessy/records/codex-test.json 0600
+  | {
+  |   "dir": "$HOME/.codex-test",
+  |   "files": [
+  |     {
+  |       "path": "AGENTS.md",
+  |       "hash": "sha256:f06035e1c8efe836f95ef6287060ff940639c2ba63a572588174e6d6af74f4a7"
+  |     }
+  |   ]
+  | }
