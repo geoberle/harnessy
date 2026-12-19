@@ -88,7 +88,7 @@ func (o *RawOptions) Validate() (*ValidatedOptions, error) {
 	}
 	return &ValidatedOptions{
 		ConfigDir: dir,
-		StateDir:  filepath.Join(home, ".local", "state", "harnessy"),
+		StateDir:  config.StateDir(home),
 		T3Dir:     filepath.Join(home, ".t3", "userdata"),
 		Home:      home,
 		Repo:      o.Repo,

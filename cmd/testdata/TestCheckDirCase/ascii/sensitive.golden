@@ -1,0 +1,3 @@
+$ harnessy check
+harness one: ok
+harness two: ok
