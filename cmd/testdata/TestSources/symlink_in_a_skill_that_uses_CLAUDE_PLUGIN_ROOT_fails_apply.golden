@@ -1,0 +1,14 @@
+$ harnessy apply
+error: skill "foo" from path skills/foo of source file://$REPO: it uses ${CLAUDE_PLUGIN_ROOT}, so it is copied, and a copy can't hold the symlink run.sh
+--- home
+.cache/ 0755
+.cache/harnessy/ 0755
+.cache/harnessy/sources/ 0755
+.cache/harnessy/sources/$KEY/ 0755
+.cache/harnessy/sources/$KEY/$COMMIT0/ 0755
+.cache/harnessy/sources/$KEY/$COMMIT0/.git/
+.cache/harnessy/sources/$KEY/$COMMIT0/skills/ 0755
+.cache/harnessy/sources/$KEY/$COMMIT0/skills/foo/ 0755
+.cache/harnessy/sources/$KEY/$COMMIT0/skills/foo/SKILL.md 0644
+  | Run ${CLAUDE_PLUGIN_ROOT}/skills/foo/run.sh.
+.cache/harnessy/sources/$KEY/$COMMIT0/skills/foo/run.sh -> SKILL.md

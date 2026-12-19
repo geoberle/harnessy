@@ -1,0 +1,13 @@
+$ harnessy apply
+error: skill "foo" from path tools/foo of source file://$REPO: it uses ${CLAUDE_PLUGIN_ROOT}, but its path is not <plugin root>/skills/<name>, so its plugin root is unknown; only a plugin's skills, at <plugin root>/skills/<name>, can use it
+--- home
+.cache/ 0755
+.cache/harnessy/ 0755
+.cache/harnessy/sources/ 0755
+.cache/harnessy/sources/$KEY/ 0755
+.cache/harnessy/sources/$KEY/$COMMIT0/ 0755
+.cache/harnessy/sources/$KEY/$COMMIT0/.git/
+.cache/harnessy/sources/$KEY/$COMMIT0/tools/ 0755
+.cache/harnessy/sources/$KEY/$COMMIT0/tools/foo/ 0755
+.cache/harnessy/sources/$KEY/$COMMIT0/tools/foo/SKILL.md 0644
+  | Run ${CLAUDE_PLUGIN_ROOT}/skills/foo/run.sh.

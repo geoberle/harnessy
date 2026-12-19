@@ -62,6 +62,19 @@ func TestUpdate(t *testing.T) {
 			commands: [][]string{{"apply"}, {"update"}, {"plan"}, {"apply"}},
 		},
 		{
+			name: "update moves the ref of a skill that uses CLAUDE_PLUGIN_ROOT, and apply then refreshes its copy",
+			upstream: []map[string]string{
+				{"plugins/ci/skills/foo/SKILL.md": "Read ${CLAUDE_PLUGIN_ROOT}/skills/foo/notes.md.\n", "plugins/ci/skills/foo/notes.md": "notes\n"},
+				{"plugins/ci/skills/foo/SKILL.md": "Read ${CLAUDE_PLUGIN_ROOT}/skills/foo/notes.md first.\n", "plugins/ci/skills/foo/notes.md": "notes\n"},
+			},
+			config: map[string]string{
+				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nskills: [foo]\n",
+				"catalog/sources.yaml":       "sources:\n- repo: file://$REPO\n  ref: $COMMIT0\n  paths:\n  - path: plugins/ci/skills/foo\n",
+				"harnessy.lock":              "sources:\n- repo: file://$REPO\n  ref: $COMMIT0\n  commit: $COMMIT0\n  paths:\n    plugins/ci/skills/foo: sha256:5e72fa29f8e201947f7b5548f523f466dcfbdf8f7d9bd52aa33b9ae55ac62d9d\n",
+			},
+			commands: [][]string{{"apply"}, {"update"}, {"plan"}, {"apply"}},
+		},
+		{
 			name: "update of a named source moves a tag ref to the commit SHA at upstream HEAD",
 			upstream: []map[string]string{
 				{"skills/foo/SKILL.md": "foo\n"},
@@ -211,7 +224,7 @@ func TestUpdate(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			s := newSandbox(t, nil)
-			s.upstream(tt.upstream, tt.tags)
+			s.upstream(tt.upstream, tt.tags, nil)
 			s.configure(tt.config)
 			s.populate(tt.home)
 			var out strings.Builder

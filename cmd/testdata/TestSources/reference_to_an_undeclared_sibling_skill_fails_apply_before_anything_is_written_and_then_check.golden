@@ -1,0 +1,22 @@
+$ harnessy apply
+error: skill "analyze" from path plugins/ci/skills/analyze of source file://$REPO: SKILL.md: ${CLAUDE_PLUGIN_ROOT}/skills/snapshot/snap.sh points into plugins/ci/skills/snapshot, which source file://$REPO does not declare; declare it in catalog/sources.yaml
+$ harnessy check
+error: skill "analyze" from path plugins/ci/skills/analyze of source file://$REPO: SKILL.md: ${CLAUDE_PLUGIN_ROOT}/skills/snapshot/snap.sh points into plugins/ci/skills/snapshot, which source file://$REPO does not declare; declare it in catalog/sources.yaml
+--- home
+.cache/ 0755
+.cache/harnessy/ 0755
+.cache/harnessy/sources/ 0755
+.cache/harnessy/sources/$KEY/ 0755
+.cache/harnessy/sources/$KEY/$COMMIT0/ 0755
+.cache/harnessy/sources/$KEY/$COMMIT0/.git/
+.cache/harnessy/sources/$KEY/$COMMIT0/plugins/ 0755
+.cache/harnessy/sources/$KEY/$COMMIT0/plugins/ci/ 0755
+.cache/harnessy/sources/$KEY/$COMMIT0/plugins/ci/skills/ 0755
+.cache/harnessy/sources/$KEY/$COMMIT0/plugins/ci/skills/analyze/ 0755
+.cache/harnessy/sources/$KEY/$COMMIT0/plugins/ci/skills/analyze/SKILL.md 0644
+  | Take a snapshot with ${CLAUDE_PLUGIN_ROOT}/skills/snapshot/snap.sh, then run ${CLAUDE_PLUGIN_ROOT}/skills/analyze/run.sh.
+.cache/harnessy/sources/$KEY/$COMMIT0/plugins/ci/skills/analyze/logo.bin 0644
+  | ÿþ${CLAUDE_PLUGIN_ROOT}
+.cache/harnessy/sources/$KEY/$COMMIT0/plugins/ci/skills/analyze/run.sh 0755
+  | #!/bin/sh
+  | exec "${CLAUDE_PLUGIN_ROOT}/skills/snapshot/snap.sh" "$@"

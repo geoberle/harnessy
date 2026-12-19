@@ -1,0 +1,76 @@
+$ harnessy apply
+harness opencode-test: runtime opencode, dir $HOME/.opencode-test
+  create dir
+  create link config/opencode/skills/snapshot -> $HOME/.cache/harnessy/sources/$KEY/$COMMIT0/plugins/ci/skills/snapshot
+  create file config/opencode/skills/analyze/SKILL.md
+  create file config/opencode/skills/analyze/logo.bin
+  create file config/opencode/skills/analyze/run.sh
+  skill analyze is a copy with ${CLAUDE_PLUGIN_ROOT} rewritten to $HOME/.cache/harnessy/sources/$KEY/$COMMIT0/plugins/ci
+--- home
+.cache/ 0755
+.cache/harnessy/ 0755
+.cache/harnessy/sources/ 0755
+.cache/harnessy/sources/$KEY/ 0755
+.cache/harnessy/sources/$KEY/$COMMIT0/ 0755
+.cache/harnessy/sources/$KEY/$COMMIT0/.git/
+.cache/harnessy/sources/$KEY/$COMMIT0/plugins/ 0755
+.cache/harnessy/sources/$KEY/$COMMIT0/plugins/ci/ 0755
+.cache/harnessy/sources/$KEY/$COMMIT0/plugins/ci/skills/ 0755
+.cache/harnessy/sources/$KEY/$COMMIT0/plugins/ci/skills/analyze/ 0755
+.cache/harnessy/sources/$KEY/$COMMIT0/plugins/ci/skills/analyze/SKILL.md 0644
+  | Take a snapshot with ${CLAUDE_PLUGIN_ROOT}/skills/snapshot/snap.sh, then run ${CLAUDE_PLUGIN_ROOT}/skills/analyze/run.sh.
+.cache/harnessy/sources/$KEY/$COMMIT0/plugins/ci/skills/analyze/logo.bin 0644
+  | ÿþ${CLAUDE_PLUGIN_ROOT}
+.cache/harnessy/sources/$KEY/$COMMIT0/plugins/ci/skills/analyze/run.sh 0755
+  | #!/bin/sh
+  | exec "${CLAUDE_PLUGIN_ROOT}/skills/snapshot/snap.sh" "$@"
+.cache/harnessy/sources/$KEY/$COMMIT0/plugins/ci/skills/snapshot/ 0755
+.cache/harnessy/sources/$KEY/$COMMIT0/plugins/ci/skills/snapshot/SKILL.md 0644
+  | Run snap.sh.
+.cache/harnessy/sources/$KEY/$COMMIT0/plugins/ci/skills/snapshot/snap.sh 0755
+  | #!/bin/sh
+  | echo snapshot
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
+.local/state/harnessy/records/ 0755
+.local/state/harnessy/records/opencode-test.json 0600
+  | {
+  |   "dir": "$HOME/.opencode-test",
+  |   "links": [
+  |     {
+  |       "path": "config/opencode/skills/snapshot",
+  |       "target": "$HOME/.cache/harnessy/sources/$KEY/$COMMIT0/plugins/ci/skills/snapshot"
+  |     }
+  |   ],
+  |   "files": [
+  |     {
+  |       "path": "config/opencode/skills/analyze/SKILL.md",
+  |       "hash": "sha256:3553202c571f214092b000f2c8f72583e0542dde01197cf120bb6b1b91327aec"
+  |     },
+  |     {
+  |       "path": "config/opencode/skills/analyze/logo.bin",
+  |       "hash": "sha256:14c388b8d082e9492617ce74ed070fff06b588c3550c051d31b140e9bf7ed43e"
+  |     },
+  |     {
+  |       "path": "config/opencode/skills/analyze/run.sh",
+  |       "hash": "sha256:5858fc3f0bdd676527b982e9790f571ca62eacda51c29d41641064a83376a26d"
+  |     }
+  |   ],
+  |   "copyDirs": [
+  |     "config/opencode/skills/analyze"
+  |   ]
+  | }
+.opencode-test/ 0755
+.opencode-test/config/ 0755
+.opencode-test/config/opencode/ 0755
+.opencode-test/config/opencode/skills/ 0755
+.opencode-test/config/opencode/skills/analyze/ 0755
+.opencode-test/config/opencode/skills/analyze/SKILL.md 0644
+  | Take a snapshot with $HOME/.cache/harnessy/sources/$KEY/$COMMIT0/plugins/ci/skills/snapshot/snap.sh, then run $HOME/.cache/harnessy/sources/$KEY/$COMMIT0/plugins/ci/skills/analyze/run.sh.
+.opencode-test/config/opencode/skills/analyze/logo.bin 0644
+  | ÿþ${CLAUDE_PLUGIN_ROOT}
+.opencode-test/config/opencode/skills/analyze/run.sh 0755
+  | #!/bin/sh
+  | exec "$HOME/.cache/harnessy/sources/$KEY/$COMMIT0/plugins/ci/skills/snapshot/snap.sh" "$@"
+.opencode-test/config/opencode/skills/snapshot -> $HOME/.cache/harnessy/sources/$KEY/$COMMIT0/plugins/ci/skills/snapshot

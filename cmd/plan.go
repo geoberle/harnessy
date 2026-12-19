@@ -11,7 +11,7 @@ func newPlanCommand() *cobra.Command {
 		Short: "Show what a rollout would change, without writing anything",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
-			completed, err := o.complete()
+			completed, err := o.complete(cmd.Context(), false)
 			if err != nil {
 				return err
 			}

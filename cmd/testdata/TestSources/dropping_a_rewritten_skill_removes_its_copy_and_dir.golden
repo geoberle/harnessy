@@ -1,0 +1,40 @@
+$ harnessy apply
+harness claude-test: runtime claude, dir $HOME/.claude-test
+  create dir
+  create file skills/foo/SKILL.md
+  create file skills/foo/ref/notes.md
+  skill foo is a copy with ${CLAUDE_PLUGIN_ROOT} rewritten to $HOME/.cache/harnessy/sources/$KEY/$COMMIT0
+$ harnessy apply --config $HOME/other-config
+harness claude-test: runtime claude, dir $HOME/.claude-test
+  remove file skills/foo/SKILL.md
+  remove file skills/foo/ref/notes.md
+  remove dir skills/foo
+--- home
+.cache/ 0755
+.cache/harnessy/ 0755
+.cache/harnessy/sources/ 0755
+.cache/harnessy/sources/$KEY/ 0755
+.cache/harnessy/sources/$KEY/$COMMIT0/ 0755
+.cache/harnessy/sources/$KEY/$COMMIT0/.git/
+.cache/harnessy/sources/$KEY/$COMMIT0/skills/ 0755
+.cache/harnessy/sources/$KEY/$COMMIT0/skills/foo/ 0755
+.cache/harnessy/sources/$KEY/$COMMIT0/skills/foo/SKILL.md 0644
+  | Read ${CLAUDE_PLUGIN_ROOT}/skills/foo/ref/notes.md.
+.cache/harnessy/sources/$KEY/$COMMIT0/skills/foo/ref/ 0755
+.cache/harnessy/sources/$KEY/$COMMIT0/skills/foo/ref/notes.md 0644
+  | notes
+.claude-test/ 0755
+.claude-test/skills/ 0755
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
+.local/state/harnessy/records/ 0755
+.local/state/harnessy/records/claude-test.json 0600
+  | {
+  |   "dir": "$HOME/.claude-test"
+  | }
+other-config/ 0755
+other-config/harnesses/ 0755
+other-config/harnesses/claude-test.yaml 0644
+  | runtime: claude
+  | dir: ~/.claude-test

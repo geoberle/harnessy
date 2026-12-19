@@ -1,2 +1,3 @@
 $ harnessy check
+source https://example.com/skills.git not fetched: its skills' references are checked by apply
 harness claude-test: ok

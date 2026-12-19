@@ -22,6 +22,9 @@ type Record struct {
 	// Entries are the owned entries in native files, sorted by path, then
 	// key.
 	Entries []EntryRecord `json:"entries,omitempty"`
+	// CopyDirs hold the copies of rewritten skills, relative to the
+	// harness dir.
+	CopyDirs []string `json:"copyDirs,omitempty"`
 }
 
 // FileRecord is a file Harnessy generated, with the content hash it wrote.
@@ -73,6 +76,11 @@ func loadRecord(path string) (*Record, error) {
 		}
 		if !filepath.IsAbs(link.Target) {
 			return nil, fmt.Errorf("link target %q must be absolute", link.Target)
+		}
+	}
+	for _, dir := range record.CopyDirs {
+		if !filepath.IsLocal(dir) {
+			return nil, fmt.Errorf("dir path %q must lie inside the harness dir", dir)
 		}
 	}
 	for _, file := range record.Files {

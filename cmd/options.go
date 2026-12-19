@@ -45,8 +45,8 @@ type ValidatedOptions struct {
 type CompletedOptions struct {
 	*ValidatedOptions
 	Planned plan.Plan
-	// Sources are fetched and verified before the rollout.
-	Sources []source.Source
+	// Unfetched are the sources whose skills the cache does not hold yet.
+	Unfetched []string
 }
 
 func bindOptions(o *RawOptions, cmd *cobra.Command) {
@@ -84,9 +84,20 @@ func (o *RawOptions) Validate() (*ValidatedOptions, error) {
 	}, nil
 }
 
-// Complete loads the config dir and plans the rollout. It never fetches
-// sources.
-func (o *ValidatedOptions) Complete() (*CompletedOptions, error) {
+// Complete loads the config dir and plans the rollout. With fetch, it
+// first makes sure the cache holds every source with the content the lock
+// records, so that the plan knows every source skill; without, it never
+// fetches sources.
+func (o *ValidatedOptions) Complete(ctx context.Context, fetch bool) (*CompletedOptions, error) {
+	if fetch {
+		sources, err := source.Load(o.ConfigDir)
+		if err != nil {
+			return nil, err
+		}
+		if err := o.Store.Sync(ctx, sources); err != nil {
+			return nil, err
+		}
+	}
 	cfg, err := config.Load(o.ConfigDir, o.Home, o.Store)
 	if err != nil {
 		return nil, err
@@ -95,30 +106,57 @@ func (o *ValidatedOptions) Complete() (*CompletedOptions, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &CompletedOptions{ValidatedOptions: o, Planned: p, Sources: cfg.Catalog.Sources}, nil
+	return &CompletedOptions{ValidatedOptions: o, Planned: p, Unfetched: unfetchedSources(cfg.Catalog)}, nil
 }
 
-func (o *RawOptions) complete() (*CompletedOptions, error) {
+func (o *RawOptions) complete(ctx context.Context, fetch bool) (*CompletedOptions, error) {
 	validated, err := o.Validate()
 	if err != nil {
 		return nil, err
 	}
-	return validated.Complete()
+	return validated.Complete(ctx, fetch)
+}
+
+// unfetchedSources lists the repos of the sources with a path the cache
+// does not hold, in declaration order.
+func unfetchedSources(catalog config.Catalog) []string {
+	var repos []string
+	for _, src := range catalog.Sources {
+		for _, p := range src.Paths {
+			if !catalog.SourceSkills[p.Name()].Fetched {
+				repos = append(repos, src.Repo)
+				break
+			}
+		}
+	}
+	return repos
+}
+
+// printUnfetched notes each source whose skills could not be inspected
+// without fetching it.
+func printUnfetched(out io.Writer, repos []string) error {
+	for _, repo := range repos {
+		if _, err := fmt.Fprintf(out, "source %s not fetched: its skills' references are checked by apply\n", repo); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // Plan shows the planned rollout without writing anything.
 func (o *CompletedOptions) Plan(out io.Writer) error {
+	if err := printUnfetched(out, o.Unfetched); err != nil {
+		return err
+	}
 	return o.Planned.Print(out)
 }
 
-// Apply fetches and verifies the sources, shows the planned rollout and
-// performs it. A planned teardown needs --allow-teardown or a "y" or "yes"
-// answer typed on a terminal; when in is a file that is not a terminal, or
-// nobody answers, apply fails before writing anything.
+// Apply shows the planned rollout, which Complete made after fetching and
+// verifying the sources, and performs it. A planned teardown needs
+// --allow-teardown or a "y" or "yes" answer typed on a terminal; when in is
+// a file that is not a terminal, or nobody answers, apply fails before
+// writing anything.
 func (o *CompletedOptions) Apply(ctx context.Context, in io.Reader, out io.Writer) error {
-	if err := o.Store.Sync(ctx, o.Sources); err != nil {
-		return err
-	}
 	if err := o.Planned.Print(out); err != nil {
 		return err
 	}

@@ -49,6 +49,14 @@ func TestRollout(t *testing.T) {
 			commands: [][]string{{"apply"}},
 		},
 		{
+			name: "own skill that uses CLAUDE_PLUGIN_ROOT is linked as-is",
+			config: map[string]string{
+				"harnesses/claude-test.yaml":  "runtime: claude\ndir: ~/.claude-test\nskills: [foo]\n",
+				"catalog/skills/foo/SKILL.md": "Run ${CLAUDE_PLUGIN_ROOT}/scripts/foo.sh.\n",
+			},
+			commands: [][]string{{"check"}, {"apply"}},
+		},
+		{
 			name: "apply rolls out skills to a codex harness in its own skills dir",
 			config: map[string]string{
 				"harnesses/codex-test.yaml":   "runtime: codex\ndir: ~/.codex-test\nskills: [foo, bar]\n",

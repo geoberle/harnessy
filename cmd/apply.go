@@ -18,7 +18,7 @@ A teardown needs a "y" or "yes" answer typed on a terminal, or
 fails before writing anything.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
-			completed, err := o.complete()
+			completed, err := o.complete(cmd.Context(), true)
 			if err != nil {
 				return err
 			}

@@ -1,0 +1,15 @@
+$ harnessy apply
+error: skill "foo" from path plugins/ci/skills/foo of source file://$REPO: SKILL.md: ${CLAUDE_PLUGIN_ROOT}/scripts/foo.sh points outside the plugin's skill dirs, but only the skill dirs a source declares are in the cache; refer to one of those instead
+--- home
+.cache/ 0755
+.cache/harnessy/ 0755
+.cache/harnessy/sources/ 0755
+.cache/harnessy/sources/$KEY/ 0755
+.cache/harnessy/sources/$KEY/$COMMIT0/ 0755
+.cache/harnessy/sources/$KEY/$COMMIT0/.git/
+.cache/harnessy/sources/$KEY/$COMMIT0/plugins/ 0755
+.cache/harnessy/sources/$KEY/$COMMIT0/plugins/ci/ 0755
+.cache/harnessy/sources/$KEY/$COMMIT0/plugins/ci/skills/ 0755
+.cache/harnessy/sources/$KEY/$COMMIT0/plugins/ci/skills/foo/ 0755
+.cache/harnessy/sources/$KEY/$COMMIT0/plugins/ci/skills/foo/SKILL.md 0644
+  | Run ${CLAUDE_PLUGIN_ROOT}/scripts/foo.sh.
