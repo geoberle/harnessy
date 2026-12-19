@@ -25,6 +25,17 @@ func TestPlanDiff(t *testing.T) {
 			}},
 		},
 		{
+			name: "t3 enabled claim update and removal",
+			rollouts: []rollout{
+				{
+					config: map[string]string{"harnesses/work.yaml": "runtime: claude\ndir: ~/.work\nt3: {enabled: true}\n"},
+					home:   map[string]string{".t3/userdata/settings.json": `{"providerInstances":{"work":{"enabled":true}}}`},
+				},
+				{config: map[string]string{"harnesses/work.yaml": "runtime: claude\ndir: ~/.work\nt3: {enabled: false}\n"}},
+				{config: map[string]string{"harnesses/work.yaml": "runtime: claude\ndir: ~/.work\nt3: {}\n"}},
+			},
+		},
+		{
 			name: "model membership and order",
 			rollouts: []rollout{
 				{config: map[string]string{"harnesses/claude-personal.yaml": `runtime: claude

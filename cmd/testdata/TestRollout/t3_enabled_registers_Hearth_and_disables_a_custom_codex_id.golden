@@ -1,0 +1,409 @@
+$ harnessy plan
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+hearth · ~/.opencode-hearth
+  + dir
+  + file config/opencode/service.json
+  T3 · ~/.t3/userdata/settings.json
+  + displayName  "Hearth"
+  + driver  opencode
+  + enabled  true
+  + environment[name=OPENCODE_DISABLE_CLAUDE_CODE]  <redacted>
+  + environment[name=XDG_CACHE_HOME]  <redacted>
+  + environment[name=XDG_CONFIG_HOME]  <redacted>
+  + environment[name=XDG_DATA_HOME]  <redacted>
+  + environment[name=XDG_STATE_HOME]  <redacted>
+
+personal · ~/.personal
+  + dir
+  T3 · ~/.t3/userdata/settings.json
+  + homePath  ~/.personal
+  + driver  claudeAgent
+
+work · ~/.work
+  + dir
+  T3 · ~/.t3/userdata/settings.json · codex_work
+  + homePath  ~/.work
+  + driver  codex
+  + enabled  false
+$ harnessy apply
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+hearth · ~/.opencode-hearth
+  + dir
+  + file config/opencode/service.json
+  T3 · ~/.t3/userdata/settings.json
+  + displayName  "Hearth"
+  + driver  opencode
+  + enabled  true
+  + environment[name=OPENCODE_DISABLE_CLAUDE_CODE]  <redacted>
+  + environment[name=XDG_CACHE_HOME]  <redacted>
+  + environment[name=XDG_CONFIG_HOME]  <redacted>
+  + environment[name=XDG_DATA_HOME]  <redacted>
+  + environment[name=XDG_STATE_HOME]  <redacted>
+
+personal · ~/.personal
+  + dir
+  T3 · ~/.t3/userdata/settings.json
+  + homePath  ~/.personal
+  + driver  claudeAgent
+
+work · ~/.work
+  + dir
+  T3 · ~/.t3/userdata/settings.json · codex_work
+  + homePath  ~/.work
+  + driver  codex
+  + enabled  false
+$ harnessy plan
+hearth · ~/.opencode-hearth
+  no changes
+
+personal · ~/.personal
+  no changes
+
+work · ~/.work
+  no changes
+--- home
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
+.local/state/harnessy/records/ 0755
+.local/state/harnessy/records/hearth.json 0600
+  | {
+  |   "configDir": "$CONFIG",
+  |   "dir": "$HOME/.opencode-hearth",
+  |   "files": [
+  |     {
+  |       "path": "config/opencode/service.json",
+  |       "hash": "sha256:eb02d34487ad9f05859fdf900d4f4086c54b4d99a8781c4aab7ab4ff58012b56"
+  |     }
+  |   ],
+  |   "t3Entries": [
+  |     {
+  |       "path": "settings.json",
+  |       "key": [
+  |         "providerInstances",
+  |         "hearth",
+  |         "displayName"
+  |       ],
+  |       "hash": "sha256:047aee3b4830850641fe698f4aecd4c6e2afe26d93fa3d342a06d56660eb242e"
+  |     },
+  |     {
+  |       "path": "settings.json",
+  |       "key": [
+  |         "providerInstances",
+  |         "hearth",
+  |         "driver"
+  |       ],
+  |       "hash": "sha256:372662df1b70ffe8d0435e7103fce3b1417a95391d745160fd7ae8379f5d2ebb"
+  |     },
+  |     {
+  |       "path": "settings.json",
+  |       "key": [
+  |         "providerInstances",
+  |         "hearth",
+  |         "enabled"
+  |       ],
+  |       "hash": "sha256:b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"
+  |     },
+  |     {
+  |       "path": "settings.json",
+  |       "key": [
+  |         "providerInstances",
+  |         "hearth",
+  |         "environment"
+  |       ],
+  |       "match": {
+  |         "name": "OPENCODE_DISABLE_CLAUDE_CODE"
+  |       },
+  |       "hash": "sha256:6a052edef775ac416eef9568e56ad61b8d85285f31b332439115860b5e3e1ffe"
+  |     },
+  |     {
+  |       "path": "settings.json",
+  |       "key": [
+  |         "providerInstances",
+  |         "hearth",
+  |         "environment"
+  |       ],
+  |       "match": {
+  |         "name": "XDG_CACHE_HOME"
+  |       },
+  |       "hash": "hash({"name":"XDG_CACHE_HOME","sensitive":false,"value":"$HOME/.opencode-hearth/cache"})"
+  |     },
+  |     {
+  |       "path": "settings.json",
+  |       "key": [
+  |         "providerInstances",
+  |         "hearth",
+  |         "environment"
+  |       ],
+  |       "match": {
+  |         "name": "XDG_CONFIG_HOME"
+  |       },
+  |       "hash": "hash({"name":"XDG_CONFIG_HOME","sensitive":false,"value":"$HOME/.opencode-hearth/config"})"
+  |     },
+  |     {
+  |       "path": "settings.json",
+  |       "key": [
+  |         "providerInstances",
+  |         "hearth",
+  |         "environment"
+  |       ],
+  |       "match": {
+  |         "name": "XDG_DATA_HOME"
+  |       },
+  |       "hash": "hash({"name":"XDG_DATA_HOME","sensitive":false,"value":"$HOME/.opencode-hearth/data"})"
+  |     },
+  |     {
+  |       "path": "settings.json",
+  |       "key": [
+  |         "providerInstances",
+  |         "hearth",
+  |         "environment"
+  |       ],
+  |       "match": {
+  |         "name": "XDG_STATE_HOME"
+  |       },
+  |       "hash": "hash({"name":"XDG_STATE_HOME","sensitive":false,"value":"$HOME/.opencode-hearth/state"})"
+  |     }
+  |   ]
+  | }
+.local/state/harnessy/records/personal.json 0600
+  | {
+  |   "configDir": "$CONFIG",
+  |   "dir": "$HOME/.personal",
+  |   "t3Entries": [
+  |     {
+  |       "path": "settings.json",
+  |       "key": [
+  |         "providerInstances",
+  |         "personal",
+  |         "config",
+  |         "homePath"
+  |       ],
+  |       "hash": "hash("$HOME/.personal")"
+  |     },
+  |     {
+  |       "path": "settings.json",
+  |       "key": [
+  |         "providerInstances",
+  |         "personal",
+  |         "driver"
+  |       ],
+  |       "hash": "sha256:88bc07c6de1b48f0e391665e2df848004808321b1887b25a3ec4d4c6150a11cf"
+  |     }
+  |   ]
+  | }
+.local/state/harnessy/records/work.json 0600
+  | {
+  |   "configDir": "$CONFIG",
+  |   "dir": "$HOME/.work",
+  |   "t3Entries": [
+  |     {
+  |       "path": "settings.json",
+  |       "key": [
+  |         "providerInstances",
+  |         "codex_work",
+  |         "config",
+  |         "homePath"
+  |       ],
+  |       "hash": "hash("$HOME/.work")"
+  |     },
+  |     {
+  |       "path": "settings.json",
+  |       "key": [
+  |         "providerInstances",
+  |         "codex_work",
+  |         "driver"
+  |       ],
+  |       "hash": "sha256:08f6b585592467d20717e8abd8dd02b9fb430ba65eb4b745c373ce3001ef5dae"
+  |     },
+  |     {
+  |       "path": "settings.json",
+  |       "key": [
+  |         "providerInstances",
+  |         "codex_work",
+  |         "enabled"
+  |       ],
+  |       "hash": "sha256:fcbcf165908dd18a9e49f7ff27810176db8e9f63b4352213741664245224f8aa"
+  |     }
+  |   ]
+  | }
+.local/state/harnessy/t3/ 0755
+.local/state/harnessy/t3/backups/ 0755
+.local/state/harnessy/t3/backups/settings.json.1 0600
+  | {"providerInstances":{"personal":{"enabled":false}},"projectOverrides":{"project":{"providerInstances":{"hearth":{"enabled":false}}}},"worktreesDirectory":"~/worktrees"}
+.local/state/harnessy/t3/backups/settings.json.2 0600
+  | {
+  |   "projectOverrides": {
+  |     "project": {
+  |       "providerInstances": {
+  |         "hearth": {
+  |           "enabled": false
+  |         }
+  |       }
+  |     }
+  |   },
+  |   "providerInstances": {
+  |     "hearth": {
+  |       "displayName": "Hearth",
+  |       "driver": "opencode",
+  |       "enabled": true,
+  |       "environment": [
+  |         {
+  |           "name": "OPENCODE_DISABLE_CLAUDE_CODE",
+  |           "sensitive": false,
+  |           "value": "1"
+  |         },
+  |         {
+  |           "name": "XDG_CACHE_HOME",
+  |           "sensitive": false,
+  |           "value": "$HOME/.opencode-hearth/cache"
+  |         },
+  |         {
+  |           "name": "XDG_CONFIG_HOME",
+  |           "sensitive": false,
+  |           "value": "$HOME/.opencode-hearth/config"
+  |         },
+  |         {
+  |           "name": "XDG_DATA_HOME",
+  |           "sensitive": false,
+  |           "value": "$HOME/.opencode-hearth/data"
+  |         },
+  |         {
+  |           "name": "XDG_STATE_HOME",
+  |           "sensitive": false,
+  |           "value": "$HOME/.opencode-hearth/state"
+  |         }
+  |       ]
+  |     },
+  |     "personal": {
+  |       "enabled": false
+  |     }
+  |   },
+  |   "worktreesDirectory": "~/worktrees"
+  | }
+.local/state/harnessy/t3/backups/settings.json.3 0600
+  | {
+  |   "projectOverrides": {
+  |     "project": {
+  |       "providerInstances": {
+  |         "hearth": {
+  |           "enabled": false
+  |         }
+  |       }
+  |     }
+  |   },
+  |   "providerInstances": {
+  |     "hearth": {
+  |       "displayName": "Hearth",
+  |       "driver": "opencode",
+  |       "enabled": true,
+  |       "environment": [
+  |         {
+  |           "name": "OPENCODE_DISABLE_CLAUDE_CODE",
+  |           "sensitive": false,
+  |           "value": "1"
+  |         },
+  |         {
+  |           "name": "XDG_CACHE_HOME",
+  |           "sensitive": false,
+  |           "value": "$HOME/.opencode-hearth/cache"
+  |         },
+  |         {
+  |           "name": "XDG_CONFIG_HOME",
+  |           "sensitive": false,
+  |           "value": "$HOME/.opencode-hearth/config"
+  |         },
+  |         {
+  |           "name": "XDG_DATA_HOME",
+  |           "sensitive": false,
+  |           "value": "$HOME/.opencode-hearth/data"
+  |         },
+  |         {
+  |           "name": "XDG_STATE_HOME",
+  |           "sensitive": false,
+  |           "value": "$HOME/.opencode-hearth/state"
+  |         }
+  |       ]
+  |     },
+  |     "personal": {
+  |       "config": {
+  |         "homePath": "$HOME/.personal"
+  |       },
+  |       "driver": "claudeAgent",
+  |       "enabled": false
+  |     }
+  |   },
+  |   "worktreesDirectory": "~/worktrees"
+  | }
+.opencode-hearth/ 0755
+.opencode-hearth/config/ 0755
+.opencode-hearth/config/opencode/ 0755
+.opencode-hearth/config/opencode/service.json 0644
+  | {"disabled":true}
+.personal/ 0755
+.t3/ 0755
+.t3/userdata/ 0755
+.t3/userdata/settings.json 0644
+  | {
+  |   "projectOverrides": {
+  |     "project": {
+  |       "providerInstances": {
+  |         "hearth": {
+  |           "enabled": false
+  |         }
+  |       }
+  |     }
+  |   },
+  |   "providerInstances": {
+  |     "codex_work": {
+  |       "config": {
+  |         "homePath": "$HOME/.work"
+  |       },
+  |       "driver": "codex",
+  |       "enabled": false
+  |     },
+  |     "hearth": {
+  |       "displayName": "Hearth",
+  |       "driver": "opencode",
+  |       "enabled": true,
+  |       "environment": [
+  |         {
+  |           "name": "OPENCODE_DISABLE_CLAUDE_CODE",
+  |           "sensitive": false,
+  |           "value": "1"
+  |         },
+  |         {
+  |           "name": "XDG_CACHE_HOME",
+  |           "sensitive": false,
+  |           "value": "$HOME/.opencode-hearth/cache"
+  |         },
+  |         {
+  |           "name": "XDG_CONFIG_HOME",
+  |           "sensitive": false,
+  |           "value": "$HOME/.opencode-hearth/config"
+  |         },
+  |         {
+  |           "name": "XDG_DATA_HOME",
+  |           "sensitive": false,
+  |           "value": "$HOME/.opencode-hearth/data"
+  |         },
+  |         {
+  |           "name": "XDG_STATE_HOME",
+  |           "sensitive": false,
+  |           "value": "$HOME/.opencode-hearth/state"
+  |         }
+  |       ]
+  |     },
+  |     "personal": {
+  |       "config": {
+  |         "homePath": "$HOME/.personal"
+  |       },
+  |       "driver": "claudeAgent",
+  |       "enabled": false
+  |     }
+  |   },
+  |   "worktreesDirectory": "~/worktrees"
+  | }
+.work/ 0755

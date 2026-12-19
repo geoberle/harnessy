@@ -261,6 +261,10 @@ func (p *planPrinter) value(field string, t3 bool, op plan.EntryOp, value any) s
 	}
 	if t3 {
 		switch field {
+		case "enabled":
+			if enabled, ok := value.(bool); ok {
+				return strconv.FormatBool(enabled)
+			}
 		case "displayName":
 			if s, ok := value.(string); ok {
 				return strconv.Quote(s)

@@ -128,6 +128,9 @@ type T3 struct {
 	Favorites     []string `yaml:"favorites"`
 	CustomModels  []string `yaml:"customModels"`
 	HiddenModels  []string `yaml:"hiddenModels"`
+	// Decode through a node to distinguish null from omission and reject YAML 1.1 aliases like yes.
+	EnabledNode yaml.Node `yaml:"enabled"`
+	Enabled     *bool     `yaml:"-"`
 }
 
 type harnessFile struct {
@@ -561,6 +564,13 @@ func loadHarness(file, configDir, home string, catalog Catalog) (Harness, error)
 
 // checkT3 validates the registration after applying defaults.
 func checkT3(t3 *T3) error {
+	if node := t3.EnabledNode; !node.IsZero() {
+		var enabled bool
+		if node.ShortTag() != "!!bool" || node.Decode(&enabled) != nil {
+			return fmt.Errorf("enabled: must be a boolean")
+		}
+		t3.Enabled = &enabled
+	}
 	if len(*t3.ID) > 64 || !t3InstanceID.MatchString(*t3.ID) {
 		return fmt.Errorf("provider instance id %q must be letters, digits, - and _, starting with a letter, at most 64 long", *t3.ID)
 	}

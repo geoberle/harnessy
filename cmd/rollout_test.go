@@ -1760,6 +1760,35 @@ func TestRollout(t *testing.T) {
 			commands: [][]string{{"plan"}, {"apply"}, {"plan"}},
 		},
 		{
+			name: "t3 enabled registers Hearth and disables a custom codex id",
+			config: map[string]string{
+				"harnesses/hearth.yaml":   "runtime: opencode\ndir: ~/.opencode-hearth\nt3:\n  displayName: Hearth\n  enabled: true\n",
+				"harnesses/work.yaml":     "runtime: codex\ndir: ~/.work\nt3: {id: codex_work, enabled: false}\n",
+				"harnesses/personal.yaml": "runtime: claude\ndir: ~/.personal\nt3: {}\n",
+			},
+			home: map[string]string{
+				".t3/userdata/settings.json": `{"providerInstances":{"personal":{"enabled":false}},"projectOverrides":{"project":{"providerInstances":{"hearth":{"enabled":false}}}},"worktreesDirectory":"~/worktrees"}` + "\n",
+			},
+			hashed: []string{"$HOME/.work", "$HOME/.personal"},
+			hashedJSON: []string{
+				`{"name":"XDG_CACHE_HOME","sensitive":false,"value":"$HOME/.opencode-hearth/cache"}`,
+				`{"name":"XDG_CONFIG_HOME","sensitive":false,"value":"$HOME/.opencode-hearth/config"}`,
+				`{"name":"XDG_DATA_HOME","sensitive":false,"value":"$HOME/.opencode-hearth/data"}`,
+				`{"name":"XDG_STATE_HOME","sensitive":false,"value":"$HOME/.opencode-hearth/state"}`,
+			},
+			commands: [][]string{{"plan"}, {"apply"}, {"plan"}},
+		},
+		{
+			name: "t3 enabled conflicts with an unowned flag",
+			config: map[string]string{
+				"harnesses/work.yaml": "runtime: codex\ndir: ~/.work\nt3: {enabled: false}\n",
+			},
+			home: map[string]string{
+				".t3/userdata/settings.json": `{"providerInstances":{"work":{"enabled":true}}}` + "\n",
+			},
+			commands: [][]string{{"apply"}},
+		},
+		{
 			name: "apply registers an opencode harness in t3 with isolated xdg dirs and the claude code switch off",
 			config: map[string]string{
 				"harnesses/open.yaml": "runtime: opencode\ndir: ~/.opencode-test\nt3: {id: opencode-test}\n",
