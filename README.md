@@ -1,6 +1,6 @@
 # Harnessy
 
-Harnessy turns harness files into isolated runtime instances of Claude Code, Codex and OpenCode. Each **harness** is declared by one file in a **config dir**, gets only the skills, agents and MCP servers it names from the **catalog**, and is registered in [T3 Code](https://github.com/pingdotgg/t3code) to be launched. Terms are defined in [GLOSSARY.md](GLOSSARY.md).
+Harnessy turns harness files into isolated runtime instances of Claude Code, Codex and OpenCode. Each **harness** is declared by one file in a **config dir**, gets only the skills, agents and MCP servers it names from the **catalog**, and can be registered in [T3 Code](https://github.com/pingdotgg/t3code) to be launched. Terms are defined in [GLOSSARY.md](GLOSSARY.md).
 
 ```
 go install github.com/geoberle/harnessy@latest
@@ -49,8 +49,6 @@ bundles: [review]
 skills: [tdd]
 agents: []
 mcp: [jira]
-env:
-  GITHUB_TOKEN: {fromFile: ~/.secrets/github}
 t3:
   displayName: Claude personal
 ```
@@ -59,7 +57,7 @@ A harness gets the union of its bundles' members and its own `skills`, `agents` 
 
 - `settings`, `instructions`, `apiKeyFile`: [docs/settings.md](docs/settings.md)
 - `mcp`: [docs/mcp.md](docs/mcp.md)
-- `env`, `t3`: [docs/t3.md](docs/t3.md)
+- Optional `t3` registration and migration from harness `env` in [docs/t3.md](docs/t3.md)
 
 Skills land in `<dir>/skills` (claude, codex) or `<dir>/config/opencode/skills` (opencode) as links, except plugin skills that use `${CLAUDE_PLUGIN_ROOT}`, which are copied with the variable rewritten ([docs/sources.md](docs/sources.md#plugin-skills)).
 
@@ -80,7 +78,7 @@ Skills land in `<dir>/skills` (claude, codex) or `<dir>/config/opencode/skills` 
 `apply` keeps a **rollout record** per harness in `~/.local/state/harnessy/records/<harness>.json`. It lists every link, file and native entry Harnessy owns, with a content hash, and it is the only basis for removing anything. A record belongs to the config dir that wrote it; a scratch config dir can't roll out to a harness dir the real one owns.
 
 - An unowned item identical to what Harnessy would write is adopted. One that differs is a conflict and stops the rollout. Unowned items Harnessy doesn't want are left alone.
-- An owned setting, MCP entry or T3 entry that the runtime or you changed is reset to its declaration by `apply`; `plan` shows it as `old → new`.
+- If you or the runtime change an owned setting, MCP entry or T3 entry, `apply` restores the declared value. `plan` marks the entry as `(changed since the last rollout)` and shows old and new values only for native settings.
 - An owned link or generated file changed since the last rollout stops the rollout.
 - Harnessy never writes through a symlink in a harness dir, so a symlinked `skills/`, `agents/` or OpenCode `config/`, or a symlinked file it writes, stops the rollout.
 - Each existing file in a harness dir is copied byte for byte to `~/.local/state/harnessy/backups/<harness>/<path>.<n>` before it is replaced, and T3's files to `~/.local/state/harnessy/t3/backups/`. Backups can hold secrets, and are never pruned. Unchanged files keep their bytes, mode and mtime.
@@ -99,7 +97,7 @@ A manual checklist, once per machine. Keep agent-config and Skillshare from runn
    - own skills into `catalog/skills/`, and personal custom agents into `catalog/agents/` in Claude format;
    - vendored upstream skills as sources in `catalog/sources.yaml`, then `harnessy update --lock-only`;
    - plugins with `harnessy import <repo> <plugin>`;
-   - MCP servers, bundles, and one harness file per existing harness dir, with its `t3` block and `env`. Secrets go in `fromFile` or `apiKeyFile`, never in literals.
+   - MCP servers, bundles, and one harness file per existing harness dir, with a `t3` block for each instance you want to register. Use `apiKeyFile` for Claude credentials. In `catalog/mcp.yaml`, use `bearerTokenFile` for HTTP tokens and `env` entries with `fromFile` for stdio secrets.
 5. Run `harnessy check`, then `harnessy plan` against the live dirs. `plan` stops at the first conflict: change the declaration or remove the unowned item, and repeat until it passes.
 6. Quit T3 and the harnesses, then run `harnessy apply`.
 7. T3 starts a new OpenCode instance disabled: enable it once in T3's UI.
