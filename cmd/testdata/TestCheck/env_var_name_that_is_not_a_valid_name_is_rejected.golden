@@ -1,2 +1,0 @@
-$ harnessy check
-error: harness file $CONFIG/harnesses/claude-test.yaml: env: "1BAD": must be letters, digits and underscores, not starting with a digit, at most 128 long

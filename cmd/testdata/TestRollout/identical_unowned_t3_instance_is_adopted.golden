@@ -3,13 +3,11 @@ harness codex-test: runtime codex, dir $HOME/.codex-test
   adopt t3 entry providerInstances.codex-test.config.homePath in $HOME/.t3/userdata/settings.json
   adopt t3 entry providerInstances.codex-test.displayName in $HOME/.t3/userdata/settings.json
   adopt t3 entry providerInstances.codex-test.driver in $HOME/.t3/userdata/settings.json
-  adopt t3 setting providerInstances.codex-test.environment[name=LOG_LEVEL] in $HOME/.t3/userdata/settings.json: {"name":"LOG_LEVEL","sensitive":false,"value":"debug"}
 $ harnessy apply
 harness codex-test: runtime codex, dir $HOME/.codex-test
   adopt t3 entry providerInstances.codex-test.config.homePath in $HOME/.t3/userdata/settings.json
   adopt t3 entry providerInstances.codex-test.displayName in $HOME/.t3/userdata/settings.json
   adopt t3 entry providerInstances.codex-test.driver in $HOME/.t3/userdata/settings.json
-  adopt t3 setting providerInstances.codex-test.environment[name=LOG_LEVEL] in $HOME/.t3/userdata/settings.json: {"name":"LOG_LEVEL","sensitive":false,"value":"debug"}
 $ harnessy plan
 harness codex-test: runtime codex, dir $HOME/.codex-test
   no changes
@@ -53,19 +51,6 @@ harness codex-test: runtime codex, dir $HOME/.codex-test
   |         "driver"
   |       ],
   |       "hash": "sha256:08f6b585592467d20717e8abd8dd02b9fb430ba65eb4b745c373ce3001ef5dae"
-  |     },
-  |     {
-  |       "path": "settings.json",
-  |       "key": [
-  |         "providerInstances",
-  |         "codex-test",
-  |         "environment"
-  |       ],
-  |       "match": {
-  |         "name": "LOG_LEVEL"
-  |       },
-  |       "hash": "sha256:2d7f523042f498caa058bbe7c6ae980bd9efe0648389f35e1622d7bbee346dff",
-  |       "setting": true
   |     }
   |   ]
   | }

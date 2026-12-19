@@ -85,32 +85,7 @@ func runHarness(logger logr.Logger, harness plan.Harness) error {
 	if err := runEntries(logger, harness); err != nil {
 		return err
 	}
-	if err := runT3(logger, harness); err != nil {
-		return err
-	}
-	return writeRecord(logger, harness.RecordPath, harness.Record)
-}
-
-// runT3 performs the operations on the harness's T3 provider instance:
-// the creates and updates of its secret slots first, so that T3 finds the
-// slot of each redacted env var its settings file names, then the entries
-// in its settings file, and the removals of slots last, once no entry
-// names them. Every replaced file is backed up to T3BackupDir. T3 keeps
-// its state dir private, so the dirs Harnessy creates there are too.
-func runT3(logger logr.Logger, harness plan.Harness) error {
-	for _, op := range harness.T3FileOps {
-		if op.Kind == plan.Remove || op.Kind == plan.Forget {
-			continue
-		}
-		if op.Kind == plan.Create {
-			if err := os.MkdirAll(filepath.Join(harness.T3Dir, filepath.Dir(op.Path)), 0700); err != nil {
-				return err
-			}
-		}
-		if err := runFile(logger, harness.T3Dir, harness.T3Dir, harness.T3BackupDir, op); err != nil {
-			return err
-		}
-	}
+	// T3 keeps its state dir private.
 	if len(harness.T3EntryOps) > 0 {
 		if err := os.MkdirAll(filepath.Join(harness.T3Dir, filepath.Dir(runtime.T3SettingsFile)), 0700); err != nil {
 			return err
@@ -119,14 +94,7 @@ func runT3(logger logr.Logger, harness plan.Harness) error {
 			return err
 		}
 	}
-	for _, op := range harness.T3FileOps {
-		if op.Kind == plan.Remove || op.Kind == plan.Forget {
-			if err := runFile(logger, harness.T3Dir, harness.T3Dir, harness.T3BackupDir, op); err != nil {
-				return err
-			}
-		}
-	}
-	return nil
+	return writeRecord(logger, harness.RecordPath, harness.Record)
 }
 
 // runEntries performs the entry operations, one native file at a time: it

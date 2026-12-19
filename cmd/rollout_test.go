@@ -1674,21 +1674,18 @@ func TestRollout(t *testing.T) {
 		{
 			name: "apply registers a claude harness in t3 with its dir as home path and keeps unrelated t3 settings",
 			config: map[string]string{
-				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nenv:\n  LOG_LEVEL: debug\n  API_TOKEN:\n    fromFile: ~/token\nt3:\n  displayName: Claude test\n  favorites: [claude-opus-4-6]\n  customModels: [claude-custom]\n  hiddenModels: [claude-haiku-4-5]\n",
+				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nsettings:\n  env:\n    LOG_LEVEL: debug\nt3:\n  displayName: Claude test\n  favorites: [claude-opus-4-6]\n  customModels: [claude-custom]\n  hiddenModels: [claude-haiku-4-5]\n",
 			},
 			home: map[string]string{
-				"token":                      "sk-secret\n",
 				".t3/userdata/settings.json": `{"favorites": [{"provider": "codex", "model": "gpt-5"}], "providerInstances": {"codex": {"driver": "codex", "enabled": false}}, "providerModelPreferences": {"codex": {"hiddenModels": ["gpt-4"]}}, "worktreesDirectory": "~/worktrees"}` + "\n",
 			},
-			modes:    map[string]os.FileMode{"token": 0600},
 			hashed:   []string{"$HOME/.claude-test"},
-			secrets:  []string{"sk-secret"},
 			commands: [][]string{{"plan"}, {"apply"}, {"plan"}},
 		},
 		{
 			name: "apply registers a codex harness in t3 with its dir as home path",
 			config: map[string]string{
-				"harnesses/codex-test.yaml": "runtime: codex\ndir: ~/.codex-test\nenv:\n  LOG_LEVEL: debug\nt3:\n  displayName: Codex test\n",
+				"harnesses/codex-test.yaml": "runtime: codex\ndir: ~/.codex-test\nsettings:\n  shell_environment_policy:\n    set:\n      LOG_LEVEL: debug\nt3:\n  displayName: Codex test\n",
 			},
 			hashed:   []string{"$HOME/.codex-test"},
 			commands: [][]string{{"plan"}, {"apply"}, {"plan"}},
@@ -1696,19 +1693,20 @@ func TestRollout(t *testing.T) {
 		{
 			name: "apply registers an opencode harness in t3 with isolated xdg dirs and the claude code switch off",
 			config: map[string]string{
-				"harnesses/opencode-test.yaml": "runtime: opencode\ndir: ~/.opencode-test\nenv:\n  API_TOKEN:\n    fromFile: ~/token\nt3: {}\n",
+				"harnesses/opencode-test.yaml": "runtime: opencode\ndir: ~/.opencode-test\nt3: {}\n",
 			},
 			home: map[string]string{
-				"token": "sk-secret\n",
+				".t3/userdata/settings.json": `{"providerInstances":{"opencode-test":{"environment":[{"name":"API_TOKEN","value":"","sensitive":true,"valueRedacted":true}]}}}` + "\n",
+				".t3/userdata/secrets/provider-env-b3BlbmNvZGUtdGVzdA-QVBJX1RPS0VO.bin": "sk-user",
 			},
-			modes: map[string]os.FileMode{"token": 0600},
+			modes:   map[string]os.FileMode{".t3/userdata/secrets/provider-env-b3BlbmNvZGUtdGVzdA-QVBJX1RPS0VO.bin": 0600},
+			secrets: []string{"sk-user"},
 			hashedJSON: []string{
 				`{"name":"XDG_CACHE_HOME","sensitive":false,"value":"$HOME/.opencode-test/cache"}`,
 				`{"name":"XDG_CONFIG_HOME","sensitive":false,"value":"$HOME/.opencode-test/config"}`,
 				`{"name":"XDG_DATA_HOME","sensitive":false,"value":"$HOME/.opencode-test/data"}`,
 				`{"name":"XDG_STATE_HOME","sensitive":false,"value":"$HOME/.opencode-test/state"}`,
 			},
-			secrets:  []string{"sk-secret"},
 			commands: [][]string{{"plan"}, {"apply"}, {"plan"}},
 		},
 		{
@@ -1721,39 +1719,6 @@ func TestRollout(t *testing.T) {
 				".t3/userdata/settings.json": `{"providerInstances": {"claude-test": {"driver": "claudeAgent", "config": {"homePath": "$HOME/.claude-test"}, "environment": [{"name": "OLD", "value": "x", "sensitive": false}, {"name": "API_TOKEN", "value": "", "sensitive": true, "valueRedacted": true}]}}}` + "\n",
 				".t3/userdata/secrets/provider-env-Y2xhdWRlLXRlc3Q-QVBJX1RPS0VO.bin": "sk-old",
 				".local/state/harnessy/records/claude-test.json":                     `{"configDir": "$CONFIG", "dir": "$HOME/.claude-test", "t3Entries": [{"path": "settings.json", "key": ["providerInstances", "claude-test", "environment"], "match": {"name": "OLD"}, "hash": "sha256:7348b980361150b89db14834d526116358a32685f01ee9efa75e793fff293e58", "setting": true}, {"path": "settings.json", "key": ["providerInstances", "claude-test", "environment"], "match": {"name": "API_TOKEN"}, "hash": "sha256:2911866b3d5b51a5d537dcaf3f40d3d1257f034c0a087919711c1835e1bf349c", "setting": true}], "t3Files": [{"path": "secrets/provider-env-Y2xhdWRlLXRlc3Q-QVBJX1RPS0VO.bin", "hash": "sha256:d3e64608f5182a4408eef248830800d9f4b82167cb91b4b193ac488aa1235fc9"}]}` + "\n",
-			},
-			modes:    map[string]os.FileMode{".t3/userdata/secrets/provider-env-Y2xhdWRlLXRlc3Q-QVBJX1RPS0VO.bin": 0600},
-			hashed:   []string{"$HOME/.claude-test"},
-			secrets:  []string{"sk-old"},
-			commands: [][]string{{"plan"}, {"apply"}, {"plan"}},
-		},
-		{
-			name: "changing a secret file updates its t3 secret slot",
-			config: map[string]string{
-				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nenv:\n  API_TOKEN:\n    fromFile: ~/token\nt3: {}\n",
-			},
-			home: map[string]string{
-				"token":                      "sk-new\n",
-				".claude-test/keep":          "",
-				".t3/userdata/settings.json": `{"providerInstances": {"claude-test": {"driver": "claudeAgent", "config": {"homePath": "$HOME/.claude-test"}, "environment": [{"name": "API_TOKEN", "value": "", "sensitive": true, "valueRedacted": true}]}}}` + "\n",
-				".t3/userdata/secrets/provider-env-Y2xhdWRlLXRlc3Q-QVBJX1RPS0VO.bin": "sk-old",
-				".local/state/harnessy/records/claude-test.json":                     `{"configDir": "$CONFIG", "dir": "$HOME/.claude-test", "t3Entries": [{"path": "settings.json", "key": ["providerInstances", "claude-test", "environment"], "match": {"name": "API_TOKEN"}, "hash": "sha256:2911866b3d5b51a5d537dcaf3f40d3d1257f034c0a087919711c1835e1bf349c", "setting": true}], "t3Files": [{"path": "secrets/provider-env-Y2xhdWRlLXRlc3Q-QVBJX1RPS0VO.bin", "hash": "sha256:d3e64608f5182a4408eef248830800d9f4b82167cb91b4b193ac488aa1235fc9"}]}` + "\n",
-			},
-			modes:    map[string]os.FileMode{"token": 0600, ".t3/userdata/secrets": 0700, ".t3/userdata/secrets/provider-env-Y2xhdWRlLXRlc3Q-QVBJX1RPS0VO.bin": 0600},
-			hashed:   []string{"$HOME/.claude-test"},
-			secrets:  []string{"sk-new", "sk-old"},
-			commands: [][]string{{"plan"}, {"apply"}, {"plan"}},
-		},
-		{
-			name: "turning a secret env var into a literal removes its t3 secret slot",
-			config: map[string]string{
-				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nenv:\n  API_TOKEN: public\nt3: {}\n",
-			},
-			home: map[string]string{
-				".claude-test/keep":          "",
-				".t3/userdata/settings.json": `{"providerInstances": {"claude-test": {"driver": "claudeAgent", "config": {"homePath": "$HOME/.claude-test"}, "environment": [{"name": "API_TOKEN", "value": "", "sensitive": true, "valueRedacted": true}]}}}` + "\n",
-				".t3/userdata/secrets/provider-env-Y2xhdWRlLXRlc3Q-QVBJX1RPS0VO.bin": "sk-old",
-				".local/state/harnessy/records/claude-test.json":                     `{"configDir": "$CONFIG", "dir": "$HOME/.claude-test", "t3Entries": [{"path": "settings.json", "key": ["providerInstances", "claude-test", "environment"], "match": {"name": "API_TOKEN"}, "hash": "sha256:2911866b3d5b51a5d537dcaf3f40d3d1257f034c0a087919711c1835e1bf349c", "setting": true}], "t3Files": [{"path": "secrets/provider-env-Y2xhdWRlLXRlc3Q-QVBJX1RPS0VO.bin", "hash": "sha256:d3e64608f5182a4408eef248830800d9f4b82167cb91b4b193ac488aa1235fc9"}]}` + "\n",
 			},
 			modes:    map[string]os.FileMode{".t3/userdata/secrets/provider-env-Y2xhdWRlLXRlc3Q-QVBJX1RPS0VO.bin": 0600},
 			hashed:   []string{"$HOME/.claude-test"},
@@ -1802,23 +1767,6 @@ func TestRollout(t *testing.T) {
 			commands: [][]string{{"plan"}, {"apply"}, {"plan"}},
 		},
 		{
-			name: "owned t3 secret env var edited to plaintext in t3 is reset without showing the plaintext",
-			config: map[string]string{
-				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nenv:\n  API_TOKEN:\n    fromFile: ~/token\nt3: {}\n",
-			},
-			home: map[string]string{
-				".claude-test/keep":          "",
-				"token":                      "sk-secret",
-				".t3/userdata/settings.json": `{"providerInstances": {"claude-test": {"driver": "claudeAgent", "config": {"homePath": "$HOME/.claude-test"}, "environment": [{"name": "API_TOKEN", "value": "sk-plaintext", "sensitive": false}]}}}` + "\n",
-				".t3/userdata/secrets/provider-env-Y2xhdWRlLXRlc3Q-QVBJX1RPS0VO.bin": "sk-secret",
-				".local/state/harnessy/records/claude-test.json":                     `{"configDir": "$CONFIG", "dir": "$HOME/.claude-test", "t3Entries": [{"path": "settings.json", "key": ["providerInstances", "claude-test", "environment"], "match": {"name": "API_TOKEN"}, "hash": "sha256:2911866b3d5b51a5d537dcaf3f40d3d1257f034c0a087919711c1835e1bf349c", "setting": true}], "t3Files": [{"path": "secrets/provider-env-Y2xhdWRlLXRlc3Q-QVBJX1RPS0VO.bin", "hash": "sha256:746b4ad1ca9129e1caf080bf9406d43531b8bbf97f42cc1597ee4f3d4663938e"}]}` + "\n",
-			},
-			modes:    map[string]os.FileMode{"token": 0600, ".t3/userdata/secrets": 0700, ".t3/userdata/secrets/provider-env-Y2xhdWRlLXRlc3Q-QVBJX1RPS0VO.bin": 0600},
-			hashed:   []string{"$HOME/.claude-test"},
-			secrets:  []string{"sk-secret", "sk-plaintext"},
-			commands: [][]string{{"plan"}, {"apply"}, {"plan"}},
-		},
-		{
 			name: "unowned t3 instance field that differs stops the rollout",
 			config: map[string]string{
 				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nt3:\n  displayName: Claude test\n",
@@ -1831,7 +1779,7 @@ func TestRollout(t *testing.T) {
 		{
 			name: "identical unowned t3 instance is adopted",
 			config: map[string]string{
-				"harnesses/codex-test.yaml": "runtime: codex\ndir: ~/.codex-test\nenv:\n  LOG_LEVEL: debug\nt3:\n  displayName: Codex test\n",
+				"harnesses/codex-test.yaml": "runtime: codex\ndir: ~/.codex-test\nt3:\n  displayName: Codex test\n",
 			},
 			home: map[string]string{
 				".codex-test/keep":           "",
@@ -1839,50 +1787,6 @@ func TestRollout(t *testing.T) {
 			},
 			hashed:   []string{"$HOME/.codex-test"},
 			commands: [][]string{{"plan"}, {"apply"}, {"plan"}},
-		},
-		{
-			name: "unowned t3 secret slot that differs stops the rollout",
-			config: map[string]string{
-				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nenv:\n  API_TOKEN:\n    fromFile: ~/token\nt3: {}\n",
-			},
-			home: map[string]string{
-				"token": "sk-secret\n",
-				".t3/userdata/secrets/provider-env-Y2xhdWRlLXRlc3Q-QVBJX1RPS0VO.bin": "sk-other",
-			},
-			modes:    map[string]os.FileMode{"token": 0600, ".t3/userdata/secrets": 0700, ".t3/userdata/secrets/provider-env-Y2xhdWRlLXRlc3Q-QVBJX1RPS0VO.bin": 0600},
-			secrets:  []string{"sk-secret", "sk-other"},
-			commands: [][]string{{"apply"}},
-		},
-		{
-			name: "t3 secrets dir open to others stops the rollout",
-			config: map[string]string{
-				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nenv:\n  API_TOKEN:\n    fromFile: ~/token\nt3: {}\n",
-			},
-			home: map[string]string{
-				"token":                     "sk-secret\n",
-				".t3/userdata/secrets/keep": "",
-			},
-			modes:    map[string]os.FileMode{"token": 0600, ".t3/userdata/secrets": 0755},
-			secrets:  []string{"sk-secret"},
-			commands: [][]string{{"apply"}},
-		},
-		{
-			name: "t3 env var edited after planning stops the apply before its secret slot is removed",
-			config: map[string]string{
-				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nenv:\n  API_TOKEN: public\nt3: {}\n",
-			},
-			home: map[string]string{
-				".claude-test/keep":          "",
-				".t3/userdata/settings.json": `{"providerInstances": {"claude-test": {"driver": "claudeAgent", "config": {"homePath": "$HOME/.claude-test"}, "environment": [{"name": "API_TOKEN", "value": "", "sensitive": true, "valueRedacted": true}]}}}` + "\n",
-				".t3/userdata/secrets/provider-env-Y2xhdWRlLXRlc3Q-QVBJX1RPS0VO.bin": "sk-old",
-				".local/state/harnessy/records/claude-test.json":                     `{"configDir": "$CONFIG", "dir": "$HOME/.claude-test", "t3Entries": [{"path": "settings.json", "key": ["providerInstances", "claude-test", "environment"], "match": {"name": "API_TOKEN"}, "hash": "sha256:2911866b3d5b51a5d537dcaf3f40d3d1257f034c0a087919711c1835e1bf349c", "setting": true}], "t3Files": [{"path": "secrets/provider-env-Y2xhdWRlLXRlc3Q-QVBJX1RPS0VO.bin", "hash": "sha256:d3e64608f5182a4408eef248830800d9f4b82167cb91b4b193ac488aa1235fc9"}]}` + "\n",
-			},
-			modes: map[string]os.FileMode{".t3/userdata/secrets": 0700, ".t3/userdata/secrets/provider-env-Y2xhdWRlLXRlc3Q-QVBJX1RPS0VO.bin": 0600},
-			changedAfterPlan: map[string]string{
-				".t3/userdata/settings.json": `{"providerInstances": {"claude-test": {"driver": "claudeAgent", "config": {"homePath": "$HOME/.claude-test"}, "environment": [{"name": "API_TOKEN", "value": "edited", "sensitive": false}]}}}` + "\n",
-			},
-			secrets:  []string{"sk-old"},
-			commands: [][]string{{"apply"}},
 		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
@@ -2062,15 +1966,19 @@ func TestReapplyChangesNothing(t *testing.T) {
 			},
 		},
 		{
-			name: "claude t3 instance with env and secrets",
+			name: "claude t3 instance with model preferences",
 			config: map[string]string{
-				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nenv:\n  LOG_LEVEL: debug\n  API_TOKEN:\n    fromFile: ~/token\nt3:\n  displayName: Claude test\n  favorites: [claude-opus-4-6]\n  customModels: [claude-custom]\n  hiddenModels: [claude-haiku-4-5]\n",
+				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nt3:\n  displayName: Claude test\n  favorites: [claude-opus-4-6]\n  customModels: [claude-custom]\n  hiddenModels: [claude-haiku-4-5]\n",
 			},
 			home: map[string]string{
-				"token":                      "sk-secret\n",
 				".t3/userdata/settings.json": `{"favorites": [{"provider": "codex", "model": "gpt-5"}], "worktreesDirectory": "~/worktrees"}` + "\n",
 			},
-			modes: map[string]os.FileMode{"token": 0600},
+		},
+		{
+			name: "codex t3 instance with native shell environment policy",
+			config: map[string]string{
+				"harnesses/codex-test.yaml": "runtime: codex\ndir: ~/.codex-test\nsettings:\n  shell_environment_policy:\n    set:\n      LOG_LEVEL: debug\nt3: {}\n",
+			},
 		},
 		{
 			name: "opencode t3 instance with isolation env",

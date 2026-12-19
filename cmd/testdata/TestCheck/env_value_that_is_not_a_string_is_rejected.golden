@@ -1,2 +1,0 @@
-$ harnessy check
-error: harness file $CONFIG/harnesses/claude-test.yaml: line 4: an env value must be a string or a mapping with only a fromFile path; quote a number or bool to make it a string

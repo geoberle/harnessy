@@ -1,2 +1,0 @@
-$ harnessy check
-error: harness file $CONFIG/harnesses/opencode-test.yaml: env: XDG_DATA_HOME: set by the t3 registration of runtime opencode

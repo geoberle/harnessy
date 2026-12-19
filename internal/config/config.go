@@ -17,7 +17,6 @@ import (
 	"sort"
 	"strconv"
 	"strings"
-	"unicode/utf8"
 
 	"go.yaml.in/yaml/v3"
 
@@ -114,21 +113,9 @@ type Harness struct {
 	// APIKeyFile is the absolute path of a Claude harness's API key file,
 	// or empty.
 	APIKeyFile string
-	// Env is the launch env, sorted by name. Only the T3 registration
-	// passes it on, so a harness with env has a T3 block.
-	Env []EnvVar
 	// T3 is the harness's registration as a T3 Code provider instance,
 	// or nil.
 	T3 *T3
-}
-
-// EnvVar is one variable of a harness's launch env.
-type EnvVar struct {
-	Name  string
-	Value string
-	// Secret marks a value read from a file, which is kept out of T3's
-	// settings file.
-	Secret bool
 }
 
 // T3 is a harness's registration as a T3 Code provider instance. Each list
@@ -140,54 +127,21 @@ type T3 struct {
 	HiddenModels []string `yaml:"hiddenModels"`
 }
 
-// envValue is an env value as written in a harness file: a string, or a
-// mapping naming the file to read it from.
-type envValue struct {
-	Literal  *string
-	FromFile string
-}
-
-func (v *envValue) UnmarshalYAML(node *yaml.Node) error {
-	switch {
-	case node.Kind == yaml.ScalarNode && node.Tag == "!!str":
-		v.Literal = &node.Value
-	case node.Kind == yaml.MappingNode && len(node.Content) == 2 && node.Content[0].Value == "fromFile" && node.Content[1].Tag == "!!str" && len(node.Content[1].Value) > 0:
-		v.FromFile = node.Content[1].Value
-	default:
-		return fmt.Errorf("line %d: an env value must be a string or a mapping with only a fromFile path; quote a number or bool to make it a string", node.Line)
-	}
-	return nil
-}
-
 type harnessFile struct {
-	Runtime      Runtime             `yaml:"runtime"`
-	Dir          string              `yaml:"dir"`
-	Instructions string              `yaml:"instructions"`
-	Settings     map[string]any      `yaml:"settings"`
-	APIKeyFile   string              `yaml:"apiKeyFile"`
-	Bundles      []string            `yaml:"bundles"`
-	Skills       []string            `yaml:"skills"`
-	Agents       []string            `yaml:"agents"`
-	MCP          []string            `yaml:"mcp"`
-	Env          map[string]envValue `yaml:"env"`
-	T3           *T3                 `yaml:"t3"`
+	Runtime      Runtime        `yaml:"runtime"`
+	Dir          string         `yaml:"dir"`
+	Instructions string         `yaml:"instructions"`
+	Settings     map[string]any `yaml:"settings"`
+	APIKeyFile   string         `yaml:"apiKeyFile"`
+	Bundles      []string       `yaml:"bundles"`
+	Skills       []string       `yaml:"skills"`
+	Agents       []string       `yaml:"agents"`
+	MCP          []string       `yaml:"mcp"`
+	T3           *T3            `yaml:"t3"`
 }
-
-// envVarName is the form T3 Code accepts for an env var name.
-var envVarName = regexp.MustCompile(`^[a-zA-Z_][a-zA-Z0-9_]*$`)
 
 // t3InstanceID is the form T3 Code accepts for a provider instance id.
 var t3InstanceID = regexp.MustCompile(`^[a-zA-Z][a-zA-Z0-9_-]*$`)
-
-// launchEnv names the env vars the T3 registration of each runtime sets
-// itself, so a harness must not declare them: the home path sets
-// CLAUDE_CONFIG_DIR and CODEX_HOME, and an OpenCode harness gets its XDG
-// base dirs and the Claude Code compatibility switch.
-var launchEnv = map[Runtime][]string{
-	Claude:   {"CLAUDE_CONFIG_DIR"},
-	Codex:    {"CODEX_HOME"},
-	OpenCode: {"OPENCODE_DISABLE_CLAUDE_CODE", "XDG_CACHE_HOME", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME"},
-}
 
 // mcpSettingsKey is the top-level settings key each runtime keeps MCP
 // servers under. MCP servers come from the catalog, so a harness's
@@ -554,13 +508,6 @@ func loadHarness(file, configDir, home string, catalog Catalog) (Harness, error)
 			return Harness{}, fmt.Errorf("apiKeyFile: %w", err)
 		}
 	}
-	if len(raw.Env) > 0 && raw.T3 == nil {
-		return Harness{}, fmt.Errorf("env: only the t3 registration passes it on; add a t3 block")
-	}
-	env, err := loadEnv(raw.Env, raw.Runtime, home)
-	if err != nil {
-		return Harness{}, fmt.Errorf("env: %w", err)
-	}
 	if raw.T3 != nil {
 		if err := checkT3(name, raw.T3); err != nil {
 			return Harness{}, fmt.Errorf("t3: %w", err)
@@ -584,79 +531,8 @@ func loadHarness(file, configDir, home string, catalog Catalog) (Harness, error)
 		Settings:     raw.Settings,
 		Instructions: instructions,
 		APIKeyFile:   apiKeyFile,
-		Env:          env,
 		T3:           raw.T3,
 	}, nil
-}
-
-// loadEnv validates the env of a harness file and reads the values of its
-// secret files. A file's trailing newlines are dropped, as a shell's
-// $(cat file) drops them.
-func loadEnv(raw map[string]envValue, rt Runtime, home string) ([]EnvVar, error) {
-	var env []EnvVar
-	for _, name := range slices.Sorted(maps.Keys(raw)) {
-		value := raw[name]
-		if len(name) > 128 || !envVarName.MatchString(name) {
-			return nil, fmt.Errorf("%q: must be letters, digits and underscores, not starting with a digit, at most 128 long", name)
-		}
-		if slices.Contains(launchEnv[rt], name) {
-			return nil, fmt.Errorf("%s: set by the t3 registration of runtime %s", name, rt)
-		}
-		if value.Literal != nil {
-			if strings.ContainsRune(*value.Literal, 0) {
-				return nil, fmt.Errorf("%s: holds a NUL byte", name)
-			}
-			env = append(env, EnvVar{Name: name, Value: *value.Literal})
-			continue
-		}
-		path, err := expandDir(value.FromFile, home)
-		if err != nil {
-			return nil, fmt.Errorf("%s: fromFile: %w", name, err)
-		}
-		secret, err := readSecretFile(path)
-		if err != nil {
-			return nil, fmt.Errorf("%s: fromFile: %w", name, err)
-		}
-		env = append(env, EnvVar{Name: name, Value: secret, Secret: true})
-	}
-	return env, nil
-}
-
-// readSecretFile returns the content of a private secret file without its
-// trailing newlines. It fails unless the rest is non-empty UTF-8 without
-// NUL bytes, which no env var can hold. It is checked before it is opened,
-// so a FIFO can't block, and again once open, so the checked file is the
-// read one.
-func readSecretFile(path string) (string, error) {
-	if err := checkPrivateFile(path); err != nil {
-		return "", err
-	}
-	file, err := os.Open(path)
-	if err != nil {
-		return "", err
-	}
-	defer file.Close()
-	info, err := file.Stat()
-	if err != nil {
-		return "", err
-	}
-	if err := checkPrivateInfo(path, info); err != nil {
-		return "", err
-	}
-	data, err := io.ReadAll(file)
-	if err != nil {
-		return "", err
-	}
-	value := strings.TrimRight(string(data), "\r\n")
-	switch {
-	case len(value) == 0:
-		return "", fmt.Errorf("%s holds nothing but newlines", path)
-	case !utf8.ValidString(value):
-		return "", fmt.Errorf("%s is not valid UTF-8", path)
-	case strings.ContainsRune(value, 0):
-		return "", fmt.Errorf("%s holds a NUL byte", path)
-	}
-	return value, nil
 }
 
 // checkT3 fails on a T3 block that T3 Code can't hold for the harness
