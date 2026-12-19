@@ -350,12 +350,17 @@ func verify(checkout string, source Source) error {
 // where mode is 100644, 100755 for a file with any execute bit, or 120000
 // for a symlink, whose content is its target. Dirs themselves are not
 // hashed. The result is written as sha256:<hex>. A path with a control
-// character, or a symlink pointing outside dir, fails: the first could
+// character, or a symlink that resolves outside dir, fails: the first could
 // forge lines, the second would reach content the hash doesn't cover.
 func HashDir(dir string) (string, error) {
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return "", err
+	}
+	defer root.Close()
 	type file struct{ path, line string }
 	var files []file
-	err := filepath.WalkDir(dir, func(path string, entry fs.DirEntry, err error) error {
+	err = filepath.WalkDir(dir, func(path string, entry fs.DirEntry, err error) error {
 		if err != nil || entry.IsDir() {
 			return err
 		}
@@ -371,12 +376,9 @@ func HashDir(dir string) (string, error) {
 		var mode string
 		switch {
 		case entry.Type()&fs.ModeSymlink != 0:
-			target, err := os.Readlink(path)
+			target, err := checkSymlink(root, rel)
 			if err != nil {
 				return err
-			}
-			if filepath.IsAbs(target) || !filepath.IsLocal(filepath.Join(filepath.Dir(filepath.FromSlash(rel)), target)) {
-				return fmt.Errorf("symlink %s points outside the skill dir, at %s", rel, target)
 			}
 			content, mode = []byte(target), "120000"
 		case entry.Type().IsRegular():
@@ -408,4 +410,26 @@ func HashDir(dir string) (string, error) {
 		h.Write([]byte(f.line))
 	}
 	return "sha256:" + hex.EncodeToString(h.Sum(nil)), nil
+}
+
+// checkSymlink returns the target of the symlink at the slash path rel in
+// root's dir, and fails when the target leaves that dir, as text or
+// resolved on disk through other links. A target inside the dir that
+// doesn't exist passes.
+func checkSymlink(root *os.Root, rel string) (string, error) {
+	name := filepath.FromSlash(rel)
+	target, err := root.Readlink(name)
+	if err != nil {
+		return "", err
+	}
+	if filepath.IsAbs(target) || !filepath.IsLocal(filepath.Join(filepath.Dir(name), target)) {
+		return "", fmt.Errorf("symlink %s points outside the skill dir, at %s", rel, target)
+	}
+	if _, err := root.Stat(name); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		if pathErr := (*fs.PathError)(nil); errors.As(err, &pathErr) {
+			err = pathErr.Err
+		}
+		return "", fmt.Errorf("symlink %s, at %s, doesn't resolve inside the skill dir: %w", rel, target, err)
+	}
+	return target, nil
 }

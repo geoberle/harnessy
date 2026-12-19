@@ -214,6 +214,23 @@ func TestUpdate(t *testing.T) {
 			commands: [][]string{{"update"}, {"plan"}, {"apply"}},
 		},
 		{
+			name: "symlink escaping the skill dir through another link fails update --lock-only and apply, and writes nothing",
+			upstream: []map[string]string{{
+				"skills/foo/SKILL.md": "foo\n",
+				"skills/foo/s":        "-> .",
+				"skills/foo/leak":     "-> s/s/s/s/s/s/s/../../../../../../../secret",
+			}},
+			config: map[string]string{
+				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nskills: [foo]\n",
+				"catalog/sources.yaml":       "sources:\n- repo: file://$REPO\n  ref: $COMMIT0\n  paths:\n  - path: skills/foo\n",
+				"harnessy.lock":              "sources:\n- repo: file://$REPO\n  ref: $COMMIT0\n  commit: $COMMIT0\n  paths:\n    skills/foo: sha256:5a88b972cc5c257d4392f0f0d24122464ec7606fe98710ee9b5667bebcd8276a\n",
+			},
+			home: map[string]string{
+				"secret": "home secret\n",
+			},
+			commands: [][]string{{"update", "--lock-only"}, {"apply"}},
+		},
+		{
 			name:     "update without sources reports none",
 			upstream: []map[string]string{{"skills/foo/SKILL.md": "foo\n"}},
 			config: map[string]string{

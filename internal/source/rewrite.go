@@ -49,6 +49,7 @@ type File struct {
 // network. A skill whose text files use ${CLAUDE_PLUGIN_ROOT} must lie at
 // <plugin root>/skills/<name>, and may only refer to skill dirs of the same
 // plugin root that the source declares, since nothing else is in the cache.
+// A symlink that leaves the skill dir fails, as for HashDir.
 func (s Store) Skill(source Source, p Path) (Skill, error) {
 	dir := s.SkillDir(source, p)
 	if _, err := os.Lstat(dir); errors.Is(err, fs.ErrNotExist) {
@@ -56,10 +57,15 @@ func (s Store) Skill(source Source, p Path) (Skill, error) {
 	} else if err != nil {
 		return Skill{}, err
 	}
+	skillRoot, err := os.OpenRoot(dir)
+	if err != nil {
+		return Skill{}, err
+	}
+	defer skillRoot.Close()
 	var files []File
 	var symlinks []string
 	rewritten := false
-	err := filepath.WalkDir(dir, func(file string, entry fs.DirEntry, err error) error {
+	err = filepath.WalkDir(dir, func(file string, entry fs.DirEntry, err error) error {
 		if err != nil || entry.IsDir() {
 			return err
 		}
@@ -69,6 +75,9 @@ func (s Store) Skill(source Source, p Path) (Skill, error) {
 		}
 		rel = filepath.ToSlash(rel)
 		if entry.Type()&fs.ModeSymlink != 0 {
+			if _, err := checkSymlink(skillRoot, rel); err != nil {
+				return err
+			}
 			symlinks = append(symlinks, rel)
 			return nil
 		}

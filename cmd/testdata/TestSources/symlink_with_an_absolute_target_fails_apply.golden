@@ -1,0 +1,7 @@
+$ harnessy apply
+error: source file://$REPO: path skills/foo: symlink hosts points outside the skill dir, at /etc/hosts
+--- home
+.cache/ 0755
+.cache/harnessy/ 0755
+.cache/harnessy/sources/ 0755
+.cache/harnessy/sources/$KEY/ 0755
