@@ -1,0 +1,2 @@
+$ harnessy start file
+error: harness dir $HOME/file is not a dir

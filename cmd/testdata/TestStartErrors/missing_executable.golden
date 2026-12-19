@@ -1,0 +1,2 @@
+$ harnessy start work
+error: exec: "codex": executable file not found in $PATH

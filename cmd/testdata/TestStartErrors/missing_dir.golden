@@ -1,0 +1,2 @@
+$ harnessy start missing
+error: harness dir $HOME/missing does not exist, run harnessy apply first
