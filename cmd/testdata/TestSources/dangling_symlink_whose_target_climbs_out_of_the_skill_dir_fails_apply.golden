@@ -1,0 +1,7 @@
+$ harnessy apply
+error: source file://$REPO: path skills/foo: symlink leak points outside the skill dir, at missing/../../../secret
+--- home
+.cache/ 0755
+.cache/harnessy/ 0755
+.cache/harnessy/sources/ 0755
+.cache/harnessy/sources/$KEY/ 0755

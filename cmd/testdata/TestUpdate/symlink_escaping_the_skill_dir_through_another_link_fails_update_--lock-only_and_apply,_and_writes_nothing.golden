@@ -1,0 +1,31 @@
+$ harnessy update --lock-only
+error: source file://$REPO: path skills/foo: symlink leak, at s/s/s/s/s/s/s/../../../../../../../secret, doesn't resolve inside the skill dir: path escapes from parent
+$ harnessy apply
+error: source file://$REPO: path skills/foo: symlink leak, at s/s/s/s/s/s/s/../../../../../../../secret, doesn't resolve inside the skill dir: path escapes from parent
+--- config
+catalog/ 0755
+catalog/sources.yaml 0644
+  | sources:
+  | - repo: file://$REPO
+  |   ref: $COMMIT0
+  |   paths:
+  |   - path: skills/foo
+harnesses/ 0755
+harnesses/claude-test.yaml 0644
+  | runtime: claude
+  | dir: ~/.claude-test
+  | skills: [foo]
+harnessy.lock 0644
+  | sources:
+  | - repo: file://$REPO
+  |   ref: $COMMIT0
+  |   commit: $COMMIT0
+  |   paths:
+  |     skills/foo: sha256:5a88b972cc5c257d4392f0f0d24122464ec7606fe98710ee9b5667bebcd8276a
+--- home
+.cache/ 0755
+.cache/harnessy/ 0755
+.cache/harnessy/sources/ 0755
+.cache/harnessy/sources/$KEY/ 0755
+secret 0644
+  | home secret

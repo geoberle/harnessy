@@ -40,7 +40,7 @@ A path's hash is the SHA-256 of one line per file below it, sorted by path:
 <hex SHA-256 of the content> <mode> <slash path relative to the skill dir>
 ```
 
-The mode is `100644`, `100755` for a file with any execute bit, or `120000` for a symlink, whose content is its target. The hash is written as `sha256:<hex>`. Hashing fails on a file name with a control character, and on a symlink that points outside the skill dir, since its target's content wouldn't be covered.
+The mode is `100644`, `100755` for a file with any execute bit, or `120000` for a symlink, whose content is its target. The hash is written as `sha256:<hex>`. Hashing fails on a file name with a control character, and on a symlink whose target leaves the skill dir, as written or resolved on disk through other symlinks, since its target's content wouldn't be covered. A symlink loop fails the same way, and `check` and `plan` apply the same rule to the skills the cache holds.
 
 ## Cache
 

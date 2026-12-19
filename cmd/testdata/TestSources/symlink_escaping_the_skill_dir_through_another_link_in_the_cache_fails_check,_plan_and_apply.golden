@@ -1,0 +1,20 @@
+$ harnessy check
+error: skill "foo" from path skills/foo of source file://$REPO: symlink leak, at s/s/s/s/s/s/s/../../../../../../../secret, doesn't resolve inside the skill dir: path escapes from parent
+$ harnessy plan
+error: skill "foo" from path skills/foo of source file://$REPO: symlink leak, at s/s/s/s/s/s/s/../../../../../../../secret, doesn't resolve inside the skill dir: path escapes from parent
+$ harnessy apply
+error: source file://$REPO: cached checkout $HOME/.cache/harnessy/sources/$KEY/$COMMIT0: path skills/foo: symlink leak, at s/s/s/s/s/s/s/../../../../../../../secret, doesn't resolve inside the skill dir: path escapes from parent; delete it to fetch the source again
+--- home
+.cache/ 0755
+.cache/harnessy/ 0755
+.cache/harnessy/sources/ 0755
+.cache/harnessy/sources/$KEY/ 0755
+.cache/harnessy/sources/$KEY/$COMMIT0/ 0755
+.cache/harnessy/sources/$KEY/$COMMIT0/skills/ 0755
+.cache/harnessy/sources/$KEY/$COMMIT0/skills/foo/ 0755
+.cache/harnessy/sources/$KEY/$COMMIT0/skills/foo/SKILL.md 0644
+  | foo
+.cache/harnessy/sources/$KEY/$COMMIT0/skills/foo/leak -> s/s/s/s/s/s/s/../../../../../../../secret
+.cache/harnessy/sources/$KEY/$COMMIT0/skills/foo/s -> .
+secret 0644
+  | home secret

@@ -229,6 +229,64 @@ func TestSources(t *testing.T) {
 			commands: [][]string{{"apply"}},
 		},
 		{
+			name: "symlink inside the skill dir through another link is hashed by its target",
+			upstream: []map[string]string{{
+				"skills/foo/SKILL.md": "foo\n",
+				"skills/foo/s":        "-> .",
+				"skills/foo/ref.md":   "-> s/s/SKILL.md",
+			}},
+			config: map[string]string{
+				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nskills: [foo]\n",
+				"catalog/sources.yaml":       "sources:\n- repo: file://$REPO\n  ref: $COMMIT0\n  paths:\n  - path: skills/foo\n",
+				"harnessy.lock":              "sources:\n- repo: file://$REPO\n  ref: $COMMIT0\n  commit: $COMMIT0\n  paths:\n    skills/foo: sha256:608ec1d77a71c4df573dab305cd6c3e653f5df4046eb71e53bc30ea50516d0ee\n",
+			},
+			commands: [][]string{{"apply"}},
+		},
+		{
+			name: "dangling symlink whose target climbs out of the skill dir fails apply",
+			upstream: []map[string]string{{
+				"skills/foo/SKILL.md": "foo\n",
+				"skills/foo/leak":     "-> missing/../../../secret",
+			}},
+			config: map[string]string{
+				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nskills: [foo]\n",
+				"catalog/sources.yaml":       "sources:\n- repo: file://$REPO\n  ref: $COMMIT0\n  paths:\n  - path: skills/foo\n",
+				"harnessy.lock":              "sources:\n- repo: file://$REPO\n  ref: $COMMIT0\n  commit: $COMMIT0\n  paths:\n    skills/foo: sha256:56e01dff5a10bcbb82b5792c6a707e9410b40f6a5953e476681b3693ec0553c7\n",
+			},
+			commands: [][]string{{"apply"}},
+		},
+		{
+			name: "symlink with an absolute target fails apply",
+			upstream: []map[string]string{{
+				"skills/foo/SKILL.md": "foo\n",
+				"skills/foo/hosts":    "-> /etc/hosts",
+			}},
+			config: map[string]string{
+				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nskills: [foo]\n",
+				"catalog/sources.yaml":       "sources:\n- repo: file://$REPO\n  ref: $COMMIT0\n  paths:\n  - path: skills/foo\n",
+				"harnessy.lock":              "sources:\n- repo: file://$REPO\n  ref: $COMMIT0\n  commit: $COMMIT0\n  paths:\n    skills/foo: sha256:56e01dff5a10bcbb82b5792c6a707e9410b40f6a5953e476681b3693ec0553c7\n",
+			},
+			commands: [][]string{{"apply"}},
+		},
+		{
+			name: "symlink escaping the skill dir through another link in the cache fails check, plan and apply",
+			upstream: []map[string]string{{
+				"skills/foo/SKILL.md": "foo\n",
+			}},
+			config: map[string]string{
+				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nskills: [foo]\n",
+				"catalog/sources.yaml":       "sources:\n- repo: file://$REPO\n  ref: $COMMIT0\n  paths:\n  - path: skills/foo\n",
+				"harnessy.lock":              "sources:\n- repo: file://$REPO\n  ref: $COMMIT0\n  commit: $COMMIT0\n  paths:\n    skills/foo: sha256:5a88b972cc5c257d4392f0f0d24122464ec7606fe98710ee9b5667bebcd8276a\n",
+			},
+			home: map[string]string{
+				"secret": "home secret\n",
+				".cache/harnessy/sources/$KEY/$COMMIT0/skills/foo/SKILL.md": "foo\n",
+				".cache/harnessy/sources/$KEY/$COMMIT0/skills/foo/s":        "-> .",
+				".cache/harnessy/sources/$KEY/$COMMIT0/skills/foo/leak":     "-> s/s/s/s/s/s/s/../../../../../../../secret",
+			},
+			commands: [][]string{{"check"}, {"plan"}, {"apply"}},
+		},
+		{
 			name: "GIT_DIR in the environment does not redirect the fetch",
 			upstream: []map[string]string{{
 				"skills/foo/SKILL.md": "foo\n",
