@@ -1,0 +1,3 @@
+$ harnessy import file://$REPO ci
+error: plugin ci: source "./plugins/../../ci" must be a dir inside the repo, outside .git and without glob or control characters
+--- config

@@ -1,0 +1,3 @@
+$ harnessy import file://$REPO ci
+error: marketplace: path .claude-plugin is not a dir at commit $COMMIT0
+--- config

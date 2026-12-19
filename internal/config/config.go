@@ -367,9 +367,23 @@ func loadAgent(path, name string) (Agent, error) {
 	if err != nil {
 		return Agent{}, err
 	}
+	fileName, agent, err := ParseAgent(data)
+	if err != nil {
+		return Agent{}, err
+	}
+	if fileName != name {
+		return Agent{}, fmt.Errorf("name: %v differs from the file name %q", fileName, name)
+	}
+	agent.Path = path
+	return agent, nil
+}
+
+// ParseAgent parses a Claude-format agent file and returns the name its
+// frontmatter gives it, and the agent without its path.
+func ParseAgent(data []byte) (string, Agent, error) {
 	rest, ok := strings.CutPrefix(string(data), "---\n")
 	if !ok {
-		return Agent{}, fmt.Errorf("must start with a --- frontmatter line")
+		return "", Agent{}, fmt.Errorf("must start with a --- frontmatter line")
 	}
 	// The frontmatter ends at the first --- line, which may also be the
 	// first line after the opening one or the file's last line.
@@ -378,41 +392,42 @@ func loadAgent(path, name string) (Agent, error) {
 		frontmatter, ok = strings.CutSuffix("\n"+rest, "\n---")
 	}
 	if !ok {
-		return Agent{}, fmt.Errorf("frontmatter: missing closing --- line")
+		return "", Agent{}, fmt.Errorf("frontmatter: missing closing --- line")
 	}
 	var fields map[string]any
 	if err := yaml.Unmarshal([]byte(frontmatter), &fields); err != nil {
-		return Agent{}, fmt.Errorf("frontmatter: %w", err)
+		return "", Agent{}, fmt.Errorf("frontmatter: %w", err)
 	}
 	// Claude ignores an agent file without a name.
 	value, ok := fields["name"]
 	if !ok {
-		return Agent{}, fmt.Errorf("name: required")
+		return "", Agent{}, fmt.Errorf("name: required")
 	}
-	if value != name {
-		return Agent{}, fmt.Errorf("name: %v differs from the file name %q", value, name)
+	name, isString := value.(string)
+	if !isString {
+		return "", Agent{}, fmt.Errorf("name: must be a string")
 	}
 	value, ok = fields["description"]
 	description, isString := value.(string)
 	if ok && !isString {
-		return Agent{}, fmt.Errorf("description: must be a string")
+		return "", Agent{}, fmt.Errorf("description: must be a string")
 	}
 	if len(strings.TrimSpace(description)) == 0 {
-		return Agent{}, fmt.Errorf("description: required")
+		return "", Agent{}, fmt.Errorf("description: required")
 	}
 	// Only blank lines are trimmed, so a first line's indentation stays.
 	body = strings.Trim(body, "\n")
 	if len(strings.TrimSpace(body)) == 0 {
-		return Agent{}, fmt.Errorf("body: required")
+		return "", Agent{}, fmt.Errorf("body: required")
 	}
-	agent := Agent{Path: path, Description: description, Body: body}
+	agent := Agent{Description: description, Body: body}
 	for key := range fields {
 		if key != "name" && key != "description" {
 			agent.ExtraFields = append(agent.ExtraFields, key)
 		}
 	}
 	sort.Strings(agent.ExtraFields)
-	return agent, nil
+	return name, agent, nil
 }
 
 // checkReferences fails on a name that is not in known or appears twice.

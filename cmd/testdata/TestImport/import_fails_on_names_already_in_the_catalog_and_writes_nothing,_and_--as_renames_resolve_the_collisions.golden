@@ -1,0 +1,42 @@
+$ harnessy import file://$REPO ci
+error: plugin ci: skill "ci-fix": already in the catalog; rename it with --as skill:ci-fix=<name>
+mcp server "ci-local": already in the catalog; rename it with --as mcp:ci-local=<name>
+$ harnessy import --as skill:ci-fix=upstream-ci-fix --as mcp:ci-local=upstream-ci-local file://$REPO ci
+imported plugin ci from file://$REPO at ref $COMMIT0, commit $COMMIT0
+skill upstream-ci-fix: path plugins/ci/skills/ci-fix
+skill ci-run: path plugins/ci/skills/ci-run
+mcp server ci-fix: stdio ci-fix-mcp
+mcp server upstream-ci-local (renamed from ci-local): stdio ci-mcp
+$ harnessy check
+--- config
+catalog/ 0755
+catalog/mcp.yaml 0644
+  | ci-local:
+  |   type: stdio
+  |   command: my-ci-mcp
+  | ci-fix:
+  |   type: stdio
+  |   command: ci-fix-mcp
+  | upstream-ci-local:
+  |   type: stdio
+  |   command: ci-mcp
+catalog/skills/ 0755
+catalog/skills/ci-fix/ 0755
+catalog/skills/ci-fix/SKILL.md 0644
+  | my ci-fix
+catalog/sources.yaml 0644
+  | sources:
+  | - repo: file://$REPO
+  |   ref: $COMMIT0
+  |   paths:
+  |   - path: plugins/ci/skills/ci-fix
+  |     as: upstream-ci-fix
+  |   - path: plugins/ci/skills/ci-run
+harnessy.lock 0644
+  | sources:
+  | - repo: file://$REPO
+  |   ref: $COMMIT0
+  |   commit: $COMMIT0
+  |   paths:
+  |     plugins/ci/skills/ci-fix: sha256:ab76cf661559e5c6000f622779b329f0165b1a16171f6af3eb07b130ec2b332c
+  |     plugins/ci/skills/ci-run: sha256:b77d97d2f3752e0117680e3a324b81bf26326063056f24b17a175b8b0745c12e

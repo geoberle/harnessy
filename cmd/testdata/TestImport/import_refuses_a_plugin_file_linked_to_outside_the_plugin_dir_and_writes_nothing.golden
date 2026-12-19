@@ -1,0 +1,3 @@
+$ harnessy import file://$REPO ci
+error: plugin ci: mcp servers: openat .mcp.json: path escapes from parent
+--- config

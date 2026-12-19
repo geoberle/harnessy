@@ -1,0 +1,31 @@
+$ harnessy import file://$REPO ci
+imported plugin ci from file://$REPO at ref $COMMIT0, commit $COMMIT0
+skill ci-fix: path plugins/ci/skills/ci-fix
+mcp server ci-local: stdio ci-mcp
+$ harnessy check
+--- config
+catalog/ 0755
+catalog/mcp.yaml 0644
+  | # Servers.
+  | github:
+  |   type: http
+  |   url: https://api.githubcopilot.com/mcp/ # remote
+  | ci-local:
+  |   type: stdio
+  |   command: ci-mcp
+catalog/sources.yaml 0644
+  | # Upstream skills.
+  | sources:
+  | - repo: file://$REPO
+  |   ref: $COMMIT0 # reviewed
+  |   paths:
+  |   - path: skills/foo
+  |   - path: plugins/ci/skills/ci-fix
+harnessy.lock 0644
+  | sources:
+  | - repo: file://$REPO
+  |   ref: $COMMIT0
+  |   commit: $COMMIT0
+  |   paths:
+  |     plugins/ci/skills/ci-fix: sha256:ab76cf661559e5c6000f622779b329f0165b1a16171f6af3eb07b130ec2b332c
+  |     skills/foo: sha256:56e01dff5a10bcbb82b5792c6a707e9410b40f6a5953e476681b3693ec0553c7

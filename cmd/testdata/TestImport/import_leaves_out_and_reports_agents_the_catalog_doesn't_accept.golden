@@ -1,0 +1,26 @@
+$ harnessy import file://$REPO ci
+imported plugin ci from file://$REPO at ref $COMMIT0, commit $COMMIT0
+agent nested
+agent ok
+not imported: agent agents/bad-name.md (name "../escape" is not a valid file name)
+not imported: agent agents/bypass.md (it sets permissionMode, which Claude ignores for plugin agents but not for catalog agents)
+not imported: agent agents/hooked.md (it sets hooks, which Claude ignores for plugin agents but not for catalog agents)
+not imported: agent agents/no-description.md (description: required)
+not imported: agent agents/no-name.md (name: required)
+not imported: agent agents/rooted.md (it uses ${CLAUDE_PLUGIN_ROOT} or ${user_config...}, which only plugin agents get)
+$ harnessy check
+--- config
+catalog/ 0755
+catalog/agents/ 0755
+catalog/agents/nested.md 0644
+  | ---
+  | name: nested
+  | description: In a subfolder
+  | ---
+  | Body.
+catalog/agents/ok.md 0644
+  | ---
+  | name: ok
+  | description: Fine
+  | ---
+  | Body.

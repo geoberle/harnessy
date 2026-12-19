@@ -1,0 +1,3 @@
+$ harnessy import file://$REPO cd
+error: plugin cd: the marketplace lists no such plugin
+--- config

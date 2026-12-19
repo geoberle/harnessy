@@ -1,0 +1,48 @@
+$ harnessy import file://$REPO ci
+imported plugin ci from file://$REPO at ref $COMMIT1, commit $COMMIT1
+skill ci-fix: path plugins/ci/skills/ci-fix
+skill ci-status: path plugins/ci/skills/ci-status
+agent ci-reviewer
+mcp server ci-api: http https://ci.example.com/mcp
+mcp server ci-local: stdio ci-mcp --stdio
+not imported: commands (commands)
+not imported: hooks (hooks/hooks.json)
+not imported: lsp servers (.lsp.json)
+not imported: output styles (output-styles)
+$ harnessy check
+--- config
+catalog/ 0755
+catalog/agents/ 0755
+catalog/agents/ci-reviewer.md 0644
+  | ---
+  | name: ci-reviewer
+  | description: Reviews CI
+  | ---
+  | Review.
+catalog/mcp.yaml 0644
+  | ci-api:
+  |   type: http
+  |   url: https://ci.example.com/mcp
+  |   bearerTokenEnv: CI_TOKEN
+  | ci-local:
+  |   type: stdio
+  |   command: ci-mcp
+  |   args:
+  |   - --stdio
+  |   env:
+  |     LOG_LEVEL: debug
+catalog/sources.yaml 0644
+  | sources:
+  | - repo: file://$REPO
+  |   ref: $COMMIT1
+  |   paths:
+  |   - path: plugins/ci/skills/ci-fix
+  |   - path: plugins/ci/skills/ci-status
+harnessy.lock 0644
+  | sources:
+  | - repo: file://$REPO
+  |   ref: $COMMIT1
+  |   commit: $COMMIT1
+  |   paths:
+  |     plugins/ci/skills/ci-fix: sha256:ab76cf661559e5c6000f622779b329f0165b1a16171f6af3eb07b130ec2b332c
+  |     plugins/ci/skills/ci-status: sha256:b70e262a08a5f409f5cd53ac9e9031d6ffcd58b120327e30b94b368986482cfb

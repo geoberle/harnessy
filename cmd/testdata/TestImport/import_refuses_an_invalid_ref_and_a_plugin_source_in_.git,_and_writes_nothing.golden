@@ -1,0 +1,5 @@
+$ harnessy import --ref v1:refs/heads/x file://$REPO ci
+error: ref "v1:refs/heads/x" must be a full commit SHA or a tag name
+$ harnessy import file://$REPO git
+error: plugin git: source "./.git" must be a dir inside the repo, outside .git and without glob or control characters
+--- config

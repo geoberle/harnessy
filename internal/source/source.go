@@ -70,7 +70,7 @@ type sourceEntry struct {
 
 type pathEntry struct {
 	Path string `yaml:"path"`
-	As   string `yaml:"as"`
+	As   string `yaml:"as,omitempty"`
 }
 
 type lockFile struct {
@@ -127,7 +127,7 @@ func Declared(configDir string) ([]Source, error) {
 		if len(raw.Ref) == 0 {
 			return nil, fmt.Errorf("sources file %s: source %s: ref: required", sourcesPath, raw.Repo)
 		}
-		if !commitSHA.MatchString(raw.Ref) && !validTag(raw.Ref) {
+		if !ValidRef(raw.Ref) {
 			return nil, fmt.Errorf("sources file %s: source %s: ref: %q must be a full commit SHA or a tag name", sourcesPath, raw.Repo, raw.Ref)
 		}
 		if len(raw.Paths) == 0 {
@@ -135,13 +135,13 @@ func Declared(configDir string) ([]Source, error) {
 		}
 		source := Source{Repo: raw.Repo, Ref: raw.Ref}
 		for _, p := range raw.Paths {
-			if !validPath(p.Path) {
+			if !ValidPath(p.Path) {
 				return nil, fmt.Errorf("sources file %s: source %s: path %q must be a relative, slash-separated path inside the repo, outside .git and without glob or control characters", sourcesPath, raw.Repo, p.Path)
 			}
 			if slices.ContainsFunc(source.Paths, func(other Path) bool { return other.Path == p.Path }) {
 				return nil, fmt.Errorf("sources file %s: source %s: path %s: declared twice", sourcesPath, raw.Repo, p.Path)
 			}
-			if len(p.As) > 0 && (strings.ContainsAny(p.As, `/\`) || p.As == "." || p.As == "..") {
+			if len(p.As) > 0 && !ValidName(p.As) {
 				return nil, fmt.Errorf("sources file %s: source %s: path %s: as: %q is not a valid skill name", sourcesPath, raw.Repo, p.Path, p.As)
 			}
 			source.Paths = append(source.Paths, Path{Path: p.Path, As: p.As})
@@ -188,12 +188,12 @@ func WriteLock(configDir string, locked []Source) error {
 			lock.Sources = slices.Insert(lock.Sources, i, entry)
 		}
 	}
-	return writeYAML(filepath.Join(configDir, lockName), lock)
+	return WriteYAML(filepath.Join(configDir, lockName), lock)
 }
 
 // setRefs edits the YAML node tree of catalog/sources.yaml below configDir,
 // setting the ref of each source whose repo refs maps to a new ref, and
-// returns it for writeYAML: comments survive, but the file is written back
+// returns it for WriteYAML: comments survive, but the file is written back
 // in a canonical layout. A repo or ref given as an alias, an anchor or a
 // merge key is refused, since editing it would change more than one ref.
 func setRefs(configDir string, refs map[string]string) (*yaml.Node, error) {
@@ -252,10 +252,10 @@ func sequence(node *yaml.Node) []*yaml.Node {
 	return node.Content
 }
 
-// writeYAML encodes v with two-space indents and sequences not indented
+// WriteYAML encodes v with two-space indents and sequences not indented
 // below their key, and puts it in place of path, or of the file path links
 // to, with a rename after a sync, keeping the mode of the file it replaces.
-func writeYAML(path string, v any) error {
+func WriteYAML(path string, v any) error {
 	var buf bytes.Buffer
 	encoder := yaml.NewEncoder(&buf)
 	encoder.SetIndent(2)
@@ -299,6 +299,16 @@ func writeYAML(path string, v any) error {
 	return os.Rename(tmp.Name(), path)
 }
 
+// ValidName accepts a skill name that is one path element.
+func ValidName(name string) bool {
+	return len(name) > 0 && !strings.ContainsAny(name, `/\`) && name != "." && name != ".."
+}
+
+// ValidRef accepts a full commit SHA or a tag name.
+func ValidRef(ref string) bool {
+	return commitSHA.MatchString(ref) || validTag(ref)
+}
+
 // validTag accepts a tag name that git can't read as an option, a revision
 // expression or a refspec.
 func validTag(ref string) bool {
@@ -306,9 +316,9 @@ func validTag(ref string) bool {
 		!strings.ContainsFunc(ref, func(r rune) bool { return r <= ' ' || r == 0x7f || strings.ContainsRune(`~^:?*[\`, r) })
 }
 
-// validPath accepts a path inside the repo that is no part of .git and that
+// ValidPath accepts a path inside the repo that is no part of .git and that
 // git's sparse-checkout patterns match literally.
-func validPath(p string) bool {
+func ValidPath(p string) bool {
 	if !fs.ValidPath(p) || p == "." {
 		return false
 	}

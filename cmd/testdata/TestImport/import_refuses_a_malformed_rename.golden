@@ -1,0 +1,11 @@
+$ harnessy import --as ci-fix=upstream-ci-fix file://$REPO ci
+error: --as ci-fix=upstream-ci-fix: must start with skill:, agent: or mcp:
+$ harnessy import --as command:ci-fix=upstream-ci-fix file://$REPO ci
+error: --as command:ci-fix=upstream-ci-fix: must start with skill:, agent: or mcp:
+$ harnessy import --as skill:ci-fix=../up file://$REPO ci
+error: --as skill:ci-fix=../up: must be skill:<name>=<new name>, with a valid new name
+$ harnessy import --as mcp:ci-fix= file://$REPO ci
+error: --as mcp:ci-fix=: must be mcp:<name>=<new name>, with a valid new name
+$ harnessy import --as skill:ci-fix=a --as skill:ci-fix=b file://$REPO ci
+error: --as skill:ci-fix=b: skill ci-fix renamed twice
+--- config

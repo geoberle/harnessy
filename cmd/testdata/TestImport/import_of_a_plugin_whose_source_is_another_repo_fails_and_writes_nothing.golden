@@ -1,0 +1,3 @@
+$ harnessy import file://$REPO ci
+error: plugin ci: its source is not a dir of this repo; import it from the repo that holds it
+--- config
