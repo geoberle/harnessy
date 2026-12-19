@@ -13,15 +13,21 @@ func StateDir(home string) string {
 }
 
 type directory struct {
-	label, path, resolved  string
+	label, path            string
 	allowChildren, harness bool
-	linkParents            []string
+
+	// Compare existing components by identity. Only the missing tail needs
+	// the filesystem's rules for comparing names.
+	base    os.FileInfo
+	parents []os.FileInfo
+	missing []string
+	fold    bool
 }
 
 func (d directory) check(current directory) error {
 	dir := current.path
 	switch {
-	case dir == d.path || current.resolved == d.resolved:
+	case dir == d.path || (os.SameFile(d.base, current.base) && len(d.missing) == len(current.missing) && d.hasPrefix(current)):
 		if d.harness {
 			return fmt.Errorf("%s is also the %s", dir, d.label)
 		}
@@ -35,31 +41,46 @@ func (d directory) check(current directory) error {
 }
 
 func (d directory) inside(parent directory) bool {
-	if within(d.path, parent.path) || within(d.resolved, parent.resolved) {
+	// Keep lexical containment even if a link points out of the parent.
+	if rel, err := filepath.Rel(parent.path, d.path); err == nil && filepath.IsLocal(rel) {
 		return true
 	}
-	// A link itself can be inside the other dir even when its target is outside.
-	for _, dir := range d.linkParents {
-		if within(dir, parent.resolved) {
-			return true
+	if os.SameFile(d.base, parent.base) {
+		return d.hasPrefix(parent)
+	}
+	if len(parent.missing) == 0 {
+		for _, info := range d.parents {
+			if os.SameFile(info, parent.base) {
+				return true
+			}
 		}
 	}
 	return false
 }
 
-// within reports whether path is parent or below it, comparing cleaned
-// absolute paths without resolving symlinks.
-func within(path, parent string) bool {
-	rel, err := filepath.Rel(parent, path)
-	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
+func (d directory) hasPrefix(parent directory) bool {
+	if len(d.missing) < len(parent.missing) {
+		return false
+	}
+	for i, name := range parent.missing {
+		if d.missing[i] != name && !(d.fold && strings.EqualFold(d.missing[i], name)) {
+			return false
+		}
+	}
+	return true
 }
 
-// resolve follows links even when their targets don't exist yet.
-// Keep the original spelling for rollout and diagnostics.
+// Follow links even when their targets don't exist yet. Keep the parents
+// of each link as well as those of its target.
 func (d *directory) resolve() error {
-	path := d.path
 	const root = string(filepath.Separator)
-	dir := root
+	rootInfo, err := os.Stat(root)
+	if err != nil {
+		return err
+	}
+	d.base = rootInfo
+	path, dir := d.path, root
+	links := 0
 	for len(path) > 0 {
 		var part string
 		part, path, _ = strings.Cut(path, root)
@@ -69,28 +90,20 @@ func (d *directory) resolve() error {
 		next := filepath.Join(dir, part)
 		info, err := os.Lstat(next)
 		if os.IsNotExist(err) {
-			suffix := filepath.Join(part, path)
-			if caseInsensitive(dir) {
-				suffix = strings.ToLower(suffix)
-			}
-			d.resolved = filepath.Join(dir, suffix)
+			d.missing = strings.Split(filepath.Join(part, path), root)
+			d.fold = caseInsensitive(dir)
 			return nil
 		}
 		if err != nil {
 			return err
 		}
+		d.parents = append(d.parents, d.base)
 		if info.Mode()&os.ModeSymlink == 0 {
-			if lower := strings.ToLower(part); lower != part {
-				candidate := filepath.Join(dir, lower)
-				if alt, err := os.Lstat(candidate); err == nil && os.SameFile(info, alt) {
-					next = candidate
-				}
-			}
-			dir = next
+			dir, d.base = next, info
 			continue
 		}
-		d.linkParents = append(d.linkParents, dir)
-		if len(d.linkParents) > 255 {
+		links++
+		if links > 255 {
 			return fmt.Errorf("too many symlinks at %s", next)
 		}
 		target, err := os.Readlink(next)
@@ -98,10 +111,9 @@ func (d *directory) resolve() error {
 			return err
 		}
 		if filepath.IsAbs(target) {
-			dir = root
+			dir, d.base = root, rootInfo
 		}
 		path = target + root + path
 	}
-	d.resolved = dir
 	return nil
 }

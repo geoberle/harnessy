@@ -8,28 +8,23 @@ import (
 	"strings"
 )
 
-// Probe a name inside the directory, since it may be a mount point.
-// For an empty directory, fall back to the nearest usable ancestor.
-func caseInsensitive(dir string) bool {
-	if f, err := os.Open(dir); err == nil {
-		defer f.Close()
-		for {
-			names, err := f.Readdirnames(1)
-			if err != nil {
-				break
-			}
-			if insensitive, ok := probeCase(dir, names[0]); ok {
-				return insensitive
-			}
-		}
+// Probe an existing entry without creating a test file or assuming
+// that the parent of a mount has the same case rules.
+func probeDir(dir string) bool {
+	f, err := os.Open(dir)
+	if err != nil {
+		return false
 	}
-	for parent := filepath.Dir(dir); parent != dir; parent = filepath.Dir(dir) {
-		if insensitive, ok := probeCase(parent, filepath.Base(dir)); ok {
+	defer f.Close()
+	for {
+		names, err := f.Readdirnames(1)
+		if err != nil {
+			return false
+		}
+		if insensitive, ok := probeCase(dir, names[0]); ok {
 			return insensitive
 		}
-		dir = parent
 	}
-	return false
 }
 
 func probeCase(dir, name string) (insensitive, ok bool) {

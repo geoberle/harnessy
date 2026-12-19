@@ -972,16 +972,24 @@ func TestCheck(t *testing.T) {
 }
 
 func TestCheckDirCase(t *testing.T) {
-	s := newSandbox(t, map[string]string{
-		"harnesses/one.yaml": "runtime: codex\ndir: ~/Real/New\n",
-		"harnesses/two.yaml": "runtime: codex\ndir: ~/real/new/sub\n",
-	})
-	s.populate(map[string]string{"Real/file": ""})
-	name := "insensitive"
-	if _, err := os.Stat(filepath.Join(s.home, "real")); os.IsNotExist(err) {
-		name = "sensitive"
-	} else if err != nil {
-		t.Fatal(err)
+	for _, tt := range []struct{ name, first, second, probe, alias string }{
+		{"ascii", "Real/New", "real/new/sub", "Real", "real"},
+		{"unicode", "Σ/New", "ς/new/sub", "Σ", "ς"},
+		{"missing", "Real/Σ", "Real/ς/sub", "Real", "real"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			s := newSandbox(t, map[string]string{
+				"harnesses/one.yaml": "runtime: codex\ndir: ~/" + tt.first + "\n",
+				"harnesses/two.yaml": "runtime: codex\ndir: ~/" + tt.second + "\n",
+			})
+			s.populate(map[string]string{tt.probe + "/file": ""})
+			name := "insensitive"
+			if _, err := os.Stat(filepath.Join(s.home, tt.alias)); os.IsNotExist(err) {
+				name = "sensitive"
+			} else if err != nil {
+				t.Fatal(err)
+			}
+			t.Run(name, func(t *testing.T) { assertGolden(t, s.run("check")) })
+		})
 	}
-	t.Run(name, func(t *testing.T) { assertGolden(t, s.run("check")) })
 }
