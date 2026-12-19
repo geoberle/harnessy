@@ -1,8 +1,10 @@
 $ harnessy apply -v 1
 "level"=1 "msg"="fetched source" "source"="file://$REPO" "ref"="v1" "commit"="$COMMIT0" "path"="$HOME/.cache/harnessy/sources/$KEY/$COMMIT0"
-harness claude-test: runtime claude, dir $HOME/.claude-test
-  create dir
-  create link skills/foo -> $HOME/.cache/harnessy/sources/$KEY/$COMMIT0/skills/foo
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+claude-test · ~/.claude-test
+  + dir
+  + link skills/foo → ~/.cache/harnessy/sources/$KEY/$COMMIT0/skills/foo
 "level"=1 "msg"="created dir" "harness"="claude-test" "path"="$HOME/.claude-test"
 "level"=1 "msg"="created link" "harness"="claude-test" "path"="$HOME/.claude-test/skills/foo" "target"="$HOME/.cache/harnessy/sources/$KEY/$COMMIT0/skills/foo"
 "level"=1 "msg"="wrote rollout record" "harness"="claude-test" "path"="$HOME/.local/state/harnessy/records/claude-test.json"

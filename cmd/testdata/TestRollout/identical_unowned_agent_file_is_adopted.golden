@@ -1,13 +1,17 @@
 $ harnessy plan
-harness opencode-test: runtime opencode, dir $HOME/.opencode-test
-  adopt file config/opencode/agents/plain.md
-  create file config/opencode/service.json
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+opencode-test · ~/.opencode-test
+  = file config/opencode/agents/plain.md
+  + file config/opencode/service.json
 $ harnessy apply
-harness opencode-test: runtime opencode, dir $HOME/.opencode-test
-  adopt file config/opencode/agents/plain.md
-  create file config/opencode/service.json
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+opencode-test · ~/.opencode-test
+  = file config/opencode/agents/plain.md
+  + file config/opencode/service.json
 $ harnessy plan
-harness opencode-test: runtime opencode, dir $HOME/.opencode-test
+opencode-test · ~/.opencode-test
   no changes
 --- home
 .local/ 0755

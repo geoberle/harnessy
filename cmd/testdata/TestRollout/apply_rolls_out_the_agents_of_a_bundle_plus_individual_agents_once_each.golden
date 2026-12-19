@@ -1,10 +1,12 @@
 $ harnessy apply
-harness codex-test: runtime codex, dir $HOME/.codex-test
-  create dir
-  create file agents/david.toml
-  create file agents/steve.toml
-  agent david drops tools
-  agent steve drops model
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+codex-test · ~/.codex-test
+  + dir
+  + file agents/david.toml
+  + file agents/steve.toml
+  ! model omitted for steve
+  ! tools omitted for david
 --- home
 .codex-test/ 0755
 .codex-test/agents/ 0755

@@ -1,11 +1,15 @@
 $ harnessy plan
-harness claude-test: runtime claude, dir $HOME/.claude-test
-  remove link skills/bar -> $CONFIG/catalog/skills/bar
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+claude-test · ~/.claude-test
+  - link skills/bar → $CONFIG/catalog/skills/bar
 $ harnessy apply
-harness claude-test: runtime claude, dir $HOME/.claude-test
-  remove link skills/bar -> $CONFIG/catalog/skills/bar
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+claude-test · ~/.claude-test
+  - link skills/bar → $CONFIG/catalog/skills/bar
 $ harnessy plan
-harness claude-test: runtime claude, dir $HOME/.claude-test
+claude-test · ~/.claude-test
   no changes
 --- home
 .claude-test/ 0755

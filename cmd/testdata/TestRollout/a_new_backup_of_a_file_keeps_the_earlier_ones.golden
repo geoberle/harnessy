@@ -1,6 +1,9 @@
 $ harnessy apply
-harness codex-test: runtime codex, dir $HOME/.codex-test
-  create entry mcp_servers.local in config.toml
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+codex-test · ~/.codex-test
+  config.toml
+  + mcp_servers.local  <redacted>
 --- home
 .codex-test/ 0755
 .codex-test/config.toml 0644

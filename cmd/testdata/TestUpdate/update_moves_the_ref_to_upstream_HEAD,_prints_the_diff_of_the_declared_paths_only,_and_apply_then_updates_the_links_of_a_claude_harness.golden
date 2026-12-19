@@ -1,8 +1,10 @@
 $ harnessy apply
-harness claude-test: runtime claude, dir $HOME/.claude-test
-  create dir
-  create link skills/baz -> $HOME/.cache/harnessy/sources/$KEY/$COMMIT0/skills/bar
-  create link skills/foo -> $HOME/.cache/harnessy/sources/$KEY/$COMMIT0/skills/foo
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+claude-test · ~/.claude-test
+  + dir
+  + link skills/baz → ~/.cache/harnessy/sources/$KEY/$COMMIT0/skills/bar
+  + link skills/foo → ~/.cache/harnessy/sources/$KEY/$COMMIT0/skills/foo
 $ harnessy update
 source file://$REPO: ref $COMMIT0 -> $COMMIT1
 diff --git a/skills/foo/NEW.md b/skills/foo/NEW.md
@@ -20,13 +22,17 @@ index 257cc56..0c57cf1 100644
 -foo
 +foo v2
 $ harnessy plan
-harness claude-test: runtime claude, dir $HOME/.claude-test
-  update link skills/baz -> $HOME/.cache/harnessy/sources/$KEY/$COMMIT1/skills/bar
-  update link skills/foo -> $HOME/.cache/harnessy/sources/$KEY/$COMMIT1/skills/foo
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+claude-test · ~/.claude-test
+  ~ link skills/baz → ~/.cache/harnessy/sources/$KEY/$COMMIT0/skills/bar → ~/.cache/harnessy/sources/$KEY/$COMMIT1/skills/bar
+  ~ link skills/foo → ~/.cache/harnessy/sources/$KEY/$COMMIT0/skills/foo → ~/.cache/harnessy/sources/$KEY/$COMMIT1/skills/foo
 $ harnessy apply
-harness claude-test: runtime claude, dir $HOME/.claude-test
-  update link skills/baz -> $HOME/.cache/harnessy/sources/$KEY/$COMMIT1/skills/bar
-  update link skills/foo -> $HOME/.cache/harnessy/sources/$KEY/$COMMIT1/skills/foo
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+claude-test · ~/.claude-test
+  ~ link skills/baz → ~/.cache/harnessy/sources/$KEY/$COMMIT0/skills/bar → ~/.cache/harnessy/sources/$KEY/$COMMIT1/skills/bar
+  ~ link skills/foo → ~/.cache/harnessy/sources/$KEY/$COMMIT0/skills/foo → ~/.cache/harnessy/sources/$KEY/$COMMIT1/skills/foo
 --- config
 catalog/ 0755
 catalog/sources.yaml 0644

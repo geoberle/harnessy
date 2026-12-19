@@ -1,19 +1,29 @@
 $ harnessy plan
-harness opencode-test: runtime opencode, dir $HOME/.opencode-test
-  create dir
-  create file config/opencode/agents/reviewer.md
-  create file config/opencode/service.json
-  agent reviewer drops color, model, tools
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+opencode-test · ~/.opencode-test
+  + dir
+  + file config/opencode/agents/reviewer.md
+  + file config/opencode/service.json
+  ! color omitted for reviewer
+  ! model omitted for reviewer
+  ! tools omitted for reviewer
 $ harnessy apply
-harness opencode-test: runtime opencode, dir $HOME/.opencode-test
-  create dir
-  create file config/opencode/agents/reviewer.md
-  create file config/opencode/service.json
-  agent reviewer drops color, model, tools
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+opencode-test · ~/.opencode-test
+  + dir
+  + file config/opencode/agents/reviewer.md
+  + file config/opencode/service.json
+  ! color omitted for reviewer
+  ! model omitted for reviewer
+  ! tools omitted for reviewer
 $ harnessy plan
-harness opencode-test: runtime opencode, dir $HOME/.opencode-test
+opencode-test · ~/.opencode-test
   no changes
-  agent reviewer drops color, model, tools
+  ! color omitted for reviewer
+  ! model omitted for reviewer
+  ! tools omitted for reviewer
 --- home
 .local/ 0755
 .local/state/ 0755

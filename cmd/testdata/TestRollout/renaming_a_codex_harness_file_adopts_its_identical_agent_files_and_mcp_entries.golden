@@ -1,11 +1,17 @@
 $ harnessy plan
-harness codex-new: runtime codex, dir $HOME/.codex-test
-  adopt file agents/plain.toml
-  adopt entry mcp_servers.old in config.toml
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+codex-new · ~/.codex-test
+  = file agents/plain.toml
+  config.toml
+  = mcp_servers.old  <redacted>
 $ harnessy apply
-harness codex-new: runtime codex, dir $HOME/.codex-test
-  adopt file agents/plain.toml
-  adopt entry mcp_servers.old in config.toml
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+codex-new · ~/.codex-test
+  = file agents/plain.toml
+  config.toml
+  = mcp_servers.old  <redacted>
 --- home
 .codex-test/ 0755
 .codex-test/agents/ 0755

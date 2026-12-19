@@ -40,8 +40,8 @@ The header helper reads the token and prints the Authorization header as JSON wh
 
 These files belong to the runtime too, and Codex and OpenCode keep the harness's [settings](settings.md) in them as well, so Harnessy owns only its entries. The rollout record lists each owned entry by file and key, with the content hash of the value Harnessy wrote. A rollout:
 
-- creates a declared entry that is missing, and adopts one that is already identical;
-- resets an owned entry that differs to the declaration, whether its server changed in the catalog or the entry was edited since the last rollout, which `plan` marks `(changed since the last rollout)` without showing values;
+- creates a declared entry that is missing, and claims one that is already identical;
+- resets an owned entry that differs to the declaration, whether its server changed in the catalog or the entry was edited since the last rollout, which `plan` marks `! changed since the last rollout` without showing values;
 - removes an owned entry the harness no longer references, and leaves the maps around it, even empty ones;
 - stops, before writing anything, when an owned entry it would remove differs from what it wrote last, or when an entry it doesn't own has a declared name but a different value.
 

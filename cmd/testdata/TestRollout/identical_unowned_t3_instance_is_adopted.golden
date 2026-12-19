@@ -1,15 +1,21 @@
 $ harnessy plan
-harness codex-test: runtime codex, dir $HOME/.codex-test
-  adopt t3 entry providerInstances.codex-test.config.homePath in $HOME/.t3/userdata/settings.json
-  adopt t3 entry providerInstances.codex-test.displayName in $HOME/.t3/userdata/settings.json
-  adopt t3 entry providerInstances.codex-test.driver in $HOME/.t3/userdata/settings.json
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+codex-test · ~/.codex-test
+  T3 · ~/.t3/userdata/settings.json
+  = homePath  ~/.codex-test
+  = displayName  "Codex test"
+  = driver  codex
 $ harnessy apply
-harness codex-test: runtime codex, dir $HOME/.codex-test
-  adopt t3 entry providerInstances.codex-test.config.homePath in $HOME/.t3/userdata/settings.json
-  adopt t3 entry providerInstances.codex-test.displayName in $HOME/.t3/userdata/settings.json
-  adopt t3 entry providerInstances.codex-test.driver in $HOME/.t3/userdata/settings.json
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+codex-test · ~/.codex-test
+  T3 · ~/.t3/userdata/settings.json
+  = homePath  ~/.codex-test
+  = displayName  "Codex test"
+  = driver  codex
 $ harnessy plan
-harness codex-test: runtime codex, dir $HOME/.codex-test
+codex-test · ~/.codex-test
   no changes
 --- home
 .codex-test/ 0755

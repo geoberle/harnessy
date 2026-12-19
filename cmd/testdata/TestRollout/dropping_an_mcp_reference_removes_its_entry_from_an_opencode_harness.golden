@@ -1,13 +1,19 @@
 $ harnessy plan
-harness opencode-test: runtime opencode, dir $HOME/.opencode-test
-  create file config/opencode/service.json
-  remove entry mcp.servers.old in config/opencode/opencode.json
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+opencode-test · ~/.opencode-test
+  + file config/opencode/service.json
+  config/opencode/opencode.json
+  - mcp.servers.old  <redacted>
 $ harnessy apply
-harness opencode-test: runtime opencode, dir $HOME/.opencode-test
-  create file config/opencode/service.json
-  remove entry mcp.servers.old in config/opencode/opencode.json
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+opencode-test · ~/.opencode-test
+  + file config/opencode/service.json
+  config/opencode/opencode.json
+  - mcp.servers.old  <redacted>
 $ harnessy plan
-harness opencode-test: runtime opencode, dir $HOME/.opencode-test
+opencode-test · ~/.opencode-test
   no changes
 --- home
 .local/ 0755

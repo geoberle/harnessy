@@ -1,17 +1,27 @@
 $ harnessy plan
-harness codex-test: runtime codex, dir $HOME/.codex-test
-  create dir
-  create file agents/reviewer.toml
-  agent reviewer drops color, model, tools
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+codex-test · ~/.codex-test
+  + dir
+  + file agents/reviewer.toml
+  ! color omitted for reviewer
+  ! model omitted for reviewer
+  ! tools omitted for reviewer
 $ harnessy apply
-harness codex-test: runtime codex, dir $HOME/.codex-test
-  create dir
-  create file agents/reviewer.toml
-  agent reviewer drops color, model, tools
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+codex-test · ~/.codex-test
+  + dir
+  + file agents/reviewer.toml
+  ! color omitted for reviewer
+  ! model omitted for reviewer
+  ! tools omitted for reviewer
 $ harnessy plan
-harness codex-test: runtime codex, dir $HOME/.codex-test
+codex-test · ~/.codex-test
   no changes
-  agent reviewer drops color, model, tools
+  ! color omitted for reviewer
+  ! model omitted for reviewer
+  ! tools omitted for reviewer
 --- home
 .codex-test/ 0755
 .codex-test/agents/ 0755

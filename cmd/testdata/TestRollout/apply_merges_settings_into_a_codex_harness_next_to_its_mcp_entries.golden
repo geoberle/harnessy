@@ -1,21 +1,27 @@
 $ harnessy plan
-harness codex-test: runtime codex, dir $HOME/.codex-test
-  remove setting approval_policy in config.toml: "never"
-  create setting features.web_search_request in config.toml: true
-  create entry mcp_servers.local in config.toml
-  create setting model in config.toml: "gpt-5"
-  create setting model_reasoning_effort in config.toml: "high"
-  create setting notify in config.toml: ["notify-send","done"]
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+codex-test · ~/.codex-test
+  config.toml
+  - approval_policy  "never"
+  + features.web_search_request  true
+  + mcp_servers.local  <redacted>
+  + model  "gpt-5"
+  + model_reasoning_effort  "high"
+  + notify  <redacted>
 $ harnessy apply
-harness codex-test: runtime codex, dir $HOME/.codex-test
-  remove setting approval_policy in config.toml: "never"
-  create setting features.web_search_request in config.toml: true
-  create entry mcp_servers.local in config.toml
-  create setting model in config.toml: "gpt-5"
-  create setting model_reasoning_effort in config.toml: "high"
-  create setting notify in config.toml: ["notify-send","done"]
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+codex-test · ~/.codex-test
+  config.toml
+  - approval_policy  "never"
+  + features.web_search_request  true
+  + mcp_servers.local  <redacted>
+  + model  "gpt-5"
+  + model_reasoning_effort  "high"
+  + notify  <redacted>
 $ harnessy plan
-harness codex-test: runtime codex, dir $HOME/.codex-test
+codex-test · ~/.codex-test
   no changes
 --- home
 .codex-test/ 0755

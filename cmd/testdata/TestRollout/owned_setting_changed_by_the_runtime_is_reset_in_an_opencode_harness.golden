@@ -1,13 +1,21 @@
 $ harnessy plan
-harness opencode-test: runtime opencode, dir $HOME/.opencode-test
-  adopt file config/opencode/service.json
-  update setting model in config/opencode/opencode.json: "anthropic/claude-opus-4-1" → "anthropic/claude-sonnet-4-5" (changed since the last rollout)
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+opencode-test · ~/.opencode-test
+  = file config/opencode/service.json
+  config/opencode/opencode.json
+  ~ model  "anthropic/claude-opus-4-1" → "anthropic/claude-sonnet-4-5"
+  ! changed since the last rollout: model
 $ harnessy apply
-harness opencode-test: runtime opencode, dir $HOME/.opencode-test
-  adopt file config/opencode/service.json
-  update setting model in config/opencode/opencode.json: "anthropic/claude-opus-4-1" → "anthropic/claude-sonnet-4-5" (changed since the last rollout)
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+opencode-test · ~/.opencode-test
+  = file config/opencode/service.json
+  config/opencode/opencode.json
+  ~ model  "anthropic/claude-opus-4-1" → "anthropic/claude-sonnet-4-5"
+  ! changed since the last rollout: model
 $ harnessy plan
-harness opencode-test: runtime opencode, dir $HOME/.opencode-test
+opencode-test · ~/.opencode-test
   no changes
 --- home
 .local/ 0755

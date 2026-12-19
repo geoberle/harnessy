@@ -1,19 +1,25 @@
 $ harnessy plan
-harness claude-test: runtime claude, dir $HOME/.claude-test
-  create setting env.FOO in settings.json: "bar"
-  create setting model in settings.json: "opus"
-  create setting permissions.allow in settings.json: ["Read","Grep"]
-  remove setting permissions.deny in settings.json: ["WebFetch"]
-  remove setting statusLine in settings.json: {"command":"status","type":"command"}
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+claude-test · ~/.claude-test
+  settings.json
+  + env.FOO  <redacted>
+  + model  "opus"
+  + permissions.allow  ["Read","Grep"]
+  - permissions.deny  ["WebFetch"]
+  - statusLine  <redacted>
 $ harnessy apply
-harness claude-test: runtime claude, dir $HOME/.claude-test
-  create setting env.FOO in settings.json: "bar"
-  create setting model in settings.json: "opus"
-  create setting permissions.allow in settings.json: ["Read","Grep"]
-  remove setting permissions.deny in settings.json: ["WebFetch"]
-  remove setting statusLine in settings.json: {"command":"status","type":"command"}
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+claude-test · ~/.claude-test
+  settings.json
+  + env.FOO  <redacted>
+  + model  "opus"
+  + permissions.allow  ["Read","Grep"]
+  - permissions.deny  ["WebFetch"]
+  - statusLine  <redacted>
 $ harnessy plan
-harness claude-test: runtime claude, dir $HOME/.claude-test
+claude-test · ~/.claude-test
   no changes
 --- home
 .claude-test/ 0755

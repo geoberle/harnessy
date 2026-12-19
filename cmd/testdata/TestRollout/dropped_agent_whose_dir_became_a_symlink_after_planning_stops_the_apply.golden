@@ -1,6 +1,8 @@
 $ harnessy apply
-harness codex-test: runtime codex, dir $HOME/.codex-test
-  remove file agents/plain.toml
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+codex-test · ~/.codex-test
+  - file agents/plain.toml
 error: harness codex-test: $HOME/.codex-test/agents is a symlink, and Harnessy doesn't write through it
 --- home
 .codex-test/ 0755

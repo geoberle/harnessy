@@ -1,7 +1,9 @@
 $ harnessy apply
-harness codex-test: runtime codex, dir $HOME/.codex-test
-  create dir
-  create link skills/foo -> $CONFIG/catalog/skills/foo
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+codex-test · ~/.codex-test
+  + dir
+  + link skills/foo → $CONFIG/catalog/skills/foo
 --- home
 .codex-test/ 0755
 .codex-test/skills/ 0755

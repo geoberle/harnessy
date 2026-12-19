@@ -1,11 +1,17 @@
 $ harnessy plan
-harness codex-test: runtime codex, dir $HOME/.codex-test
-  forget setting model in config.toml
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+codex-test · ~/.codex-test
+  config.toml
+  forget model
 $ harnessy apply
-harness codex-test: runtime codex, dir $HOME/.codex-test
-  forget setting model in config.toml
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+codex-test · ~/.codex-test
+  config.toml
+  forget model
 $ harnessy plan
-harness codex-test: runtime codex, dir $HOME/.codex-test
+codex-test · ~/.codex-test
   no changes
 --- home
 .codex-test/ 0755

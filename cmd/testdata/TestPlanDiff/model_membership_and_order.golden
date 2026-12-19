@@ -1,0 +1,79 @@
+$ harnessy plan
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+claude-personal · ~/.claude-personal
+  + dir
+  T3 · ~/.t3/userdata/settings.json · claudeAgent_claude_personal
+  + customModels  first, second
+  + homePath  ~/.claude-personal
+  + displayName  "Claude Personal"
+  + driver  claudeAgent
+  + hiddenModels  a, b, claude-sonnet-4-6
+    favorites
+    + claude-opus-4-6
+    + keep
+$ harnessy apply
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+claude-personal · ~/.claude-personal
+  + dir
+  T3 · ~/.t3/userdata/settings.json · claudeAgent_claude_personal
+  + customModels  first, second
+  + homePath  ~/.claude-personal
+  + displayName  "Claude Personal"
+  + driver  claudeAgent
+  + hiddenModels  a, b, claude-sonnet-4-6
+    favorites
+    + claude-opus-4-6
+    + keep
+$ harnessy plan
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+claude-personal · ~/.claude-personal
+  T3 · ~/.t3/userdata/settings.json · claudeAgent_claude_personal
+  ~ customModels  first, second → second, first
+  ~ displayName  "Claude Personal" → "Claude-Personal"
+  ~ hiddenModels  a, b, claude-sonnet-4-6 → b, a, claude-haiku-4-5
+    - claude-sonnet-4-6
+    + claude-haiku-4-5
+    favorites
+    - claude-opus-4-6
+    + claude-fable-5-2
+$ harnessy apply
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+claude-personal · ~/.claude-personal
+  T3 · ~/.t3/userdata/settings.json · claudeAgent_claude_personal
+  ~ customModels  first, second → second, first
+  ~ displayName  "Claude Personal" → "Claude-Personal"
+  ~ hiddenModels  a, b, claude-sonnet-4-6 → b, a, claude-haiku-4-5
+    - claude-sonnet-4-6
+    + claude-haiku-4-5
+    favorites
+    - claude-opus-4-6
+    + claude-fable-5-2
+$ harnessy plan
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+claude-personal · ~/.claude-personal
+  T3 · ~/.t3/userdata/settings.json · claudeAgent_claude_personal
+  - customModels  second, first
+  - displayName  "Claude-Personal"
+  - hiddenModels  b, a, claude-haiku-4-5
+    favorites
+    - claude-fable-5-2
+    - keep
+$ harnessy apply
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+claude-personal · ~/.claude-personal
+  T3 · ~/.t3/userdata/settings.json · claudeAgent_claude_personal
+  - customModels  second, first
+  - displayName  "Claude-Personal"
+  - hiddenModels  b, a, claude-haiku-4-5
+    favorites
+    - claude-fable-5-2
+    - keep
+$ harnessy plan
+claude-personal · ~/.claude-personal
+  no changes

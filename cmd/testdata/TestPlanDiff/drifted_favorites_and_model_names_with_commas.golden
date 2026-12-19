@@ -1,0 +1,51 @@
+$ harnessy plan
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+work · ~/.work
+  + dir
+  T3 · ~/.t3/userdata/settings.json
+  + customModels  "a, b"
+  + homePath  ~/.work
+  + driver  codex
+    favorites
+    + "a, b"
+    + c
+$ harnessy apply
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+work · ~/.work
+  + dir
+  T3 · ~/.t3/userdata/settings.json
+  + customModels  "a, b"
+  + homePath  ~/.work
+  + driver  codex
+    favorites
+    + "a, b"
+    + c
+$ harnessy plan
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+work · ~/.work
+  T3 · ~/.t3/userdata/settings.json
+  + customModels  "a, b"
+  + homePath  ~/.work
+  + driver  codex
+    favorites
+    ~ "a, b"
+    ~ c
+  ! changed since the last rollout: favorites["a, b"], favorites[c]
+$ harnessy apply
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+work · ~/.work
+  T3 · ~/.t3/userdata/settings.json
+  + customModels  "a, b"
+  + homePath  ~/.work
+  + driver  codex
+    favorites
+    ~ "a, b"
+    ~ c
+  ! changed since the last rollout: favorites["a, b"], favorites[c]
+$ harnessy plan
+work · ~/.work
+  no changes

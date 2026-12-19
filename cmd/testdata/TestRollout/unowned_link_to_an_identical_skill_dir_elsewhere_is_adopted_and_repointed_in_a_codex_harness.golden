@@ -1,13 +1,17 @@
 $ harnessy plan
-harness codex-test: runtime codex, dir $HOME/.codex-test
-  adopt link skills/foo -> $HOME/skillshare/foo
-  update link skills/foo -> $CONFIG/catalog/skills/foo
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+codex-test · ~/.codex-test
+  = link skills/foo → ~/skillshare/foo
+  ~ link skills/foo → ~/skillshare/foo → $CONFIG/catalog/skills/foo
 $ harnessy apply
-harness codex-test: runtime codex, dir $HOME/.codex-test
-  adopt link skills/foo -> $HOME/skillshare/foo
-  update link skills/foo -> $CONFIG/catalog/skills/foo
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+codex-test · ~/.codex-test
+  = link skills/foo → ~/skillshare/foo
+  ~ link skills/foo → ~/skillshare/foo → $CONFIG/catalog/skills/foo
 $ harnessy plan
-harness codex-test: runtime codex, dir $HOME/.codex-test
+codex-test · ~/.codex-test
   no changes
 --- home
 .codex-test/ 0755

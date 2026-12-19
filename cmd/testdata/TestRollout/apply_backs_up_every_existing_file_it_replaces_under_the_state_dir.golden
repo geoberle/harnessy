@@ -1,7 +1,10 @@
 $ harnessy apply -v 1
-harness codex-test: runtime codex, dir $HOME/.codex-test
-  update file agents/plain.toml
-  create entry mcp_servers.local in config.toml
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+codex-test · ~/.codex-test
+  ~ file agents/plain.toml
+  config.toml
+  + mcp_servers.local  <redacted>
 "level"=1 "msg"="backed up file" "harness"="codex-test" "path"="$HOME/.local/state/harnessy/backups/codex-test/agents/plain.toml.1"
 "level"=1 "msg"="updated file" "harness"="codex-test" "path"="$HOME/.codex-test/agents/plain.toml"
 "level"=1 "msg"="created entry" "harness"="codex-test" "path"="$HOME/.codex-test/config.toml" "key"="mcp_servers.local"

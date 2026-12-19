@@ -1,13 +1,17 @@
 $ harnessy plan
-harness codex-test: runtime codex, dir $HOME/.codex-test
-  create dir
-  create file AGENTS.md
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+codex-test · ~/.codex-test
+  + dir
+  + file AGENTS.md
 $ harnessy apply
-harness codex-test: runtime codex, dir $HOME/.codex-test
-  create dir
-  create file AGENTS.md
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+codex-test · ~/.codex-test
+  + dir
+  + file AGENTS.md
 $ harnessy plan
-harness codex-test: runtime codex, dir $HOME/.codex-test
+codex-test · ~/.codex-test
   no changes
 --- home
 .codex-test/ 0755

@@ -1,9 +1,11 @@
 $ harnessy apply
-harness claude-test: runtime claude, dir $HOME/.claude-test
-  forget link skills/foo -> $HOME/.cache/harnessy/sources/$KEY/old/skills/foo
-  create file skills/foo/SKILL.md
-  adopt file skills/foo/ref/notes.md
-  skill foo is a copy with ${CLAUDE_PLUGIN_ROOT} rewritten to $HOME/.cache/harnessy/sources/$KEY/$COMMIT0
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+claude-test · ~/.claude-test
+  forget link skills/foo → ~/.cache/harnessy/sources/$KEY/old/skills/foo
+  + file skills/foo/SKILL.md
+  = file skills/foo/ref/notes.md
+  ! skill foo is a copy with ${CLAUDE_PLUGIN_ROOT} rewritten to ~/.cache/harnessy/sources/$KEY/$COMMIT0
 --- home
 .cache/ 0755
 .cache/harnessy/ 0755

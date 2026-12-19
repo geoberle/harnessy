@@ -1,13 +1,19 @@
 $ harnessy plan
-harness claude-test: runtime claude, dir $HOME/.claude-test
-  forget t3 entry providerInstances.claude-test.driver in $HOME/.t3/userdata/settings.json
-  forget t3 setting providerInstances.claude-test.environment[name=API_TOKEN] in $HOME/.t3/userdata/settings.json
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+claude-test · ~/.claude-test
+  T3 · ~/.t3/userdata/settings.json
+  forget driver
+  forget environment[name=API_TOKEN]
 $ harnessy apply
-harness claude-test: runtime claude, dir $HOME/.claude-test
-  forget t3 entry providerInstances.claude-test.driver in $HOME/.t3/userdata/settings.json
-  forget t3 setting providerInstances.claude-test.environment[name=API_TOKEN] in $HOME/.t3/userdata/settings.json
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+claude-test · ~/.claude-test
+  T3 · ~/.t3/userdata/settings.json
+  forget driver
+  forget environment[name=API_TOKEN]
 $ harnessy plan
-harness claude-test: runtime claude, dir $HOME/.claude-test
+claude-test · ~/.claude-test
   no changes
 --- home
 .claude-test/ 0755

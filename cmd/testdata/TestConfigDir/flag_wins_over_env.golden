@@ -1,3 +1,5 @@
 $ harnessy plan --config $HOME/flag-config
-harness flag: runtime claude, dir $HOME/.claude-test
-  create dir
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+flag · ~/.claude-test
+  + dir

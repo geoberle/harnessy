@@ -1,11 +1,17 @@
 $ harnessy plan
-harness claude-test: runtime claude, dir $HOME/.claude-test
-  remove entry apiKeyHelper in settings.json
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+claude-test · ~/.claude-test
+  settings.json
+  - apiKeyHelper  <redacted>
 $ harnessy apply
-harness claude-test: runtime claude, dir $HOME/.claude-test
-  remove entry apiKeyHelper in settings.json
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+claude-test · ~/.claude-test
+  settings.json
+  - apiKeyHelper  <redacted>
 $ harnessy plan
-harness claude-test: runtime claude, dir $HOME/.claude-test
+claude-test · ~/.claude-test
   no changes
 --- home
 .claude-test/ 0755

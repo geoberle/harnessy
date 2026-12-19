@@ -1,13 +1,17 @@
 $ harnessy plan
-harness claude-test: runtime claude, dir $HOME/.claude-test
-  create dir
-  create link skills/foo -> $CONFIG/catalog/skills/foo
-  remove link $HOME/.claude-old/skills/foo -> $CONFIG/catalog/skills/foo
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+claude-test · ~/.claude-test
+  + dir
+  + link skills/foo → $CONFIG/catalog/skills/foo
+  - link ~/.claude-old/skills/foo → $CONFIG/catalog/skills/foo
 $ harnessy apply
-harness claude-test: runtime claude, dir $HOME/.claude-test
-  create dir
-  create link skills/foo -> $CONFIG/catalog/skills/foo
-  remove link $HOME/.claude-old/skills/foo -> $CONFIG/catalog/skills/foo
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+claude-test · ~/.claude-test
+  + dir
+  + link skills/foo → $CONFIG/catalog/skills/foo
+  - link ~/.claude-old/skills/foo → $CONFIG/catalog/skills/foo
 --- home
 .claude-old/ 0755
 .claude-old/skills/ 0755

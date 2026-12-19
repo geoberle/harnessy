@@ -166,13 +166,13 @@ func (o *CompletedOptions) Plan(out io.Writer) error {
 	if err := printUnfetched(out, o.Unfetched); err != nil {
 		return err
 	}
-	return o.Planned.Print(out)
+	return o.printPlan(out)
 }
 
 // Apply shows the planned rollout, which Complete made after fetching and
 // verifying the sources, and performs it.
 func (o *CompletedOptions) Apply(ctx context.Context, out io.Writer) error {
-	if err := o.Planned.Print(out); err != nil {
+	if err := o.printPlan(out); err != nil {
 		return err
 	}
 	return apply.Run(ctx, o.Planned)

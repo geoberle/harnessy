@@ -1,15 +1,23 @@
 $ harnessy plan
-harness claude-test: runtime claude, dir $HOME/.claude-test
-  adopt t3 entry providerInstances.claude-test.config.homePath in $HOME/.t3/userdata/settings.json
-  adopt t3 entry providerInstances.claude-test.driver in $HOME/.t3/userdata/settings.json
-  remove t3 entry favorites[model=claude-opus-4-6,provider=claude-test] in $HOME/.t3/userdata/settings.json
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+claude-test · ~/.claude-test
+  T3 · ~/.t3/userdata/settings.json
+  = homePath  ~/.claude-test
+  = driver  claudeAgent
+    favorites
+    - claude-opus-4-6
 $ harnessy apply
-harness claude-test: runtime claude, dir $HOME/.claude-test
-  adopt t3 entry providerInstances.claude-test.config.homePath in $HOME/.t3/userdata/settings.json
-  adopt t3 entry providerInstances.claude-test.driver in $HOME/.t3/userdata/settings.json
-  remove t3 entry favorites[model=claude-opus-4-6,provider=claude-test] in $HOME/.t3/userdata/settings.json
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+claude-test · ~/.claude-test
+  T3 · ~/.t3/userdata/settings.json
+  = homePath  ~/.claude-test
+  = driver  claudeAgent
+    favorites
+    - claude-opus-4-6
 $ harnessy plan
-harness claude-test: runtime claude, dir $HOME/.claude-test
+claude-test · ~/.claude-test
   no changes
 --- home
 .claude-test/ 0755
