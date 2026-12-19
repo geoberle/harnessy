@@ -1,2 +1,2 @@
 $ harnessy check
-error: source https://example.com/skills.git: the entry in harnessy.lock is stale: it pins ref v1, not v2; run harnessy update or harnessy import
+error: source https://example.com/skills.git: the entry in harnessy.lock is stale: it pins ref v1, not v2; run harnessy update --lock-only https://example.com/skills.git, or harnessy import

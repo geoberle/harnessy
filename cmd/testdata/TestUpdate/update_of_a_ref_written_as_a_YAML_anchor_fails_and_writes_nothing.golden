@@ -1,0 +1,28 @@
+$ harnessy update
+error: sources file $CONFIG/catalog/sources.yaml: source file://$REPO: ref must be a plain value, not an alias or anchor, to be updated
+--- config
+catalog/ 0755
+catalog/sources.yaml 0644
+  | sources:
+  | - repo: file://$REPO
+  |   ref: &pin $COMMIT0
+  |   paths:
+  |   - path: skills/foo
+harnessy.lock 0644
+  | sources:
+  | - repo: file://$REPO
+  |   ref: $COMMIT0
+  |   commit: $COMMIT0
+  |   paths:
+  |     skills/foo: sha256:56e01dff5a10bcbb82b5792c6a707e9410b40f6a5953e476681b3693ec0553c7
+--- home
+.cache/ 0755
+.cache/harnessy/ 0755
+.cache/harnessy/sources/ 0755
+.cache/harnessy/sources/$KEY/ 0755
+.cache/harnessy/sources/$KEY/$COMMIT1/ 0755
+.cache/harnessy/sources/$KEY/$COMMIT1/.git/
+.cache/harnessy/sources/$KEY/$COMMIT1/skills/ 0755
+.cache/harnessy/sources/$KEY/$COMMIT1/skills/foo/ 0755
+.cache/harnessy/sources/$KEY/$COMMIT1/skills/foo/SKILL.md 0644
+  | foo v2

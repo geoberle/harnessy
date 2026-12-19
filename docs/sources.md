@@ -32,7 +32,7 @@ sources:
     skills/tdd: sha256:…
 ```
 
-Only `harnessy import` and `harnessy update` write the lock. `check`, `plan` and `apply` fail when a source has no lock entry, more than one, or one whose ref or paths differ from `sources.yaml`. The commit must be a full commit SHA.
+Only `harnessy import` and `harnessy update` write the lock. `check`, `plan` and `apply` fail when a source has no lock entry, more than one, or one whose ref or paths differ from `sources.yaml`, and name `harnessy update --lock-only <repo>` as the fix. The commit must be a full commit SHA.
 
 A path's hash is the SHA-256 of one line per file below it, sorted by path:
 
@@ -51,3 +51,12 @@ Sources are fetched into `~/.cache/harnessy/sources/<key>/<commit>/`. The key is
 - If the checkout holds every declared path, `apply` hashes them without using the network, so a warm cache allows offline rollouts. A hash that differs from the lock fails `apply`; delete the checkout to fetch it again.
 - Otherwise it fetches the ref into a new checkout. It fails if the ref no longer points at the locked commit (a moved or force-pushed tag), if a declared path isn't a dir at that commit, or if a path's hash differs from the lock.
 - The new checkout also holds the paths of the one it replaces, which another config dir may have declared for the same commit. It replaces the cached one only after its declared paths pass, with two renames, so links into it dangle only for a moment.
+
+## Updating
+
+`harnessy update [repo]` fetches and pins the source declared for `repo`, exactly as `sources.yaml` writes it, or every source without an argument. A repo that `sources.yaml` doesn't declare fails as an unknown source.
+
+- Plain `update` moves each ref to upstream HEAD, the default branch's current commit, written as a full commit SHA. It rewrites the ref in `sources.yaml` and the source's lock entry, and prints the upstream diff of the declared paths, from the commit the lock pinned (or from the old ref without a lock entry) to the new commit.
+- `update --lock-only` keeps each ref, locks the commit it resolves to and prints no diff. This creates the lock for a hand-written `sources.yaml`, and refreshes an entry gone stale after editing a source's ref or paths. A tag that moved away from the commit the lock pins for it fails, so it is never locked without review; plain `update` shows what changed.
+
+`update` fetches into the cache like `apply` does. It writes nothing to the config dir unless every source fetches and each declared path is a dir at its new commit; a path that upstream removed fails the update. Rewriting `sources.yaml` keeps its comments, but lays the file out anew; a ref to be rewritten must be a plain value, not a YAML alias or anchor. The diff escapes control characters and bytes that aren't UTF-8, so upstream content can't drive the terminal it is reviewed in. `update` rolls out nothing: review with `harnessy plan`, then run `harnessy apply`, which points each harness's links at the new commit's checkout. It only repoints a link that still has the target its rollout record lists; one changed since stops the rollout.
