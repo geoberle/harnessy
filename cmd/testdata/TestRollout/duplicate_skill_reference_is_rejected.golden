@@ -1,0 +1,3 @@
+$ harnessy apply
+error: harness file $CONFIG/harnesses/claude-test.yaml: skills: duplicate skill "foo"
+--- home

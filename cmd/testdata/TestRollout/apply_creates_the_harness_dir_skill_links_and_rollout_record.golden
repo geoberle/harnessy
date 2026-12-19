@@ -1,0 +1,28 @@
+$ harnessy apply
+harness claude-test: runtime claude, dir $HOME/.claude-test
+  create dir
+  create link skills/bar -> $CONFIG/skills/bar
+  create link skills/foo -> $CONFIG/skills/foo
+--- home
+.claude-test/ 0755
+.claude-test/skills/ 0755
+.claude-test/skills/bar -> $CONFIG/skills/bar
+.claude-test/skills/foo -> $CONFIG/skills/foo
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
+.local/state/harnessy/records/ 0755
+.local/state/harnessy/records/claude-test.json 0600
+  | {
+  |   "dir": "$HOME/.claude-test",
+  |   "links": [
+  |     {
+  |       "path": "skills/bar",
+  |       "target": "$CONFIG/skills/bar"
+  |     },
+  |     {
+  |       "path": "skills/foo",
+  |       "target": "$CONFIG/skills/foo"
+  |     }
+  |   ]
+  | }

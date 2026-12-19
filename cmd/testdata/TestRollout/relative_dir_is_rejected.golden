@@ -1,0 +1,3 @@
+$ harnessy plan
+error: harness file $CONFIG/harnesses/claude-test.yaml: dir: ".claude-test" must be absolute or start with ~/
+--- home

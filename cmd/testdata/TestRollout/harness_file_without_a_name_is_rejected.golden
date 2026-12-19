@@ -1,0 +1,3 @@
+$ harnessy plan
+error: harness file $CONFIG/harnesses/.yaml: name: must not be empty
+--- home

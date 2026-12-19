@@ -1,0 +1,13 @@
+$ harnessy apply
+harness claude-test: runtime claude, dir $HOME/.claude-test
+  create dir
+--- home
+.claude-test/ 0755
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
+.local/state/harnessy/records/ 0755
+.local/state/harnessy/records/claude-test.json 0600
+  | {
+  |   "dir": "$HOME/.claude-test"
+  | }

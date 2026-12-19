@@ -1,0 +1,2 @@
+$ harnessy plan
+error: config dir: stat $HOME/.config/harnessy: no such file or directory
