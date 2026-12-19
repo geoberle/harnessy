@@ -1,6 +1,10 @@
 package cmd_test
 
 import (
+	"errors"
+	"io/fs"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -34,6 +38,24 @@ func TestRollout(t *testing.T) {
 				"harnesses/claude-test.yaml":  "runtime: claude\ndir: ~/.claude-test\nskills: [foo, bar]\n",
 				"catalog/skills/foo/SKILL.md": "foo\n",
 				"catalog/skills/bar/SKILL.md": "bar\n",
+			},
+			commands: [][]string{{"apply"}},
+		},
+		{
+			name: "apply rolls out skills to a codex harness in its own skills dir",
+			config: map[string]string{
+				"harnesses/codex-test.yaml":   "runtime: codex\ndir: ~/.codex-test\nskills: [foo, bar]\n",
+				"catalog/skills/foo/SKILL.md": "foo\n",
+				"catalog/skills/bar/SKILL.md": "bar\n",
+			},
+			commands: [][]string{{"apply"}},
+		},
+		{
+			name: "apply rolls out skills to an opencode harness in its isolated config dir",
+			config: map[string]string{
+				"harnesses/opencode-test.yaml": "runtime: opencode\ndir: ~/.opencode-test\nskills: [foo, bar]\n",
+				"catalog/skills/foo/SKILL.md":  "foo\n",
+				"catalog/skills/bar/SKILL.md":  "bar\n",
 			},
 			commands: [][]string{{"apply"}},
 		},
@@ -89,7 +111,7 @@ func TestRollout(t *testing.T) {
 		{
 			name: "unsupported runtime is rejected",
 			config: map[string]string{
-				"harnesses/codex-test.yaml": "runtime: codex\ndir: ~/.codex-test\n",
+				"harnesses/cursor-test.yaml": "runtime: cursor\ndir: ~/.cursor-test\n",
 			},
 			commands: [][]string{{"plan"}},
 		},
@@ -189,6 +211,9 @@ func TestRollout(t *testing.T) {
 			for _, args := range tt.commands {
 				out.WriteString(s.run(args...))
 			}
+			if _, err := os.Lstat(filepath.Join(s.home, ".agents")); !errors.Is(err, fs.ErrNotExist) {
+				t.Errorf("$HOME/.agents must never exist, Lstat: %v", err)
+			}
 			out.WriteString("--- home\n")
 			out.WriteString(s.tree())
 			assertGolden(t, out.String())
@@ -209,6 +234,22 @@ func TestReapplyChangesNothing(t *testing.T) {
 				"harnesses/claude-test.yaml":  "runtime: claude\ndir: ~/.claude-test\nskills: [foo, bar]\n",
 				"catalog/skills/foo/SKILL.md": "foo\n",
 				"catalog/skills/bar/SKILL.md": "bar\n",
+			},
+		},
+		{
+			name: "codex skills",
+			config: map[string]string{
+				"harnesses/codex-test.yaml":   "runtime: codex\ndir: ~/.codex-test\nskills: [foo, bar]\n",
+				"catalog/skills/foo/SKILL.md": "foo\n",
+				"catalog/skills/bar/SKILL.md": "bar\n",
+			},
+		},
+		{
+			name: "opencode skills",
+			config: map[string]string{
+				"harnesses/opencode-test.yaml": "runtime: opencode\ndir: ~/.opencode-test\nskills: [foo, bar]\n",
+				"catalog/skills/foo/SKILL.md":  "foo\n",
+				"catalog/skills/bar/SKILL.md":  "bar\n",
 			},
 		},
 		{
