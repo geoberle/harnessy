@@ -1,0 +1,18 @@
+$ harnessy plan
+harness claude-old: tear down, dir $HOME/.claude-old
+  remove link skills/foo -> $CONFIG/catalog/skills/foo
+  forget link skills/missing -> $CONFIG/catalog/skills/missing
+  delete rollout record
+harness claude-test: runtime claude, dir $HOME/.claude-test
+  create dir
+--- home
+.claude-old/ 0755
+.claude-old/skills/ 0755
+.claude-old/skills/foo -> $CONFIG/catalog/skills/foo
+.claude-old/skills/gone -> $CONFIG/catalog/skills/gone
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
+.local/state/harnessy/records/ 0755
+.local/state/harnessy/records/claude-old.json 0644
+  | {"dir": "$HOME/.claude-old", "links": [{"path": "skills/foo", "target": "$CONFIG/catalog/skills/foo"}, {"path": "skills/missing", "target": "$CONFIG/catalog/skills/missing"}]}

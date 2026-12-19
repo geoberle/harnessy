@@ -20,3 +20,5 @@ _Avoid_: install (plugins are never installed)
 **Rollout**: Bringing every harness on the machine in line with its declaration: installing what is declared and removing what no longer is.
 
 **Rollout record**: What Harnessy last rolled out to a harness. It is the only basis for removing things from a harness.
+
+**Teardown**: Removing everything the rollout record of a harness lists, then the record itself, once its harness file is gone. It needs confirmation and leaves the harness dir and anything Harnessy does not own.

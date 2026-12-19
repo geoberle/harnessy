@@ -1,0 +1,12 @@
+$ harnessy apply --allow-teardown
+error: harness claude-old: $HOME/.claude-old/skills/foo differs from the link to $CONFIG/catalog/skills/foo in the rollout record
+--- home
+.claude-old/ 0755
+.claude-old/skills/ 0755
+.claude-old/skills/foo -> $HOME/elsewhere
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
+.local/state/harnessy/records/ 0755
+.local/state/harnessy/records/claude-old.json 0644
+  | {"dir": "$HOME/.claude-old", "links": [{"path": "skills/foo", "target": "$CONFIG/catalog/skills/foo"}]}

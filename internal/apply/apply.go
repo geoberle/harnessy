@@ -53,11 +53,43 @@ func runHarness(logger logr.Logger, harness plan.Harness) error {
 			logger.V(1).Info("created link", "path", path, "target", op.Link.Target)
 		case plan.Adopt:
 			logger.V(1).Info("adopted link", "path", path, "target", op.Link.Target)
+		case plan.Remove:
+			path = filepath.Join(harness.RemoveDir(), op.Link.Path)
+			if err := removeLink(path, op.Link.Target); err != nil {
+				return err
+			}
+			logger.V(1).Info("removed link", "path", path, "target", op.Link.Target)
+		case plan.Forget:
+			logger.V(1).Info("forgot link", "path", filepath.Join(harness.RemoveDir(), op.Link.Path), "target", op.Link.Target)
 		default:
 			return fmt.Errorf("unknown operation %q", op.Kind)
 		}
 	}
+	if harness.Teardown {
+		if err := os.Remove(harness.RecordPath); err != nil {
+			return err
+		}
+		logger.V(1).Info("deleted rollout record", "path", harness.RecordPath)
+		return nil
+	}
 	return writeRecord(logger, harness.RecordPath, harness.Record)
+}
+
+// removeLink deletes an owned link after checking again that it still
+// points at the target the rollout record lists, so nothing else is deleted
+// in its place. A link already gone needs no removal.
+func removeLink(path, owned string) error {
+	target, err := os.Readlink(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if target != owned {
+		return fmt.Errorf("%s differs from the link to %s in the rollout record", path, owned)
+	}
+	return os.Remove(path)
 }
 
 // writeRecord replaces the stored record atomically, and leaves it

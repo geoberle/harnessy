@@ -1,0 +1,17 @@
+$ harnessy apply < file("y\n")
+harness claude-old: tear down, dir $HOME/.claude-old
+  remove link skills/foo -> $CONFIG/catalog/skills/foo
+  delete rollout record
+harness claude-test: runtime claude, dir $HOME/.claude-test
+  create dir
+error: teardown of harness claude-old pending: confirm it interactively or pass --allow-teardown
+--- home
+.claude-old/ 0755
+.claude-old/skills/ 0755
+.claude-old/skills/foo -> $CONFIG/catalog/skills/foo
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
+.local/state/harnessy/records/ 0755
+.local/state/harnessy/records/claude-old.json 0644
+  | {"dir": "$HOME/.claude-old", "links": [{"path": "skills/foo", "target": "$CONFIG/catalog/skills/foo"}]}

@@ -25,6 +25,12 @@ type sandbox struct {
 	t      *testing.T
 	home   string
 	config string
+	// stdin is what each command reads; empty stands for a non-interactive
+	// run.
+	stdin string
+	// stdinFile delivers stdin through a regular file, as a redirect from a
+	// file or a pipe from automation would, instead of an in-memory reader.
+	stdinFile bool
 }
 
 func newSandbox(t *testing.T, config map[string]string) *sandbox {
@@ -78,13 +84,32 @@ func (s *sandbox) run(args ...string) string {
 	command := cmd.NewCommand()
 	var out bytes.Buffer
 	command.SetArgs(args)
-	command.SetIn(strings.NewReader(""))
+	command.SetIn(strings.NewReader(s.stdin))
+	if s.stdinFile {
+		path := filepath.Join(s.t.TempDir(), "stdin")
+		if err := os.WriteFile(path, []byte(s.stdin), 0644); err != nil {
+			s.t.Fatal(err)
+		}
+		file, err := os.Open(path)
+		if err != nil {
+			s.t.Fatal(err)
+		}
+		defer file.Close()
+		command.SetIn(file)
+	}
 	command.SetOut(&out)
 	command.SetErr(&out)
 	if err := command.ExecuteContext(context.Background()); err != nil {
 		fmt.Fprintf(&out, "error: %v\n", err)
 	}
-	return s.normalize(fmt.Sprintf("$ harnessy %s\n%s", strings.Join(args, " "), out.String()))
+	prompt := "$ harnessy " + strings.Join(args, " ")
+	switch {
+	case s.stdinFile:
+		prompt += fmt.Sprintf(" < file(%q)", s.stdin)
+	case len(s.stdin) > 0:
+		prompt += fmt.Sprintf(" <<< %q", s.stdin)
+	}
+	return s.normalize(fmt.Sprintf("%s\n%s", prompt, out.String()))
 }
 
 func (s *sandbox) normalize(text string) string {

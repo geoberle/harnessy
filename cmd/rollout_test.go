@@ -20,8 +20,12 @@ func TestRollout(t *testing.T) {
 		config map[string]string
 		// home holds files and links (values starting with "-> ") to create
 		// below the home dir first; $HOME and $CONFIG are expanded.
-		home     map[string]string
-		commands [][]string
+		home map[string]string
+		// stdin is what every command reads; empty is a non-interactive run.
+		stdin string
+		// stdinFile delivers stdin through a regular file, not a terminal.
+		stdinFile bool
+		commands  [][]string
 	}{
 		{
 			name: "plan lists skill links and writes nothing",
@@ -194,7 +198,7 @@ func TestRollout(t *testing.T) {
 			commands: [][]string{{"plan"}, {"apply"}, {"plan"}},
 		},
 		{
-			name: "dropping a skill reference is refused while removal is unsupported",
+			name: "dropping a skill reference removes its link and updates the record",
 			config: map[string]string{
 				"harnesses/claude-test.yaml":  "runtime: claude\ndir: ~/.claude-test\nskills: [foo]\n",
 				"catalog/skills/foo/SKILL.md": "foo\n",
@@ -205,17 +209,268 @@ func TestRollout(t *testing.T) {
 				".claude-test/skills/bar":                        "-> $CONFIG/catalog/skills/bar",
 				".local/state/harnessy/records/claude-test.json": `{"dir": "$HOME/.claude-test", "links": [{"path": "skills/bar", "target": "$CONFIG/catalog/skills/bar"}, {"path": "skills/foo", "target": "$CONFIG/catalog/skills/foo"}]}` + "\n",
 			},
+			commands: [][]string{{"plan"}, {"apply"}, {"plan"}},
+		},
+		{
+			name: "dropping a skill reference removes its link from a codex harness",
+			config: map[string]string{
+				"harnesses/codex-test.yaml":   "runtime: codex\ndir: ~/.codex-test\nskills: [foo]\n",
+				"catalog/skills/foo/SKILL.md": "foo\n",
+				"catalog/skills/bar/SKILL.md": "bar\n",
+			},
+			home: map[string]string{
+				".codex-test/skills/foo":                        "-> $CONFIG/catalog/skills/foo",
+				".codex-test/skills/bar":                        "-> $CONFIG/catalog/skills/bar",
+				".local/state/harnessy/records/codex-test.json": `{"dir": "$HOME/.codex-test", "links": [{"path": "skills/bar", "target": "$CONFIG/catalog/skills/bar"}, {"path": "skills/foo", "target": "$CONFIG/catalog/skills/foo"}]}` + "\n",
+			},
 			commands: [][]string{{"apply"}},
 		},
 		{
-			name: "moving a harness dir is refused while removal is unsupported",
+			name: "dropping a skill reference removes its link from an opencode harness",
+			config: map[string]string{
+				"harnesses/opencode-test.yaml": "runtime: opencode\ndir: ~/.opencode-test\nskills: [foo]\n",
+				"catalog/skills/foo/SKILL.md":  "foo\n",
+				"catalog/skills/bar/SKILL.md":  "bar\n",
+			},
+			home: map[string]string{
+				".opencode-test/config/opencode/skills/foo":        "-> $CONFIG/catalog/skills/foo",
+				".opencode-test/config/opencode/skills/bar":        "-> $CONFIG/catalog/skills/bar",
+				".local/state/harnessy/records/opencode-test.json": `{"dir": "$HOME/.opencode-test", "links": [{"path": "config/opencode/skills/bar", "target": "$CONFIG/catalog/skills/bar"}, {"path": "config/opencode/skills/foo", "target": "$CONFIG/catalog/skills/foo"}]}` + "\n",
+			},
+			commands: [][]string{{"apply"}},
+		},
+		{
+			name: "dropping a bundle reference removes only the skills the harness no longer gets",
+			config: map[string]string{
+				"harnesses/claude-test.yaml":  "runtime: claude\ndir: ~/.claude-test\nbundles: [base]\nskills: [qux]\n",
+				"catalog/bundles.yaml":        "base:\n  skills: [foo, bar]\nreview:\n  skills: [bar, baz, qux]\n",
+				"catalog/skills/foo/SKILL.md": "foo\n",
+				"catalog/skills/bar/SKILL.md": "bar\n",
+				"catalog/skills/baz/SKILL.md": "baz\n",
+				"catalog/skills/qux/SKILL.md": "qux\n",
+			},
+			home: map[string]string{
+				".claude-test/skills/foo":                        "-> $CONFIG/catalog/skills/foo",
+				".claude-test/skills/bar":                        "-> $CONFIG/catalog/skills/bar",
+				".claude-test/skills/baz":                        "-> $CONFIG/catalog/skills/baz",
+				".claude-test/skills/qux":                        "-> $CONFIG/catalog/skills/qux",
+				".local/state/harnessy/records/claude-test.json": `{"dir": "$HOME/.claude-test", "links": [{"path": "skills/bar", "target": "$CONFIG/catalog/skills/bar"}, {"path": "skills/baz", "target": "$CONFIG/catalog/skills/baz"}, {"path": "skills/foo", "target": "$CONFIG/catalog/skills/foo"}, {"path": "skills/qux", "target": "$CONFIG/catalog/skills/qux"}]}` + "\n",
+			},
+			commands: [][]string{{"apply"}},
+		},
+		{
+			name: "dropped skill whose link changed since the last rollout stops the rollout",
 			config: map[string]string{
 				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\n",
 			},
 			home: map[string]string{
-				".local/state/harnessy/records/claude-test.json": `{"dir": "$HOME/.claude-old"}` + "\n",
+				".claude-test/skills/bar":                        "-> $HOME/elsewhere",
+				".local/state/harnessy/records/claude-test.json": `{"dir": "$HOME/.claude-test", "links": [{"path": "skills/bar", "target": "$CONFIG/catalog/skills/bar"}]}` + "\n",
 			},
 			commands: [][]string{{"apply"}},
+		},
+		{
+			name: "dropped skill whose link is already gone is dropped from the record",
+			config: map[string]string{
+				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\n",
+			},
+			home: map[string]string{
+				".claude-test/settings.json":                     "{}\n",
+				".local/state/harnessy/records/claude-test.json": `{"dir": "$HOME/.claude-test", "links": [{"path": "skills/bar", "target": "$CONFIG/catalog/skills/bar"}]}` + "\n",
+			},
+			commands: [][]string{{"plan"}, {"apply"}},
+		},
+		{
+			name: "moving a harness dir removes the owned links from the old dir",
+			config: map[string]string{
+				"harnesses/claude-test.yaml":  "runtime: claude\ndir: ~/.claude-test\nskills: [foo]\n",
+				"catalog/skills/foo/SKILL.md": "foo\n",
+			},
+			home: map[string]string{
+				".claude-old/settings.json":                      "{}\n",
+				".claude-old/skills/foo":                         "-> $CONFIG/catalog/skills/foo",
+				".local/state/harnessy/records/claude-test.json": `{"dir": "$HOME/.claude-old", "links": [{"path": "skills/foo", "target": "$CONFIG/catalog/skills/foo"}]}` + "\n",
+			},
+			commands: [][]string{{"plan"}, {"apply"}, {"plan"}},
+		},
+		{
+			name: "identical link already in a moved harness dir is adopted",
+			config: map[string]string{
+				"harnesses/claude-test.yaml":  "runtime: claude\ndir: ~/.claude-test\nskills: [foo]\n",
+				"catalog/skills/foo/SKILL.md": "foo\n",
+			},
+			home: map[string]string{
+				".claude-test/skills/foo":                        "-> $CONFIG/catalog/skills/foo",
+				".local/state/harnessy/records/claude-test.json": `{"dir": "$HOME/.claude-old", "links": [{"path": "skills/foo", "target": "$CONFIG/catalog/skills/foo"}]}` + "\n",
+			},
+			commands: [][]string{{"plan"}},
+		},
+		{
+			name: "plan shows a teardown for a rollout record without a harness file",
+			config: map[string]string{
+				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\n",
+			},
+			home: map[string]string{
+				".claude-old/skills/foo":                        "-> $CONFIG/catalog/skills/foo",
+				".claude-old/skills/gone":                       "-> $CONFIG/catalog/skills/gone",
+				".local/state/harnessy/records/claude-old.json": `{"dir": "$HOME/.claude-old", "links": [{"path": "skills/foo", "target": "$CONFIG/catalog/skills/foo"}, {"path": "skills/missing", "target": "$CONFIG/catalog/skills/missing"}]}` + "\n",
+			},
+			commands: [][]string{{"plan"}},
+		},
+		{
+			name: "teardown confirmed interactively removes owned links and the record",
+			config: map[string]string{
+				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\n",
+			},
+			home: map[string]string{
+				".claude-old/settings.json":                     "{}\n",
+				".claude-old/skills/foo":                        "-> $CONFIG/catalog/skills/foo",
+				".claude-old/skills/hand-made/SKILL.md":         "hand-made\n",
+				".local/state/harnessy/records/claude-old.json": `{"dir": "$HOME/.claude-old", "links": [{"path": "skills/foo", "target": "$CONFIG/catalog/skills/foo"}]}` + "\n",
+			},
+			stdin:    "y\n",
+			commands: [][]string{{"apply"}},
+		},
+		{
+			name: "teardown declined interactively writes nothing",
+			config: map[string]string{
+				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\n",
+			},
+			home: map[string]string{
+				".claude-old/settings.json":                     "{}\n",
+				".claude-old/skills/foo":                        "-> $CONFIG/catalog/skills/foo",
+				".claude-old/skills/hand-made/SKILL.md":         "hand-made\n",
+				".local/state/harnessy/records/claude-old.json": `{"dir": "$HOME/.claude-old", "links": [{"path": "skills/foo", "target": "$CONFIG/catalog/skills/foo"}]}` + "\n",
+			},
+			stdin:    "n\n",
+			commands: [][]string{{"apply"}},
+		},
+		{
+			name: "non-interactive apply with a teardown pending fails and writes nothing",
+			config: map[string]string{
+				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\n",
+			},
+			home: map[string]string{
+				".claude-old/settings.json":                     "{}\n",
+				".claude-old/skills/foo":                        "-> $CONFIG/catalog/skills/foo",
+				".claude-old/skills/hand-made/SKILL.md":         "hand-made\n",
+				".local/state/harnessy/records/claude-old.json": `{"dir": "$HOME/.claude-old", "links": [{"path": "skills/foo", "target": "$CONFIG/catalog/skills/foo"}]}` + "\n",
+			},
+			commands: [][]string{{"apply"}},
+		},
+		{
+			name: "allow-teardown tears down without asking",
+			config: map[string]string{
+				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\n",
+			},
+			home: map[string]string{
+				".claude-old/settings.json":                     "{}\n",
+				".claude-old/skills/foo":                        "-> $CONFIG/catalog/skills/foo",
+				".claude-old/skills/hand-made/SKILL.md":         "hand-made\n",
+				".local/state/harnessy/records/claude-old.json": `{"dir": "$HOME/.claude-old", "links": [{"path": "skills/foo", "target": "$CONFIG/catalog/skills/foo"}]}` + "\n",
+			},
+			commands: [][]string{{"apply", "--allow-teardown"}},
+		},
+		{
+			name: "allow-teardown tears down a codex harness",
+			home: map[string]string{
+				".codex-old/config.toml":                       "model = \"x\"\n",
+				".codex-old/skills/foo":                        "-> $CONFIG/catalog/skills/foo",
+				".local/state/harnessy/records/codex-old.json": `{"dir": "$HOME/.codex-old", "links": [{"path": "skills/foo", "target": "$CONFIG/catalog/skills/foo"}]}` + "\n",
+			},
+			commands: [][]string{{"apply", "--allow-teardown"}},
+		},
+		{
+			name: "allow-teardown tears down an opencode harness",
+			home: map[string]string{
+				".opencode-old/config/opencode/opencode.json":     "{}\n",
+				".opencode-old/config/opencode/skills/foo":        "-> $CONFIG/catalog/skills/foo",
+				".local/state/harnessy/records/opencode-old.json": `{"dir": "$HOME/.opencode-old", "links": [{"path": "config/opencode/skills/foo", "target": "$CONFIG/catalog/skills/foo"}]}` + "\n",
+			},
+			commands: [][]string{{"apply", "--allow-teardown"}},
+		},
+		{
+			name: "renaming a harness file hands its links over to the new harness",
+			config: map[string]string{
+				"harnesses/claude-new.yaml":   "runtime: claude\ndir: ~/.claude-test\nskills: [foo]\n",
+				"catalog/skills/foo/SKILL.md": "foo\n",
+			},
+			home: map[string]string{
+				".claude-test/skills/foo":                        "-> $CONFIG/catalog/skills/foo",
+				".claude-test/skills/bar":                        "-> $CONFIG/catalog/skills/bar",
+				".local/state/harnessy/records/claude-test.json": `{"dir": "$HOME/.claude-test", "links": [{"path": "skills/bar", "target": "$CONFIG/catalog/skills/bar"}, {"path": "skills/foo", "target": "$CONFIG/catalog/skills/foo"}]}` + "\n",
+			},
+			commands: [][]string{{"apply", "--allow-teardown"}},
+		},
+		{
+			name: "teardown answer is not case-sensitive",
+			config: map[string]string{
+				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\n",
+			},
+			home: map[string]string{
+				".claude-old/skills/foo":                        "-> $CONFIG/catalog/skills/foo",
+				".local/state/harnessy/records/claude-old.json": `{"dir": "$HOME/.claude-old", "links": [{"path": "skills/foo", "target": "$CONFIG/catalog/skills/foo"}]}` + "\n",
+			},
+			stdin:    "Yes\n",
+			commands: [][]string{{"apply"}},
+		},
+		{
+			name: "teardown answer from a file that is not a terminal is refused",
+			config: map[string]string{
+				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\n",
+			},
+			home: map[string]string{
+				".claude-old/skills/foo":                        "-> $CONFIG/catalog/skills/foo",
+				".local/state/harnessy/records/claude-old.json": `{"dir": "$HOME/.claude-old", "links": [{"path": "skills/foo", "target": "$CONFIG/catalog/skills/foo"}]}` + "\n",
+			},
+			stdin:     "y\n",
+			stdinFile: true,
+			commands:  [][]string{{"apply"}},
+		},
+		{
+			name: "rollout record with a link path outside the harness dir is rejected",
+			home: map[string]string{
+				".local/state/harnessy/records/claude-old.json": `{"dir": "$HOME/.claude-old", "links": [{"path": "../x", "target": "$CONFIG/catalog/skills/foo"}]}` + "\n",
+			},
+			commands: [][]string{{"plan"}},
+		},
+		{
+			name: "rollout record with a relative dir is rejected",
+			home: map[string]string{
+				".local/state/harnessy/records/claude-old.json": `{"dir": ".claude-old", "links": [{"path": "skills/foo", "target": "$CONFIG/catalog/skills/foo"}]}` + "\n",
+			},
+			commands: [][]string{{"plan"}},
+		},
+		{
+			name: "rollout record with an unclean dir is rejected",
+			config: map[string]string{
+				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\n",
+			},
+			home: map[string]string{
+				".local/state/harnessy/records/claude-test.json": `{"dir": "$HOME/.claude-test/"}` + "\n",
+			},
+			commands: [][]string{{"plan"}},
+		},
+		{
+			name: "harness dir reached through another path is not a move",
+			config: map[string]string{
+				"harnesses/claude-test.yaml":  "runtime: claude\ndir: ~/.claude-test\nskills: [foo]\n",
+				"catalog/skills/foo/SKILL.md": "foo\n",
+			},
+			home: map[string]string{
+				".claude-test":           "-> $HOME/real-claude",
+				"real-claude/skills/foo": "-> $CONFIG/catalog/skills/foo",
+				".local/state/harnessy/records/claude-test.json": `{"dir": "$HOME/real-claude", "links": [{"path": "skills/foo", "target": "$CONFIG/catalog/skills/foo"}]}` + "\n",
+			},
+			commands: [][]string{{"plan"}, {"apply"}},
+		},
+		{
+			name: "teardown of an owned link changed since the last rollout stops the rollout",
+			home: map[string]string{
+				".claude-old/skills/foo":                        "-> $HOME/elsewhere",
+				".local/state/harnessy/records/claude-old.json": `{"dir": "$HOME/.claude-old", "links": [{"path": "skills/foo", "target": "$CONFIG/catalog/skills/foo"}]}` + "\n",
+			},
+			commands: [][]string{{"apply", "--allow-teardown"}},
 		},
 		{
 			name: "two harnesses sharing a dir are rejected",
@@ -236,6 +491,8 @@ func TestRollout(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			s := newSandbox(t, tt.config)
 			s.populate(tt.home)
+			s.stdin = tt.stdin
+			s.stdinFile = tt.stdinFile
 			var out strings.Builder
 			for _, args := range tt.commands {
 				out.WriteString(s.run(args...))

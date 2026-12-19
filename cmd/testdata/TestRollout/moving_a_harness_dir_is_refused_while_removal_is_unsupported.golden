@@ -1,9 +1,0 @@
-$ harnessy apply
-error: harness claude-test: dir changed from $HOME/.claude-old since the last rollout, and removal is not supported yet
---- home
-.local/ 0755
-.local/state/ 0755
-.local/state/harnessy/ 0755
-.local/state/harnessy/records/ 0755
-.local/state/harnessy/records/claude-test.json 0644
-  | {"dir": "$HOME/.claude-old"}

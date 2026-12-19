@@ -1,0 +1,12 @@
+$ harnessy apply
+error: harness claude-test: $HOME/.claude-test/skills/bar differs from the link to $CONFIG/catalog/skills/bar in the rollout record
+--- home
+.claude-test/ 0755
+.claude-test/skills/ 0755
+.claude-test/skills/bar -> $HOME/elsewhere
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
+.local/state/harnessy/records/ 0755
+.local/state/harnessy/records/claude-test.json 0644
+  | {"dir": "$HOME/.claude-test", "links": [{"path": "skills/bar", "target": "$CONFIG/catalog/skills/bar"}]}
