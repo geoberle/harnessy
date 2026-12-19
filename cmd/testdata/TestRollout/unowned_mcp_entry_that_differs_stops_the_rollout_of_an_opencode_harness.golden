@@ -1,0 +1,10 @@
+$ harnessy plan
+error: harness opencode-test: $HOME/.opencode-test/config/opencode/opencode.json: entry mcp.servers.local exists and differs from the declared one
+$ harnessy apply
+error: harness opencode-test: $HOME/.opencode-test/config/opencode/opencode.json: entry mcp.servers.local exists and differs from the declared one
+--- home
+.opencode-test/ 0755
+.opencode-test/config/ 0755
+.opencode-test/config/opencode/ 0755
+.opencode-test/config/opencode/opencode.json 0644
+  | {"mcp": {"servers": {"local": {"type": "local", "command": ["hand-made-mcp"]}}}}

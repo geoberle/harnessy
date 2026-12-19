@@ -1,0 +1,12 @@
+$ harnessy apply
+error: harness claude-test: $HOME/.claude-test/.claude.json: entry mcpServers.old changed since the last rollout
+--- home
+.claude-test/ 0755
+.claude-test/.claude.json 0644
+  | {"mcpServers": {"old": {"type": "stdio", "command": "hand-edited-mcp"}}}
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
+.local/state/harnessy/records/ 0755
+.local/state/harnessy/records/claude-test.json 0644
+  | {"dir": "$HOME/.claude-test", "entries": [{"path": ".claude.json", "key": ["mcpServers", "old"], "hash": "sha256:59fae2dfa2db05ad7e62f8a9e33643c359f1411bebefe88bce66d6f80f036a32"}]}

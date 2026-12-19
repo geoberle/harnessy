@@ -1,0 +1,3 @@
+$ harnessy check
+error: mcp file $CONFIG/catalog/mcp.yaml: yaml: unmarshal errors:
+  line 1: cannot unmarshal !!seq into map[string]config.MCPServer

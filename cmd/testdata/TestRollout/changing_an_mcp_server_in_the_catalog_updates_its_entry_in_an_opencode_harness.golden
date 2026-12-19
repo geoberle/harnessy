@@ -1,0 +1,43 @@
+$ harnessy plan
+harness opencode-test: runtime opencode, dir $HOME/.opencode-test
+  update entry mcp.servers.github in config/opencode/opencode.json
+$ harnessy apply
+harness opencode-test: runtime opencode, dir $HOME/.opencode-test
+  update entry mcp.servers.github in config/opencode/opencode.json
+$ harnessy plan
+harness opencode-test: runtime opencode, dir $HOME/.opencode-test
+  no changes
+--- home
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
+.local/state/harnessy/records/ 0755
+.local/state/harnessy/records/opencode-test.json 0600
+  | {
+  |   "dir": "$HOME/.opencode-test",
+  |   "entries": [
+  |     {
+  |       "path": "config/opencode/opencode.json",
+  |       "key": [
+  |         "mcp",
+  |         "servers",
+  |         "github"
+  |       ],
+  |       "hash": "sha256:f9c1daac0e32c4869c7cab03bb13ba9977c9e58b03f1cdffd9295c8ac1278808"
+  |     }
+  |   ]
+  | }
+.opencode-test/ 0755
+.opencode-test/config/ 0755
+.opencode-test/config/opencode/ 0755
+.opencode-test/config/opencode/opencode.json 0644
+  | {
+  |   "mcp": {
+  |     "servers": {
+  |       "github": {
+  |         "type": "remote",
+  |         "url": "https://new.example.com/mcp"
+  |       }
+  |     }
+  |   }
+  | }

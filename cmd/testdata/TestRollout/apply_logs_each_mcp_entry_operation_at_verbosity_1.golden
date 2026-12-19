@@ -1,0 +1,42 @@
+$ harnessy apply -v 1
+harness claude-test: runtime claude, dir $HOME/.claude-test
+  create entry mcpServers.local in .claude.json
+  remove entry mcpServers.old in .claude.json
+"level"=1 "msg"="created entry" "harness"="claude-test" "path"="$HOME/.claude-test/.claude.json" "key"="mcpServers.local"
+"level"=1 "msg"="removed entry" "harness"="claude-test" "path"="$HOME/.claude-test/.claude.json" "key"="mcpServers.old"
+"level"=1 "msg"="wrote rollout record" "harness"="claude-test" "path"="$HOME/.local/state/harnessy/records/claude-test.json"
+--- home
+.claude-test/ 0755
+.claude-test/.claude.json 0644
+  | {
+  |   "mcpServers": {
+  |     "local": {
+  |       "args": [
+  |         "--verbose"
+  |       ],
+  |       "command": "local-mcp",
+  |       "env": {
+  |         "LOG_LEVEL": "debug"
+  |       },
+  |       "type": "stdio"
+  |     }
+  |   }
+  | }
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
+.local/state/harnessy/records/ 0755
+.local/state/harnessy/records/claude-test.json 0600
+  | {
+  |   "dir": "$HOME/.claude-test",
+  |   "entries": [
+  |     {
+  |       "path": ".claude.json",
+  |       "key": [
+  |         "mcpServers",
+  |         "local"
+  |       ],
+  |       "hash": "sha256:044b224b46fdcd995fc9c53b6e734f92f3a89fec6a25761a7eeca18bb0e4fc9b"
+  |     }
+  |   ]
+  | }

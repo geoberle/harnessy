@@ -1,0 +1,7 @@
+$ harnessy apply
+error: harness codex-test: $HOME/.codex-test/config.toml: entry mcp_servers.local exists and differs from the declared one
+--- home
+.codex-test/ 0755
+.codex-test/config.toml 0644
+  | [mcp_servers.local]
+  | command = "hand-made-mcp"

@@ -1,0 +1,10 @@
+$ harnessy apply
+error: harness opencode-test: $HOME/.opencode-test/config/opencode/opencode.json: invalid character '/' looking for beginning of object key string
+--- home
+.opencode-test/ 0755
+.opencode-test/config/ 0755
+.opencode-test/config/opencode/ 0755
+.opencode-test/config/opencode/opencode.json 0644
+  | {
+  |   // a comment
+  | }

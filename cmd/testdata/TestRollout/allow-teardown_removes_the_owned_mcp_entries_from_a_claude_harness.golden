@@ -1,0 +1,20 @@
+$ harnessy apply --allow-teardown
+harness claude-old: tear down, dir $HOME/.claude-old
+  remove entry mcpServers.old in .claude.json
+  delete rollout record
+--- home
+.claude-old/ 0755
+.claude-old/.claude.json 0644
+  | {
+  |   "mcpServers": {
+  |     "hand-made": {
+  |       "command": "hand-made-mcp",
+  |       "type": "stdio"
+  |     }
+  |   },
+  |   "userID": "abc"
+  | }
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
+.local/state/harnessy/records/ 0755

@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/geoberle/harnessy/internal/runtime"
@@ -18,6 +19,9 @@ type Record struct {
 	Dir   string         `json:"dir"`
 	Links []runtime.Link `json:"links,omitempty"`
 	Files []FileRecord   `json:"files,omitempty"`
+	// Entries are the owned entries in native files, sorted by path, then
+	// key.
+	Entries []EntryRecord `json:"entries,omitempty"`
 }
 
 // FileRecord is a file Harnessy generated, with the content hash it wrote.
@@ -25,6 +29,15 @@ type FileRecord struct {
 	// Path is relative to the harness dir.
 	Path string `json:"path"`
 	Hash string `json:"hash"`
+}
+
+// EntryRecord is an owned entry in a native file, with the content hash of
+// the value Harnessy wrote.
+type EntryRecord struct {
+	// Path is the native file, relative to the harness dir.
+	Path string   `json:"path"`
+	Key  []string `json:"key"`
+	Hash string   `json:"hash"`
 }
 
 // Marshal renders the record as it is stored.
@@ -68,6 +81,17 @@ func loadRecord(path string) (*Record, error) {
 		}
 		if !strings.HasPrefix(file.Hash, "sha256:") {
 			return nil, fmt.Errorf("file hash %q must be a sha256 hash", file.Hash)
+		}
+	}
+	for _, entry := range record.Entries {
+		if !filepath.IsLocal(entry.Path) {
+			return nil, fmt.Errorf("entry path %q must lie inside the harness dir", entry.Path)
+		}
+		if len(entry.Key) == 0 || slices.Contains(entry.Key, "") {
+			return nil, fmt.Errorf("entry key %q in %s must have no empty parts", entry.Key, entry.Path)
+		}
+		if !strings.HasPrefix(entry.Hash, "sha256:") {
+			return nil, fmt.Errorf("entry hash %q must be a sha256 hash", entry.Hash)
 		}
 	}
 	return &record, nil

@@ -1,0 +1,35 @@
+$ harnessy plan
+harness codex-test: runtime codex, dir $HOME/.codex-test
+  update entry mcp_servers.github in config.toml
+$ harnessy apply
+harness codex-test: runtime codex, dir $HOME/.codex-test
+  update entry mcp_servers.github in config.toml
+$ harnessy plan
+harness codex-test: runtime codex, dir $HOME/.codex-test
+  no changes
+--- home
+.codex-test/ 0755
+.codex-test/config.toml 0644
+  | model = 'gpt-5'
+  | 
+  | [mcp_servers]
+  | [mcp_servers.github]
+  | url = 'https://new.example.com/mcp'
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
+.local/state/harnessy/records/ 0755
+.local/state/harnessy/records/codex-test.json 0600
+  | {
+  |   "dir": "$HOME/.codex-test",
+  |   "entries": [
+  |     {
+  |       "path": "config.toml",
+  |       "key": [
+  |         "mcp_servers",
+  |         "github"
+  |       ],
+  |       "hash": "sha256:eb51ee54498ee19c095db5f45d4019e2a3d03ffe83a82aeb0c0f4b718f6f102c"
+  |     }
+  |   ]
+  | }

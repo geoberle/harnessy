@@ -418,6 +418,318 @@ func TestRollout(t *testing.T) {
 			commands: [][]string{{"apply"}},
 		},
 		{
+			name: "apply merges mcp servers into a claude harness and keeps unowned entries",
+			config: map[string]string{
+				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nmcp: [github, local]\n",
+				"catalog/mcp.yaml":           "github:\n  type: http\n  url: https://api.example.com/mcp\n  bearerTokenEnv: GITHUB_TOKEN\nlocal:\n  type: stdio\n  command: local-mcp\n  args: [--verbose]\n  env:\n    LOG_LEVEL: debug\n",
+			},
+			home: map[string]string{
+				".claude-test/.claude.json": `{"numStartups": 3, "mcpServers": {"hand-made": {"type": "stdio", "command": "hand-made-mcp"}}, "userID": "abc"}` + "\n",
+			},
+			commands: [][]string{{"plan"}, {"apply"}, {"plan"}},
+		},
+		{
+			name: "apply merges mcp servers into a codex harness and keeps unowned entries",
+			config: map[string]string{
+				"harnesses/codex-test.yaml": "runtime: codex\ndir: ~/.codex-test\nmcp: [github, local]\n",
+				"catalog/mcp.yaml":          "github:\n  type: http\n  url: https://api.example.com/mcp\n  bearerTokenEnv: GITHUB_TOKEN\nlocal:\n  type: stdio\n  command: local-mcp\n  args: [--verbose]\n  env:\n    LOG_LEVEL: debug\n",
+			},
+			home: map[string]string{
+				".codex-test/config.toml": "model = \"gpt-5\"\n\n# hand-made\n[mcp_servers.hand-made]\ncommand = \"hand-made-mcp\"\n",
+			},
+			commands: [][]string{{"plan"}, {"apply"}, {"plan"}},
+		},
+		{
+			name: "apply merges mcp servers into an opencode harness and keeps unowned entries",
+			config: map[string]string{
+				"harnesses/opencode-test.yaml": "runtime: opencode\ndir: ~/.opencode-test\nmcp: [github, local]\n",
+				"catalog/mcp.yaml":             "github:\n  type: http\n  url: https://api.example.com/mcp\n  bearerTokenEnv: GITHUB_TOKEN\nlocal:\n  type: stdio\n  command: local-mcp\n  args: [--verbose]\n  env:\n    LOG_LEVEL: debug\n",
+			},
+			home: map[string]string{
+				".opencode-test/config/opencode/opencode.json": `{"$schema": "https://opencode.ai/config.json", "mcp": {"servers": {"hand-made": {"type": "local", "command": ["hand-made-mcp"]}}}}` + "\n",
+			},
+			commands: [][]string{{"plan"}, {"apply"}, {"plan"}},
+		},
+		{
+			name: "apply rolls out the mcp servers of a bundle into a new native file",
+			config: map[string]string{
+				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nbundles: [base]\nmcp: [local]\n",
+				"catalog/bundles.yaml":       "base:\n  mcp: [github, local]\n",
+				"catalog/mcp.yaml":           "github:\n  type: http\n  url: https://api.example.com/mcp\n  bearerTokenEnv: GITHUB_TOKEN\nlocal:\n  type: stdio\n  command: local-mcp\n  args: [--verbose]\n  env:\n    LOG_LEVEL: debug\n",
+			},
+			commands: [][]string{{"apply"}},
+		},
+		{
+			name: "dropping an mcp reference removes its entry from a claude harness",
+			config: map[string]string{
+				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\n",
+				"catalog/mcp.yaml":           "old:\n  type: stdio\n  command: old-mcp\n",
+			},
+			home: map[string]string{
+				".claude-test/.claude.json":                      `{"mcpServers": {"old": {"type": "stdio", "command": "old-mcp"}}, "userID": "abc"}` + "\n",
+				".local/state/harnessy/records/claude-test.json": `{"dir": "$HOME/.claude-test", "entries": [{"path": ".claude.json", "key": ["mcpServers", "old"], "hash": "sha256:59fae2dfa2db05ad7e62f8a9e33643c359f1411bebefe88bce66d6f80f036a32"}]}` + "\n",
+			},
+			commands: [][]string{{"plan"}, {"apply"}, {"plan"}},
+		},
+		{
+			name: "dropping an mcp reference removes its entry from a codex harness",
+			config: map[string]string{
+				"harnesses/codex-test.yaml": "runtime: codex\ndir: ~/.codex-test\n",
+				"catalog/mcp.yaml":          "old:\n  type: stdio\n  command: old-mcp\n",
+			},
+			home: map[string]string{
+				".codex-test/config.toml":                       "model = \"gpt-5\"\n\n[mcp_servers.hand-made]\ncommand = \"hand-made-mcp\"\n\n[mcp_servers.old]\ncommand = \"old-mcp\"\n",
+				".local/state/harnessy/records/codex-test.json": `{"dir": "$HOME/.codex-test", "entries": [{"path": "config.toml", "key": ["mcp_servers", "old"], "hash": "sha256:775fb88679a5ab920bedbe3c61a9225a3d9c406fe35c3f16c0f5150b099a4f4c"}]}` + "\n",
+			},
+			commands: [][]string{{"plan"}, {"apply"}, {"plan"}},
+		},
+		{
+			name: "dropping an mcp reference removes its entry from an opencode harness",
+			config: map[string]string{
+				"harnesses/opencode-test.yaml": "runtime: opencode\ndir: ~/.opencode-test\n",
+				"catalog/mcp.yaml":             "old:\n  type: stdio\n  command: old-mcp\n",
+			},
+			home: map[string]string{
+				".opencode-test/config/opencode/opencode.json":     `{"mcp": {"servers": {"hand-made": {"type": "local", "command": ["hand-made-mcp"]}, "old": {"type": "local", "command": ["old-mcp"]}}}}` + "\n",
+				".local/state/harnessy/records/opencode-test.json": `{"dir": "$HOME/.opencode-test", "entries": [{"path": "config/opencode/opencode.json", "key": ["mcp", "servers", "old"], "hash": "sha256:6bbda5c5c30470a4c0c5331dd042eb3c13566dafa93f2b4583cd950b3f89b0f2"}]}` + "\n",
+			},
+			commands: [][]string{{"plan"}, {"apply"}, {"plan"}},
+		},
+		{
+			name: "dropped mcp entry that is already gone is dropped from the record",
+			config: map[string]string{
+				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\n",
+			},
+			home: map[string]string{
+				".claude-test/.claude.json":                      `{"userID": "abc"}` + "\n",
+				".local/state/harnessy/records/claude-test.json": `{"dir": "$HOME/.claude-test", "entries": [{"path": ".claude.json", "key": ["mcpServers", "old"], "hash": "sha256:59fae2dfa2db05ad7e62f8a9e33643c359f1411bebefe88bce66d6f80f036a32"}]}` + "\n",
+			},
+			commands: [][]string{{"plan"}, {"apply"}},
+		},
+		{
+			name: "changing an mcp server in the catalog updates its entry in a codex harness",
+			config: map[string]string{
+				"harnesses/codex-test.yaml": "runtime: codex\ndir: ~/.codex-test\nmcp: [github]\n",
+				"catalog/mcp.yaml":          "github:\n  type: http\n  url: https://new.example.com/mcp\n",
+			},
+			home: map[string]string{
+				".codex-test/config.toml":                       "model = \"gpt-5\"\n\n[mcp_servers.github]\nurl = \"https://old.example.com/mcp\"\n",
+				".local/state/harnessy/records/codex-test.json": `{"dir": "$HOME/.codex-test", "entries": [{"path": "config.toml", "key": ["mcp_servers", "github"], "hash": "sha256:542e7e1283f8ff85803259f76e2a34c5bcf852a909af65f2fdf84a535f6a6012"}]}` + "\n",
+			},
+			commands: [][]string{{"plan"}, {"apply"}, {"plan"}},
+		},
+		{
+			name: "owned mcp entry changed since the last rollout stops the rollout",
+			config: map[string]string{
+				"harnesses/codex-test.yaml": "runtime: codex\ndir: ~/.codex-test\nmcp: [github]\n",
+				"catalog/mcp.yaml":          "github:\n  type: http\n  url: https://new.example.com/mcp\n",
+			},
+			home: map[string]string{
+				".codex-test/config.toml":                       "[mcp_servers.github]\nurl = \"https://hand-edited.example.com/mcp\"\n",
+				".local/state/harnessy/records/codex-test.json": `{"dir": "$HOME/.codex-test", "entries": [{"path": "config.toml", "key": ["mcp_servers", "github"], "hash": "sha256:542e7e1283f8ff85803259f76e2a34c5bcf852a909af65f2fdf84a535f6a6012"}]}` + "\n",
+			},
+			commands: [][]string{{"apply"}},
+		},
+		{
+			name: "dropped mcp entry changed since the last rollout stops the rollout",
+			config: map[string]string{
+				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\n",
+			},
+			home: map[string]string{
+				".claude-test/.claude.json":                      `{"mcpServers": {"old": {"type": "stdio", "command": "hand-edited-mcp"}}}` + "\n",
+				".local/state/harnessy/records/claude-test.json": `{"dir": "$HOME/.claude-test", "entries": [{"path": ".claude.json", "key": ["mcpServers", "old"], "hash": "sha256:59fae2dfa2db05ad7e62f8a9e33643c359f1411bebefe88bce66d6f80f036a32"}]}` + "\n",
+			},
+			commands: [][]string{{"apply"}},
+		},
+		{
+			name: "unowned mcp entry that differs stops the rollout of an opencode harness",
+			config: map[string]string{
+				"harnesses/opencode-test.yaml": "runtime: opencode\ndir: ~/.opencode-test\nmcp: [local]\n",
+				"catalog/mcp.yaml":             "github:\n  type: http\n  url: https://api.example.com/mcp\n  bearerTokenEnv: GITHUB_TOKEN\nlocal:\n  type: stdio\n  command: local-mcp\n  args: [--verbose]\n  env:\n    LOG_LEVEL: debug\n",
+			},
+			home: map[string]string{
+				".opencode-test/config/opencode/opencode.json": `{"mcp": {"servers": {"local": {"type": "local", "command": ["hand-made-mcp"]}}}}` + "\n",
+			},
+			commands: [][]string{{"plan"}, {"apply"}},
+		},
+		{
+			name: "identical unowned mcp entry is adopted",
+			config: map[string]string{
+				"harnesses/codex-test.yaml": "runtime: codex\ndir: ~/.codex-test\nmcp: [old]\n",
+				"catalog/mcp.yaml":          "old:\n  type: stdio\n  command: old-mcp\n",
+			},
+			home: map[string]string{
+				".codex-test/config.toml": "# hand-made\n[mcp_servers.old]\ncommand = \"old-mcp\"\n",
+			},
+			commands: [][]string{{"plan"}, {"apply"}, {"plan"}},
+		},
+		{
+			name: "moving a harness dir removes the owned mcp entries from the old dir",
+			config: map[string]string{
+				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nmcp: [old]\n",
+				"catalog/mcp.yaml":           "old:\n  type: stdio\n  command: old-mcp\n",
+			},
+			home: map[string]string{
+				".claude-old/.claude.json":                       `{"mcpServers": {"old": {"type": "stdio", "command": "old-mcp"}}, "userID": "abc"}` + "\n",
+				".local/state/harnessy/records/claude-test.json": `{"dir": "$HOME/.claude-old", "entries": [{"path": ".claude.json", "key": ["mcpServers", "old"], "hash": "sha256:59fae2dfa2db05ad7e62f8a9e33643c359f1411bebefe88bce66d6f80f036a32"}]}` + "\n",
+			},
+			commands: [][]string{{"plan"}, {"apply"}, {"plan"}},
+		},
+		{
+			name:   "allow-teardown removes the owned mcp entries from a claude harness",
+			config: map[string]string{},
+			home: map[string]string{
+				".claude-old/.claude.json":                      `{"mcpServers": {"hand-made": {"type": "stdio", "command": "hand-made-mcp"}, "old": {"type": "stdio", "command": "old-mcp"}}, "userID": "abc"}` + "\n",
+				".local/state/harnessy/records/claude-old.json": `{"dir": "$HOME/.claude-old", "entries": [{"path": ".claude.json", "key": ["mcpServers", "old"], "hash": "sha256:59fae2dfa2db05ad7e62f8a9e33643c359f1411bebefe88bce66d6f80f036a32"}]}` + "\n",
+			},
+			commands: [][]string{{"apply", "--allow-teardown"}},
+		},
+		{
+			name:   "allow-teardown removes the owned mcp entries from a codex harness",
+			config: map[string]string{},
+			home: map[string]string{
+				".codex-old/config.toml":                       "model = \"gpt-5\"\n\n[mcp_servers.old]\ncommand = \"old-mcp\"\n",
+				".local/state/harnessy/records/codex-old.json": `{"dir": "$HOME/.codex-old", "entries": [{"path": "config.toml", "key": ["mcp_servers", "old"], "hash": "sha256:775fb88679a5ab920bedbe3c61a9225a3d9c406fe35c3f16c0f5150b099a4f4c"}]}` + "\n",
+			},
+			commands: [][]string{{"apply", "--allow-teardown"}},
+		},
+		{
+			name:   "allow-teardown removes the owned mcp entries from an opencode harness",
+			config: map[string]string{},
+			home: map[string]string{
+				".opencode-old/config/opencode/opencode.json":     `{"$schema": "https://opencode.ai/config.json", "mcp": {"servers": {"old": {"type": "local", "command": ["old-mcp"]}}}}` + "\n",
+				".local/state/harnessy/records/opencode-old.json": `{"dir": "$HOME/.opencode-old", "entries": [{"path": "config/opencode/opencode.json", "key": ["mcp", "servers", "old"], "hash": "sha256:6bbda5c5c30470a4c0c5331dd042eb3c13566dafa93f2b4583cd950b3f89b0f2"}]}` + "\n",
+			},
+			commands: [][]string{{"apply", "--allow-teardown"}},
+		},
+		{
+			name: "native file that is not valid json stops the rollout",
+			config: map[string]string{
+				"harnesses/opencode-test.yaml": "runtime: opencode\ndir: ~/.opencode-test\nmcp: [local]\n",
+				"catalog/mcp.yaml":             "github:\n  type: http\n  url: https://api.example.com/mcp\n  bearerTokenEnv: GITHUB_TOKEN\nlocal:\n  type: stdio\n  command: local-mcp\n  args: [--verbose]\n  env:\n    LOG_LEVEL: debug\n",
+			},
+			home: map[string]string{
+				".opencode-test/config/opencode/opencode.json": "{\n  // a comment\n}\n",
+			},
+			commands: [][]string{{"apply"}},
+		},
+		{
+			name: "mcp servers key that is not a map stops the rollout",
+			config: map[string]string{
+				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nmcp: [local]\n",
+				"catalog/mcp.yaml":           "github:\n  type: http\n  url: https://api.example.com/mcp\n  bearerTokenEnv: GITHUB_TOKEN\nlocal:\n  type: stdio\n  command: local-mcp\n  args: [--verbose]\n  env:\n    LOG_LEVEL: debug\n",
+			},
+			home: map[string]string{
+				".claude-test/.claude.json": `{"mcpServers": []}` + "\n",
+			},
+			commands: [][]string{{"apply"}},
+		},
+		{
+			name: "apply logs each mcp entry operation at verbosity 1",
+			config: map[string]string{
+				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nmcp: [local]\n",
+				"catalog/mcp.yaml":           "github:\n  type: http\n  url: https://api.example.com/mcp\n  bearerTokenEnv: GITHUB_TOKEN\nlocal:\n  type: stdio\n  command: local-mcp\n  args: [--verbose]\n  env:\n    LOG_LEVEL: debug\n",
+			},
+			home: map[string]string{
+				".claude-test/.claude.json":                      `{"mcpServers": {"old": {"type": "stdio", "command": "old-mcp"}}}` + "\n",
+				".local/state/harnessy/records/claude-test.json": `{"dir": "$HOME/.claude-test", "entries": [{"path": ".claude.json", "key": ["mcpServers", "old"], "hash": "sha256:59fae2dfa2db05ad7e62f8a9e33643c359f1411bebefe88bce66d6f80f036a32"}]}` + "\n",
+			},
+			commands: [][]string{{"apply", "-v", "1"}},
+		},
+		{
+			name: "changing an mcp server in the catalog updates its entry in a claude harness",
+			config: map[string]string{
+				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nmcp: [github]\n",
+				"catalog/mcp.yaml":           "github:\n  type: http\n  url: https://new.example.com/mcp\n",
+			},
+			home: map[string]string{
+				".claude-test/.claude.json":                      `{"mcpServers": {"github": {"type": "http", "url": "https://old.example.com/mcp"}}, "userID": "abc"}` + "\n",
+				".local/state/harnessy/records/claude-test.json": `{"dir": "$HOME/.claude-test", "entries": [{"path": ".claude.json", "key": ["mcpServers", "github"], "hash": "sha256:57e9aa4f4c720f1f6ec27d574bb077f885b0a16ea8d9499ad517c910d0a7ff28"}]}` + "\n",
+			},
+			commands: [][]string{{"plan"}, {"apply"}, {"plan"}},
+		},
+		{
+			name: "changing an mcp server in the catalog updates its entry in an opencode harness",
+			config: map[string]string{
+				"harnesses/opencode-test.yaml": "runtime: opencode\ndir: ~/.opencode-test\nmcp: [github]\n",
+				"catalog/mcp.yaml":             "github:\n  type: http\n  url: https://new.example.com/mcp\n",
+			},
+			home: map[string]string{
+				".opencode-test/config/opencode/opencode.json":     `{"mcp": {"servers": {"github": {"type": "remote", "url": "https://old.example.com/mcp"}}}}` + "\n",
+				".local/state/harnessy/records/opencode-test.json": `{"dir": "$HOME/.opencode-test", "entries": [{"path": "config/opencode/opencode.json", "key": ["mcp", "servers", "github"], "hash": "sha256:252ecb38c48365d7251eba9954dfb9fa44bff3bcb3685cccff5f257854024ad2"}]}` + "\n",
+			},
+			commands: [][]string{{"plan"}, {"apply"}, {"plan"}},
+		},
+		{
+			name: "unowned mcp entry that differs stops the rollout of a claude harness",
+			config: map[string]string{
+				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nmcp: [local]\n",
+				"catalog/mcp.yaml":           "github:\n  type: http\n  url: https://api.example.com/mcp\n  bearerTokenEnv: GITHUB_TOKEN\nlocal:\n  type: stdio\n  command: local-mcp\n  args: [--verbose]\n  env:\n    LOG_LEVEL: debug\n",
+			},
+			home: map[string]string{
+				".claude-test/.claude.json": `{"mcpServers": {"local": {"type": "stdio", "command": "hand-made-mcp"}}}` + "\n",
+			},
+			commands: [][]string{{"apply"}},
+		},
+		{
+			name: "unowned mcp entry that differs stops the rollout of a codex harness",
+			config: map[string]string{
+				"harnesses/codex-test.yaml": "runtime: codex\ndir: ~/.codex-test\nmcp: [local]\n",
+				"catalog/mcp.yaml":          "github:\n  type: http\n  url: https://api.example.com/mcp\n  bearerTokenEnv: GITHUB_TOKEN\nlocal:\n  type: stdio\n  command: local-mcp\n  args: [--verbose]\n  env:\n    LOG_LEVEL: debug\n",
+			},
+			home: map[string]string{
+				".codex-test/config.toml": "[mcp_servers.local]\ncommand = \"hand-made-mcp\"\n",
+			},
+			commands: [][]string{{"apply"}},
+		},
+		{
+			name: "owned mcp entry deleted by hand is created again",
+			config: map[string]string{
+				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nmcp: [old]\n",
+				"catalog/mcp.yaml":           "old:\n  type: stdio\n  command: old-mcp\n",
+			},
+			home: map[string]string{
+				".claude-test/.claude.json":                      `{"mcpServers": {}}` + "\n",
+				".local/state/harnessy/records/claude-test.json": `{"dir": "$HOME/.claude-test", "entries": [{"path": ".claude.json", "key": ["mcpServers", "old"], "hash": "sha256:59fae2dfa2db05ad7e62f8a9e33643c359f1411bebefe88bce66d6f80f036a32"}]}` + "\n",
+			},
+			commands: [][]string{{"plan"}, {"apply"}},
+		},
+		{
+			name: "renaming a harness file hands its mcp entries over to the new harness",
+			config: map[string]string{
+				"harnesses/claude-new.yaml": "runtime: claude\ndir: ~/.claude-test\nmcp: [old]\n",
+				"catalog/mcp.yaml":          "old:\n  type: stdio\n  command: old-mcp\n",
+			},
+			home: map[string]string{
+				".claude-test/.claude.json":                      `{"mcpServers": {"old": {"type": "stdio", "command": "old-mcp"}}}` + "\n",
+				".local/state/harnessy/records/claude-test.json": `{"dir": "$HOME/.claude-test", "entries": [{"path": ".claude.json", "key": ["mcpServers", "old"], "hash": "sha256:59fae2dfa2db05ad7e62f8a9e33643c359f1411bebefe88bce66d6f80f036a32"}]}` + "\n",
+			},
+			commands: [][]string{{"apply", "--allow-teardown"}},
+		},
+		{
+			name: "rewriting a native file keeps the numbers it does not own as written",
+			config: map[string]string{
+				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nmcp: [old]\n",
+				"catalog/mcp.yaml":           "old:\n  type: stdio\n  command: old-mcp\n",
+			},
+			home: map[string]string{
+				".claude-test/.claude.json": `{"numStartups": 3, "firstStartTime": 1797708121590, "big": 12345678901234567890, "ratio": 1.50, "html": "<a&b>"}` + "\n",
+			},
+			commands: [][]string{{"apply"}},
+		},
+		{
+			name: "symlinked native file stops the rollout",
+			config: map[string]string{
+				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nmcp: [old]\n",
+				"catalog/mcp.yaml":           "old:\n  type: stdio\n  command: old-mcp\n",
+			},
+			home: map[string]string{
+				".claude-test/.claude.json": "-> $HOME/elsewhere.json",
+				"elsewhere.json":            "{}\n",
+			},
+			commands: [][]string{{"apply"}},
+		},
+		{
 			name: "apply logs each operation at verbosity 1",
 			config: map[string]string{
 				"harnesses/claude-test.yaml":  "runtime: claude\ndir: ~/.claude-test\nskills: [foo]\n",
@@ -850,6 +1162,8 @@ func TestReapplyChangesNothing(t *testing.T) {
 	for _, tt := range []struct {
 		name   string
 		config map[string]string
+		// home holds files to create below the home dir first.
+		home map[string]string
 	}{
 		{
 			name: "skills",
@@ -897,6 +1211,36 @@ func TestReapplyChangesNothing(t *testing.T) {
 			},
 		},
 		{
+			name: "claude mcp servers",
+			config: map[string]string{
+				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nmcp: [github, local]\n",
+				"catalog/mcp.yaml":           "github:\n  type: http\n  url: https://api.example.com/mcp\n  bearerTokenEnv: GITHUB_TOKEN\nlocal:\n  type: stdio\n  command: local-mcp\n  args: [--verbose]\n  env:\n    LOG_LEVEL: debug\n",
+			},
+			home: map[string]string{
+				".claude-test/.claude.json": `{"mcpServers": {"hand-made": {"type": "stdio", "command": "hand-made-mcp"}}, "userID": "abc"}` + "\n",
+			},
+		},
+		{
+			name: "codex mcp servers",
+			config: map[string]string{
+				"harnesses/codex-test.yaml": "runtime: codex\ndir: ~/.codex-test\nmcp: [github, local]\n",
+				"catalog/mcp.yaml":          "github:\n  type: http\n  url: https://api.example.com/mcp\n  bearerTokenEnv: GITHUB_TOKEN\nlocal:\n  type: stdio\n  command: local-mcp\n  args: [--verbose]\n  env:\n    LOG_LEVEL: debug\n",
+			},
+			home: map[string]string{
+				".codex-test/config.toml": "model = \"gpt-5\"\n\n# hand-made\n[mcp_servers.hand-made]\ncommand = \"hand-made-mcp\"\n",
+			},
+		},
+		{
+			name: "opencode mcp servers",
+			config: map[string]string{
+				"harnesses/opencode-test.yaml": "runtime: opencode\ndir: ~/.opencode-test\nmcp: [github, local]\n",
+				"catalog/mcp.yaml":             "github:\n  type: http\n  url: https://api.example.com/mcp\n  bearerTokenEnv: GITHUB_TOKEN\nlocal:\n  type: stdio\n  command: local-mcp\n  args: [--verbose]\n  env:\n    LOG_LEVEL: debug\n",
+			},
+			home: map[string]string{
+				".opencode-test/config/opencode/opencode.json": `{"mcp": {"servers": {"hand-made": {"type": "local", "command": ["hand-made-mcp"]}}}}` + "\n",
+			},
+		},
+		{
 			name: "no skills",
 			config: map[string]string{
 				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\n",
@@ -905,6 +1249,7 @@ func TestReapplyChangesNothing(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			s := newSandbox(t, tt.config)
+			s.populate(tt.home)
 			s.run("apply")
 			before := s.snapshot(s.home)
 			// Give a rewrite a later mtime than the first apply's.

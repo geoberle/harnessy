@@ -1,0 +1,33 @@
+$ harnessy plan
+harness codex-test: runtime codex, dir $HOME/.codex-test
+  adopt entry mcp_servers.old in config.toml
+$ harnessy apply
+harness codex-test: runtime codex, dir $HOME/.codex-test
+  adopt entry mcp_servers.old in config.toml
+$ harnessy plan
+harness codex-test: runtime codex, dir $HOME/.codex-test
+  no changes
+--- home
+.codex-test/ 0755
+.codex-test/config.toml 0644
+  | # hand-made
+  | [mcp_servers.old]
+  | command = "old-mcp"
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
+.local/state/harnessy/records/ 0755
+.local/state/harnessy/records/codex-test.json 0600
+  | {
+  |   "dir": "$HOME/.codex-test",
+  |   "entries": [
+  |     {
+  |       "path": "config.toml",
+  |       "key": [
+  |         "mcp_servers",
+  |         "old"
+  |       ],
+  |       "hash": "sha256:775fb88679a5ab920bedbe3c61a9225a3d9c406fe35c3f16c0f5150b099a4f4c"
+  |     }
+  |   ]
+  | }

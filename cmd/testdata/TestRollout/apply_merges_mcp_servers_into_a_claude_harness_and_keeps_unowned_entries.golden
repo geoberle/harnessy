@@ -1,0 +1,67 @@
+$ harnessy plan
+harness claude-test: runtime claude, dir $HOME/.claude-test
+  create entry mcpServers.github in .claude.json
+  create entry mcpServers.local in .claude.json
+$ harnessy apply
+harness claude-test: runtime claude, dir $HOME/.claude-test
+  create entry mcpServers.github in .claude.json
+  create entry mcpServers.local in .claude.json
+$ harnessy plan
+harness claude-test: runtime claude, dir $HOME/.claude-test
+  no changes
+--- home
+.claude-test/ 0755
+.claude-test/.claude.json 0644
+  | {
+  |   "mcpServers": {
+  |     "github": {
+  |       "headers": {
+  |         "Authorization": "Bearer ${GITHUB_TOKEN}"
+  |       },
+  |       "type": "http",
+  |       "url": "https://api.example.com/mcp"
+  |     },
+  |     "hand-made": {
+  |       "command": "hand-made-mcp",
+  |       "type": "stdio"
+  |     },
+  |     "local": {
+  |       "args": [
+  |         "--verbose"
+  |       ],
+  |       "command": "local-mcp",
+  |       "env": {
+  |         "LOG_LEVEL": "debug"
+  |       },
+  |       "type": "stdio"
+  |     }
+  |   },
+  |   "numStartups": 3,
+  |   "userID": "abc"
+  | }
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
+.local/state/harnessy/records/ 0755
+.local/state/harnessy/records/claude-test.json 0600
+  | {
+  |   "dir": "$HOME/.claude-test",
+  |   "entries": [
+  |     {
+  |       "path": ".claude.json",
+  |       "key": [
+  |         "mcpServers",
+  |         "github"
+  |       ],
+  |       "hash": "sha256:487a0c1c0ff9373609beeee0bb220332b72e75a2ee9c0ce0e14235444c2644f6"
+  |     },
+  |     {
+  |       "path": ".claude.json",
+  |       "key": [
+  |         "mcpServers",
+  |         "local"
+  |       ],
+  |       "hash": "sha256:044b224b46fdcd995fc9c53b6e734f92f3a89fec6a25761a7eeca18bb0e4fc9b"
+  |     }
+  |   ]
+  | }

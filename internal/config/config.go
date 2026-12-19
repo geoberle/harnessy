@@ -48,6 +48,8 @@ type Catalog struct {
 	Bundles map[string]Bundle
 	// Sources provide the source skills.
 	Sources []source.Source
+	// MCP maps an MCP server name to its declaration.
+	MCP map[string]MCPServer
 }
 
 // Bundle is a named group of catalog resources that a harness references
@@ -55,6 +57,7 @@ type Catalog struct {
 type Bundle struct {
 	Skills []string
 	Agents []string
+	MCP    []string
 }
 
 // Agent is a Claude-format agent file: YAML frontmatter, then the body.
@@ -74,9 +77,7 @@ type Agent struct {
 type bundleEntry struct {
 	Skills []string `yaml:"skills"`
 	Agents []string `yaml:"agents"`
-	// MCP is parsed so that a bundle naming it fails with a clear message
-	// until that kind exists.
-	MCP []string `yaml:"mcp"`
+	MCP    []string `yaml:"mcp"`
 	// Bundles is parsed only to reject nesting with a clear message.
 	Bundles []string `yaml:"bundles"`
 }
@@ -93,6 +94,8 @@ type Harness struct {
 	Skills []string
 	// Agents is the effective agent set, built like Skills.
 	Agents []string
+	// MCP is the effective MCP server set, built like Skills.
+	MCP []string
 }
 
 type harnessFile struct {
@@ -101,6 +104,7 @@ type harnessFile struct {
 	Bundles []string `yaml:"bundles"`
 	Skills  []string `yaml:"skills"`
 	Agents  []string `yaml:"agents"`
+	MCP     []string `yaml:"mcp"`
 }
 
 // ResolveDir picks the config dir: the flag, then $HARNESSY_CONFIG, then
@@ -152,12 +156,17 @@ func Load(dir, home string, store source.Store) (Config, error) {
 		return Config{}, err
 	}
 	sort.Strings(files)
+	mcpFile := filepath.Join(dir, "catalog", "mcp.yaml")
+	mcp, err := loadMCP(mcpFile)
+	if err != nil {
+		return Config{}, fmt.Errorf("mcp file %s: %w", mcpFile, err)
+	}
 	bundlesFile := filepath.Join(dir, "catalog", "bundles.yaml")
-	bundles, err := loadBundles(bundlesFile, skills, agents)
+	bundles, err := loadBundles(bundlesFile, skills, agents, mcp)
 	if err != nil {
 		return Config{}, fmt.Errorf("bundles file %s: %w", bundlesFile, err)
 	}
-	cfg := Config{Catalog: Catalog{Skills: skills, Agents: agents, Bundles: bundles, Sources: sources}}
+	cfg := Config{Catalog: Catalog{Skills: skills, Agents: agents, Bundles: bundles, Sources: sources, MCP: mcp}}
 	dirs := map[string]string{}
 	for _, file := range files {
 		harness, err := loadHarness(file, dir, home, cfg.Catalog)
@@ -190,7 +199,7 @@ func loadSkills(dir string) (map[string]string, error) {
 	return skills, nil
 }
 
-func loadBundles(file string, skills map[string]string, agents map[string]Agent) (map[string]Bundle, error) {
+func loadBundles(file string, skills map[string]string, agents map[string]Agent, mcp map[string]MCPServer) (map[string]Bundle, error) {
 	data, err := os.ReadFile(file)
 	if errors.Is(err, fs.ErrNotExist) {
 		return map[string]Bundle{}, nil
@@ -216,16 +225,16 @@ func loadBundles(file string, skills map[string]string, agents map[string]Agent)
 		if len(bundle.Bundles) > 0 {
 			return nil, fmt.Errorf("bundle %q: bundles: a bundle must not reference another bundle", name)
 		}
-		if len(bundle.MCP) > 0 {
-			return nil, fmt.Errorf("bundle %q: mcp: not supported yet", name)
-		}
 		if err := checkReferences("skill", bundle.Skills, skills); err != nil {
 			return nil, fmt.Errorf("bundle %q: skills: %w", name, err)
 		}
 		if err := checkReferences("agent", bundle.Agents, agents); err != nil {
 			return nil, fmt.Errorf("bundle %q: agents: %w", name, err)
 		}
-		bundles[name] = Bundle{Skills: bundle.Skills, Agents: bundle.Agents}
+		if err := checkReferences("mcp server", bundle.MCP, mcp); err != nil {
+			return nil, fmt.Errorf("bundle %q: mcp: %w", name, err)
+		}
+		bundles[name] = Bundle{Skills: bundle.Skills, Agents: bundle.Agents, MCP: bundle.MCP}
 	}
 	return bundles, nil
 }
@@ -397,11 +406,16 @@ func loadHarness(file, configDir, home string, catalog Catalog) (Harness, error)
 	if err := checkReferences("agent", raw.Agents, catalog.Agents); err != nil {
 		return Harness{}, fmt.Errorf("agents: %w", err)
 	}
+	if err := checkReferences("mcp server", raw.MCP, catalog.MCP); err != nil {
+		return Harness{}, fmt.Errorf("mcp: %w", err)
+	}
 	skills := [][]string{raw.Skills}
 	agents := [][]string{raw.Agents}
+	mcp := [][]string{raw.MCP}
 	for _, bundle := range raw.Bundles {
 		skills = append(skills, catalog.Bundles[bundle].Skills)
 		agents = append(agents, catalog.Bundles[bundle].Agents)
+		mcp = append(mcp, catalog.Bundles[bundle].MCP)
 	}
 	return Harness{
 		Name:    name,
@@ -409,6 +423,7 @@ func loadHarness(file, configDir, home string, catalog Catalog) (Harness, error)
 		Dir:     dir,
 		Skills:  union(skills...),
 		Agents:  union(agents...),
+		MCP:     union(mcp...),
 	}, nil
 }
 

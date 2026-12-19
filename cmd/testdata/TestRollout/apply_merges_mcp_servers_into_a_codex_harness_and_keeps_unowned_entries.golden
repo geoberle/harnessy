@@ -1,0 +1,56 @@
+$ harnessy plan
+harness codex-test: runtime codex, dir $HOME/.codex-test
+  create entry mcp_servers.github in config.toml
+  create entry mcp_servers.local in config.toml
+$ harnessy apply
+harness codex-test: runtime codex, dir $HOME/.codex-test
+  create entry mcp_servers.github in config.toml
+  create entry mcp_servers.local in config.toml
+$ harnessy plan
+harness codex-test: runtime codex, dir $HOME/.codex-test
+  no changes
+--- home
+.codex-test/ 0755
+.codex-test/config.toml 0644
+  | model = 'gpt-5'
+  | 
+  | [mcp_servers]
+  | [mcp_servers.github]
+  | bearer_token_env_var = 'GITHUB_TOKEN'
+  | url = 'https://api.example.com/mcp'
+  | 
+  | [mcp_servers.hand-made]
+  | command = 'hand-made-mcp'
+  | 
+  | [mcp_servers.local]
+  | args = ['--verbose']
+  | command = 'local-mcp'
+  | 
+  | [mcp_servers.local.env]
+  | LOG_LEVEL = 'debug'
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
+.local/state/harnessy/records/ 0755
+.local/state/harnessy/records/codex-test.json 0600
+  | {
+  |   "dir": "$HOME/.codex-test",
+  |   "entries": [
+  |     {
+  |       "path": "config.toml",
+  |       "key": [
+  |         "mcp_servers",
+  |         "github"
+  |       ],
+  |       "hash": "sha256:468fbe43742fa94c6cdbfa53db7ee7ee002a7ff65f266bd96d103e83fe62659c"
+  |     },
+  |     {
+  |       "path": "config.toml",
+  |       "key": [
+  |         "mcp_servers",
+  |         "local"
+  |       ],
+  |       "hash": "sha256:9f746bd17e75656992557e136dfcb4ce12728a55e31aad799ddbf1eba8369c1a"
+  |     }
+  |   ]
+  | }
