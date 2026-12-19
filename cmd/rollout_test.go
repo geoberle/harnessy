@@ -1696,6 +1696,40 @@ func TestRollout(t *testing.T) {
 			commands: [][]string{{"apply"}},
 		},
 		{
+			name: "t3 ids adopt existing providers",
+			config: map[string]string{
+				"harnesses/claude-personal.yaml": "runtime: claude\ndir: ~/.claude-personal\nt3:\n  id: claudeAgent_claude_personal\n  displayName: Claude-Personal\n  favorites: [opus]\n  hiddenModels: [haiku]\n  customModels: [custom]\n",
+				"harnesses/enmass.yaml":          "runtime: claude\ndir: ~/.enmass\nt3: {id: claudeAgent_enmass}\n",
+				"harnesses/codex.yaml":           "runtime: codex\ndir: ~/.codex\nt3: {}\n",
+			},
+			home: map[string]string{
+				".t3/userdata/settings.json": `{"providerInstances":{"claudeAgent_claude_personal":{"driver":"claudeAgent","displayName":"Claude-Personal","config":{"homePath":"~/.claude-personal","customModels":["custom"]}},"claudeAgent_enmass":{"driver":"claudeAgent","config":{"homePath":"~/.enmass"}},"codex":{"driver":"codex","config":{"homePath":"$HOME/.codex"}},"other":{"enabled":false}},"favorites":[{"provider":"claudeAgent_claude_personal","model":"opus"}],"providerModelPreferences":{"claudeAgent_claude_personal":{"hiddenModels":["haiku"]}},"worktreesDirectory":"~/worktrees"}` + "\n",
+			},
+			hashed:   []string{"$HOME/.codex"},
+			commands: [][]string{{"plan"}, {"apply"}, {"plan"}, {"apply"}},
+		},
+		{
+			name: "switching t3 id leaves old provider intact",
+			config: map[string]string{
+				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nt3: {id: existing}\n",
+			},
+			home: map[string]string{
+				".t3/userdata/settings.json":                     `{"favorites":[{"provider":"claude-test","model":"claude-opus-4-6"}],"providerInstances":{"claude-test":{"driver":"claudeAgent"},"existing":{"driver":"claudeAgent","config":{"homePath":"~/.claude-test"}}}}` + "\n",
+				".local/state/harnessy/records/claude-test.json": `{"dir":"$HOME/.claude-test","t3Entries":[{"path":"settings.json","key":["favorites"],"match":{"model":"claude-opus-4-6","provider":"claude-test"},"hash":"sha256:5c3ab3bbb7392de8fe659461887f708e077517d08d03c28534204e1e055fec3c"},{"path":"settings.json","key":["providerInstances","claude-test","driver"],"hash":"sha256:old"}]}` + "\n",
+			},
+			commands: [][]string{{"plan"}, {"apply"}, {"plan"}},
+		},
+		{
+			name: "t3 id with different home conflicts",
+			config: map[string]string{
+				"harnesses/enmass.yaml": "runtime: claude\ndir: ~/.enmass\nt3: {id: claudeAgent_enmass}\n",
+			},
+			home: map[string]string{
+				".t3/userdata/settings.json": `{"providerInstances":{"claudeAgent_enmass":{"driver":"claudeAgent","config":{"homePath":"~/.other"}}}}` + "\n",
+			},
+			commands: [][]string{{"plan"}, {"apply"}},
+		},
+		{
 			name: "apply registers a claude harness in t3 with its dir as home path and keeps unrelated t3 settings",
 			config: map[string]string{
 				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nsettings:\n  env:\n    LOG_LEVEL: debug\nt3:\n  displayName: Claude test\n  favorites: [claude-opus-4-6]\n  customModels: [claude-custom]\n  hiddenModels: [claude-haiku-4-5]\n",
@@ -1717,7 +1751,7 @@ func TestRollout(t *testing.T) {
 		{
 			name: "apply registers an opencode harness in t3 with isolated xdg dirs and the claude code switch off",
 			config: map[string]string{
-				"harnesses/opencode-test.yaml": "runtime: opencode\ndir: ~/.opencode-test\nt3: {}\n",
+				"harnesses/open.yaml": "runtime: opencode\ndir: ~/.opencode-test\nt3: {id: opencode-test}\n",
 			},
 			home: map[string]string{
 				".t3/userdata/settings.json": `{"providerInstances":{"opencode-test":{"environment":[{"name":"API_TOKEN","value":"","sensitive":true,"valueRedacted":true}]}}}` + "\n",

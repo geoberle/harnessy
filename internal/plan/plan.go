@@ -379,16 +379,24 @@ func makeHarness(harness config.Harness, catalog config.Catalog, configDir, stat
 	return planned, nil
 }
 
-// planT3 leaves the instance in place when the harness drops its t3 block.
+// planT3 leaves the previous instance in place when the harness drops
+// its t3 block or switches provider ids.
 func planT3(planned *Harness, desired runtime.State, record *Record) error {
-	if planned.T3 == nil {
-		for _, entry := range record.T3Entries {
-			planned.T3EntryOps = append(planned.T3EntryOps, EntryOp{Kind: Forget, Entry: entry})
+	var owned []EntryRecord
+	for _, entry := range record.T3Entries {
+		id := entry.Match["provider"]
+		if len(entry.Key) > 1 {
+			id = entry.Key[1]
 		}
-		return nil
+		if planned.T3 == nil || id != *planned.T3.ID {
+			planned.T3EntryOps = append(planned.T3EntryOps, EntryOp{Kind: Forget, Entry: entry})
+			continue
+		}
+		owned = append(owned, entry)
 	}
-	var err error
-	planned.T3EntryOps, planned.Record.T3Entries, err = planEntries(planned.T3Dir, desired.T3Entries, record.T3Entries, false, planned.T3Dir)
+	ops, entries, err := planEntries(planned.T3Dir, desired.T3Entries, owned, false, planned.T3Dir)
+	planned.T3EntryOps = append(planned.T3EntryOps, ops...)
+	planned.Record.T3Entries = entries
 	return err
 }
 
@@ -634,6 +642,10 @@ func planEntries(dir string, desired []runtime.Entry, record []EntryRecord, move
 				ops = append(ops, EntryOp{Kind: Forget, Entry: owned[i], Null: true})
 			}
 			continue
+		}
+		// Preserve T3's spelling and recheck its exact hash at apply time.
+		if len(entry.ShortHomePath) > 0 && value == entry.ShortHomePath {
+			entry.Value = value
 		}
 		if want.Hash, err = native.Hash(entry.Value); err != nil {
 			return nil, nil, err

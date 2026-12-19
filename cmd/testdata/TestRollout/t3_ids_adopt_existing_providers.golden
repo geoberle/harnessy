@@ -1,0 +1,177 @@
+$ harnessy plan
+harness claude-personal: runtime claude, dir $HOME/.claude-personal
+  create dir
+  adopt t3 entry favorites[model=opus,provider=claudeAgent_claude_personal] in $HOME/.t3/userdata/settings.json
+  adopt t3 entry providerInstances.claudeAgent_claude_personal.config.customModels in $HOME/.t3/userdata/settings.json
+  adopt t3 entry providerInstances.claudeAgent_claude_personal.config.homePath in $HOME/.t3/userdata/settings.json
+  adopt t3 entry providerInstances.claudeAgent_claude_personal.displayName in $HOME/.t3/userdata/settings.json
+  adopt t3 entry providerInstances.claudeAgent_claude_personal.driver in $HOME/.t3/userdata/settings.json
+  adopt t3 entry providerModelPreferences.claudeAgent_claude_personal.hiddenModels in $HOME/.t3/userdata/settings.json
+harness codex: runtime codex, dir $HOME/.codex
+  create dir
+  adopt t3 entry providerInstances.codex.config.homePath in $HOME/.t3/userdata/settings.json
+  adopt t3 entry providerInstances.codex.driver in $HOME/.t3/userdata/settings.json
+harness enmass: runtime claude, dir $HOME/.enmass
+  create dir
+  adopt t3 entry providerInstances.claudeAgent_enmass.config.homePath in $HOME/.t3/userdata/settings.json
+  adopt t3 entry providerInstances.claudeAgent_enmass.driver in $HOME/.t3/userdata/settings.json
+$ harnessy apply
+harness claude-personal: runtime claude, dir $HOME/.claude-personal
+  create dir
+  adopt t3 entry favorites[model=opus,provider=claudeAgent_claude_personal] in $HOME/.t3/userdata/settings.json
+  adopt t3 entry providerInstances.claudeAgent_claude_personal.config.customModels in $HOME/.t3/userdata/settings.json
+  adopt t3 entry providerInstances.claudeAgent_claude_personal.config.homePath in $HOME/.t3/userdata/settings.json
+  adopt t3 entry providerInstances.claudeAgent_claude_personal.displayName in $HOME/.t3/userdata/settings.json
+  adopt t3 entry providerInstances.claudeAgent_claude_personal.driver in $HOME/.t3/userdata/settings.json
+  adopt t3 entry providerModelPreferences.claudeAgent_claude_personal.hiddenModels in $HOME/.t3/userdata/settings.json
+harness codex: runtime codex, dir $HOME/.codex
+  create dir
+  adopt t3 entry providerInstances.codex.config.homePath in $HOME/.t3/userdata/settings.json
+  adopt t3 entry providerInstances.codex.driver in $HOME/.t3/userdata/settings.json
+harness enmass: runtime claude, dir $HOME/.enmass
+  create dir
+  adopt t3 entry providerInstances.claudeAgent_enmass.config.homePath in $HOME/.t3/userdata/settings.json
+  adopt t3 entry providerInstances.claudeAgent_enmass.driver in $HOME/.t3/userdata/settings.json
+$ harnessy plan
+harness claude-personal: runtime claude, dir $HOME/.claude-personal
+  no changes
+harness codex: runtime codex, dir $HOME/.codex
+  no changes
+harness enmass: runtime claude, dir $HOME/.enmass
+  no changes
+$ harnessy apply
+harness claude-personal: runtime claude, dir $HOME/.claude-personal
+  no changes
+harness codex: runtime codex, dir $HOME/.codex
+  no changes
+harness enmass: runtime claude, dir $HOME/.enmass
+  no changes
+--- home
+.claude-personal/ 0755
+.codex/ 0755
+.enmass/ 0755
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
+.local/state/harnessy/records/ 0755
+.local/state/harnessy/records/claude-personal.json 0600
+  | {
+  |   "configDir": "$CONFIG",
+  |   "dir": "$HOME/.claude-personal",
+  |   "t3Entries": [
+  |     {
+  |       "path": "settings.json",
+  |       "key": [
+  |         "favorites"
+  |       ],
+  |       "match": {
+  |         "model": "opus",
+  |         "provider": "claudeAgent_claude_personal"
+  |       },
+  |       "hash": "sha256:11e98c88e0d209054f16c42f1e0c57ebf320566f223a7fc4d4d634e86fe5170a"
+  |     },
+  |     {
+  |       "path": "settings.json",
+  |       "key": [
+  |         "providerInstances",
+  |         "claudeAgent_claude_personal",
+  |         "config",
+  |         "customModels"
+  |       ],
+  |       "hash": "sha256:6035ee40bfd95b0a0181d40d79751858b7582dc5b79a0f2c9aa747caaecbc9fe"
+  |     },
+  |     {
+  |       "path": "settings.json",
+  |       "key": [
+  |         "providerInstances",
+  |         "claudeAgent_claude_personal",
+  |         "config",
+  |         "homePath"
+  |       ],
+  |       "hash": "sha256:3b230fa98e29e2186573336d7ab9702e7ef185a0d9a64d3200bf46a4be57e86f"
+  |     },
+  |     {
+  |       "path": "settings.json",
+  |       "key": [
+  |         "providerInstances",
+  |         "claudeAgent_claude_personal",
+  |         "displayName"
+  |       ],
+  |       "hash": "sha256:a754bf1f1b4934427455c082214a62303633947a96a5b821faffffbf499233c4"
+  |     },
+  |     {
+  |       "path": "settings.json",
+  |       "key": [
+  |         "providerInstances",
+  |         "claudeAgent_claude_personal",
+  |         "driver"
+  |       ],
+  |       "hash": "sha256:88bc07c6de1b48f0e391665e2df848004808321b1887b25a3ec4d4c6150a11cf"
+  |     },
+  |     {
+  |       "path": "settings.json",
+  |       "key": [
+  |         "providerModelPreferences",
+  |         "claudeAgent_claude_personal",
+  |         "hiddenModels"
+  |       ],
+  |       "hash": "sha256:08e2fdb2d698a4b9e0df22652bf52b6f1dea665b46ed3f518c171ab3d2f97907"
+  |     }
+  |   ]
+  | }
+.local/state/harnessy/records/codex.json 0600
+  | {
+  |   "configDir": "$CONFIG",
+  |   "dir": "$HOME/.codex",
+  |   "t3Entries": [
+  |     {
+  |       "path": "settings.json",
+  |       "key": [
+  |         "providerInstances",
+  |         "codex",
+  |         "config",
+  |         "homePath"
+  |       ],
+  |       "hash": "hash("$HOME/.codex")"
+  |     },
+  |     {
+  |       "path": "settings.json",
+  |       "key": [
+  |         "providerInstances",
+  |         "codex",
+  |         "driver"
+  |       ],
+  |       "hash": "sha256:08f6b585592467d20717e8abd8dd02b9fb430ba65eb4b745c373ce3001ef5dae"
+  |     }
+  |   ]
+  | }
+.local/state/harnessy/records/enmass.json 0600
+  | {
+  |   "configDir": "$CONFIG",
+  |   "dir": "$HOME/.enmass",
+  |   "t3Entries": [
+  |     {
+  |       "path": "settings.json",
+  |       "key": [
+  |         "providerInstances",
+  |         "claudeAgent_enmass",
+  |         "config",
+  |         "homePath"
+  |       ],
+  |       "hash": "sha256:43feeb4a22887b798fdc255f343a4dacea1c3943501aa0798c1afef4e6ec9d99"
+  |     },
+  |     {
+  |       "path": "settings.json",
+  |       "key": [
+  |         "providerInstances",
+  |         "claudeAgent_enmass",
+  |         "driver"
+  |       ],
+  |       "hash": "sha256:88bc07c6de1b48f0e391665e2df848004808321b1887b25a3ec4d4c6150a11cf"
+  |     }
+  |   ]
+  | }
+.t3/ 0755
+.t3/userdata/ 0755
+.t3/userdata/settings.json 0644
+  | {"providerInstances":{"claudeAgent_claude_personal":{"driver":"claudeAgent","displayName":"Claude-Personal","config":{"homePath":"~/.claude-personal","customModels":["custom"]}},"claudeAgent_enmass":{"driver":"claudeAgent","config":{"homePath":"~/.enmass"}},"codex":{"driver":"codex","config":{"homePath":"$HOME/.codex"}},"other":{"enabled":false}},"favorites":[{"provider":"claudeAgent_claude_personal","model":"opus"}],"providerModelPreferences":{"claudeAgent_claude_personal":{"hiddenModels":["haiku"]}},"worktreesDirectory":"~/worktrees"}

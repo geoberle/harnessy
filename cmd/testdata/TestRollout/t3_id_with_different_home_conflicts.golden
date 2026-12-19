@@ -1,0 +1,9 @@
+$ harnessy plan
+error: harness enmass: $HOME/.t3/userdata/settings.json: entry providerInstances.claudeAgent_enmass.config.homePath exists and differs from the declared one
+$ harnessy apply
+error: harness enmass: $HOME/.t3/userdata/settings.json: entry providerInstances.claudeAgent_enmass.config.homePath exists and differs from the declared one
+--- home
+.t3/ 0755
+.t3/userdata/ 0755
+.t3/userdata/settings.json 0644
+  | {"providerInstances":{"claudeAgent_enmass":{"driver":"claudeAgent","config":{"homePath":"~/.other"}}}}

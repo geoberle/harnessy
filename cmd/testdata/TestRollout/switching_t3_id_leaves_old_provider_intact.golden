@@ -1,0 +1,53 @@
+$ harnessy plan
+harness claude-test: runtime claude, dir $HOME/.claude-test
+  create dir
+  forget t3 entry favorites[model=claude-opus-4-6,provider=claude-test] in $HOME/.t3/userdata/settings.json
+  forget t3 entry providerInstances.claude-test.driver in $HOME/.t3/userdata/settings.json
+  adopt t3 entry providerInstances.existing.config.homePath in $HOME/.t3/userdata/settings.json
+  adopt t3 entry providerInstances.existing.driver in $HOME/.t3/userdata/settings.json
+$ harnessy apply
+harness claude-test: runtime claude, dir $HOME/.claude-test
+  create dir
+  forget t3 entry favorites[model=claude-opus-4-6,provider=claude-test] in $HOME/.t3/userdata/settings.json
+  forget t3 entry providerInstances.claude-test.driver in $HOME/.t3/userdata/settings.json
+  adopt t3 entry providerInstances.existing.config.homePath in $HOME/.t3/userdata/settings.json
+  adopt t3 entry providerInstances.existing.driver in $HOME/.t3/userdata/settings.json
+$ harnessy plan
+harness claude-test: runtime claude, dir $HOME/.claude-test
+  no changes
+--- home
+.claude-test/ 0755
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
+.local/state/harnessy/records/ 0755
+.local/state/harnessy/records/claude-test.json 0600
+  | {
+  |   "configDir": "$CONFIG",
+  |   "dir": "$HOME/.claude-test",
+  |   "t3Entries": [
+  |     {
+  |       "path": "settings.json",
+  |       "key": [
+  |         "providerInstances",
+  |         "existing",
+  |         "config",
+  |         "homePath"
+  |       ],
+  |       "hash": "sha256:ccfb99add0be1ead8a46fe179217fdbffd2efd41667e1a61c1ae6fc2dd6e6efd"
+  |     },
+  |     {
+  |       "path": "settings.json",
+  |       "key": [
+  |         "providerInstances",
+  |         "existing",
+  |         "driver"
+  |       ],
+  |       "hash": "sha256:88bc07c6de1b48f0e391665e2df848004808321b1887b25a3ec4d4c6150a11cf"
+  |     }
+  |   ]
+  | }
+.t3/ 0755
+.t3/userdata/ 0755
+.t3/userdata/settings.json 0644
+  | {"favorites":[{"provider":"claude-test","model":"claude-opus-4-6"}],"providerInstances":{"claude-test":{"driver":"claudeAgent"},"existing":{"driver":"claudeAgent","config":{"homePath":"~/.claude-test"}}}}

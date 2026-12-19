@@ -1,0 +1,2 @@
+$ harnessy check
+error: harness file $CONFIG/harnesses/b.yaml: t3: provider instance id "shared" already used by harness a

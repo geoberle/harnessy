@@ -655,6 +655,38 @@ func TestCheck(t *testing.T) {
 			},
 		},
 		{
+			name: "explicit t3 id replaces invalid default",
+			config: map[string]string{
+				"harnesses/1claude.yaml": "runtime: claude\ndir: ~/.1claude\nt3: {id: claudeAgent_enmass}\n",
+			},
+		},
+		{
+			name: "invalid t3 id",
+			config: map[string]string{
+				"harnesses/a.yaml": "runtime: claude\ndir: ~/.a\nt3: {id: bad.id}\n",
+			},
+		},
+		{
+			name: "empty t3 id",
+			config: map[string]string{
+				"harnesses/a.yaml": "runtime: claude\ndir: ~/.a\nt3: {id: ''}\n",
+			},
+		},
+		{
+			name: "duplicate explicit t3 ids",
+			config: map[string]string{
+				"harnesses/a.yaml": "runtime: claude\ndir: ~/.a\nt3: {id: shared}\n",
+				"harnesses/b.yaml": "runtime: claude\ndir: ~/.b\nt3: {id: shared}\n",
+			},
+		},
+		{
+			name: "explicit t3 id collides with default",
+			config: map[string]string{
+				"harnesses/a.yaml":     "runtime: claude\ndir: ~/.a\nt3: {id: codex}\n",
+				"harnesses/codex.yaml": "runtime: codex\ndir: ~/.codex\nt3: {}\n",
+			},
+		},
+		{
 			name: "duplicate t3 favorite is rejected",
 			config: map[string]string{
 				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nt3:\n  favorites: [claude-opus-4-6, claude-opus-4-6]\n",
