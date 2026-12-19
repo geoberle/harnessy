@@ -2,6 +2,6 @@
 
 package config
 
-func caseInsensitive(dir string) bool {
-	return probeDir(dir)
+func shouldFoldCase(dir string) bool {
+	return probeFoldCase(dir)
 }

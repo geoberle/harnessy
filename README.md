@@ -55,7 +55,7 @@ t3:
 
 A harness gets the union of its bundles' members and its own `skills`, `agents` and `mcp`.
 
-A harness dir can be under home, but can't be home or contain it. It can't equal, contain or sit inside another harness dir, the config dir, the state dir (`~/.local/state/harnessy`) or the cache dir (`~/.cache/harnessy`). Harnessy checks symlink aliases and respects the filesystem's case sensitivity. Only `apply` creates missing harness dirs. A runtime dir that no harness file names, such as `~/.claude`, is never touched.
+A harness dir can be under home, but can't be home or contain it. It can't equal, contain or sit inside another harness dir, the config dir, the state dir (`~/.local/state/harnessy`) or the cache dir (`~/.cache/harnessy`). Harnessy checks symlink aliases and respects the filesystem's case sensitivity. If it can't determine case sensitivity without writing, it treats missing names that differ only in case as aliases. Only `apply` creates missing harness dirs. A runtime dir that no harness file names, such as `~/.claude`, is never touched.
 
 - `settings`, `instructions`, `apiKeyFile`: [docs/settings.md](docs/settings.md)
 - `mcp`: [docs/mcp.md](docs/mcp.md)

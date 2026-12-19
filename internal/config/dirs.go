@@ -91,7 +91,7 @@ func (d *directory) resolve() error {
 		info, err := os.Lstat(next)
 		if os.IsNotExist(err) {
 			d.missing = strings.Split(filepath.Join(part, path), root)
-			d.fold = caseInsensitive(dir)
+			d.fold = shouldFoldCase(dir)
 			return nil
 		}
 		if err != nil {

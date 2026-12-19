@@ -6,7 +6,7 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-func caseInsensitive(dir string) bool {
+func shouldFoldCase(dir string) bool {
 	var fs unix.Statfs_t
 	if unix.Statfs(dir, &fs) == nil {
 		switch uint32(fs.Type) {
@@ -23,5 +23,5 @@ func caseInsensitive(dir string) bool {
 			}
 		}
 	}
-	return probeDir(dir)
+	return probeFoldCase(dir)
 }
