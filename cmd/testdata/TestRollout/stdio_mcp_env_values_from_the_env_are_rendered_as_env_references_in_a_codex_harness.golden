@@ -1,0 +1,64 @@
+$ harnessy apply
+harness codex-test: runtime codex, dir $HOME/.codex-test
+  create dir
+  create entry mcp_servers.from-env in config.toml
+  create entry mcp_servers.literal in config.toml
+  create entry mcp_servers.mixed in config.toml
+$ harnessy plan
+harness codex-test: runtime codex, dir $HOME/.codex-test
+  no changes
+--- home
+.codex-test/ 0755
+.codex-test/config.toml 0600
+  | [mcp_servers]
+  | [mcp_servers.from-env]
+  | command = 'from-env-mcp'
+  | env_vars = ['GITHUB_TOKEN']
+  | 
+  | [mcp_servers.literal]
+  | command = 'literal-mcp'
+  | 
+  | [mcp_servers.literal.env]
+  | LOG_LEVEL = 'debug'
+  | 
+  | [mcp_servers.mixed]
+  | command = 'mixed-mcp'
+  | env_vars = ['API_KEY', 'GITHUB_TOKEN']
+  | 
+  | [mcp_servers.mixed.env]
+  | LOG_LEVEL = 'debug'
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
+.local/state/harnessy/records/ 0755
+.local/state/harnessy/records/codex-test.json 0600
+  | {
+  |   "configDir": "$CONFIG",
+  |   "dir": "$HOME/.codex-test",
+  |   "entries": [
+  |     {
+  |       "path": "config.toml",
+  |       "key": [
+  |         "mcp_servers",
+  |         "from-env"
+  |       ],
+  |       "hash": "sha256:157a9761da473185b6cb82d2c8ae362de3aa895eacac26ed371e539d936eb932"
+  |     },
+  |     {
+  |       "path": "config.toml",
+  |       "key": [
+  |         "mcp_servers",
+  |         "literal"
+  |       ],
+  |       "hash": "sha256:675679af192481db1f7353d3b84b7bc46e88bf4f124cbb53a888f27333f6b0ef"
+  |     },
+  |     {
+  |       "path": "config.toml",
+  |       "key": [
+  |         "mcp_servers",
+  |         "mixed"
+  |       ],
+  |       "hash": "sha256:19e242b55b42450d366f7785d8a9290b097966beb3d0bbdb385b17bf23b13e67"
+  |     }
+  |   ]
+  | }

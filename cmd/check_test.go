@@ -332,6 +332,36 @@ func TestCheck(t *testing.T) {
 			},
 		},
 		{
+			name: "stdio mcp env value from an env var of another name is rejected",
+			config: map[string]string{
+				"catalog/mcp.yaml": "local:\n  type: stdio\n  command: local-mcp\n  env:\n    GH_TOKEN: {fromEnv: GITHUB_TOKEN}\n",
+			},
+		},
+		{
+			name: "stdio mcp env value from an empty env var name is rejected",
+			config: map[string]string{
+				"catalog/mcp.yaml": "local:\n  type: stdio\n  command: local-mcp\n  env:\n    GITHUB_TOKEN: {fromEnv: \"\"}\n",
+			},
+		},
+		{
+			name: "stdio mcp env value from the env under a key that is not an env var name is rejected",
+			config: map[string]string{
+				"catalog/mcp.yaml": "local:\n  type: stdio\n  command: local-mcp\n  env:\n    \"GITHUB}TOKEN\": {fromEnv: \"GITHUB}TOKEN\"}\n",
+			},
+		},
+		{
+			name: "stdio mcp env value that is neither a string nor fromEnv is rejected",
+			config: map[string]string{
+				"catalog/mcp.yaml": "local:\n  type: stdio\n  command: local-mcp\n  env:\n    GITHUB_TOKEN: {fromFile: ~/.secrets/github}\n",
+			},
+		},
+		{
+			name: "stdio mcp env value that is a number is rejected",
+			config: map[string]string{
+				"catalog/mcp.yaml": "local:\n  type: stdio\n  command: local-mcp\n  env:\n    RETRIES: 3\n",
+			},
+		},
+		{
 			name: "unknown mcp server field is rejected",
 			config: map[string]string{
 				"catalog/mcp.yaml": "github:\n  type: http\n  url: https://api.example.com/mcp\n  token: secret\n",

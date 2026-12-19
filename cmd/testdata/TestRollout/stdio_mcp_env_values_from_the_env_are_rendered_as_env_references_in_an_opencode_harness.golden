@@ -1,0 +1,96 @@
+$ harnessy apply
+harness opencode-test: runtime opencode, dir $HOME/.opencode-test
+  create dir
+  create file config/opencode/service.json
+  create entry mcp.servers.from-env in config/opencode/opencode.json
+  create entry mcp.servers.literal in config/opencode/opencode.json
+  create entry mcp.servers.mixed in config/opencode/opencode.json
+$ harnessy plan
+harness opencode-test: runtime opencode, dir $HOME/.opencode-test
+  no changes
+--- home
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
+.local/state/harnessy/records/ 0755
+.local/state/harnessy/records/opencode-test.json 0600
+  | {
+  |   "configDir": "$CONFIG",
+  |   "dir": "$HOME/.opencode-test",
+  |   "files": [
+  |     {
+  |       "path": "config/opencode/service.json",
+  |       "hash": "sha256:eb02d34487ad9f05859fdf900d4f4086c54b4d99a8781c4aab7ab4ff58012b56"
+  |     }
+  |   ],
+  |   "entries": [
+  |     {
+  |       "path": "config/opencode/opencode.json",
+  |       "key": [
+  |         "mcp",
+  |         "servers",
+  |         "from-env"
+  |       ],
+  |       "hash": "sha256:bc16028cc98ba3a0273b7781eddf1564310ef7976c77b02f18a78bfc7da37f5c"
+  |     },
+  |     {
+  |       "path": "config/opencode/opencode.json",
+  |       "key": [
+  |         "mcp",
+  |         "servers",
+  |         "literal"
+  |       ],
+  |       "hash": "sha256:6a7738288ba4f4fa57f6192b7a7c61c90ee3527bba09529d55cccfd8b2fbebde"
+  |     },
+  |     {
+  |       "path": "config/opencode/opencode.json",
+  |       "key": [
+  |         "mcp",
+  |         "servers",
+  |         "mixed"
+  |       ],
+  |       "hash": "sha256:32da64093317750705d3dcf9f06d6b3262a32587a8129bbb3ebabe58711ee817"
+  |     }
+  |   ]
+  | }
+.opencode-test/ 0755
+.opencode-test/config/ 0755
+.opencode-test/config/opencode/ 0755
+.opencode-test/config/opencode/opencode.json 0600
+  | {
+  |   "mcp": {
+  |     "servers": {
+  |       "from-env": {
+  |         "command": [
+  |           "from-env-mcp"
+  |         ],
+  |         "environment": {
+  |           "GITHUB_TOKEN": "{env:GITHUB_TOKEN}"
+  |         },
+  |         "type": "local"
+  |       },
+  |       "literal": {
+  |         "command": [
+  |           "literal-mcp"
+  |         ],
+  |         "environment": {
+  |           "LOG_LEVEL": "debug"
+  |         },
+  |         "type": "local"
+  |       },
+  |       "mixed": {
+  |         "command": [
+  |           "mixed-mcp"
+  |         ],
+  |         "environment": {
+  |           "API_KEY": "{env:API_KEY}",
+  |           "GITHUB_TOKEN": "{env:GITHUB_TOKEN}",
+  |           "LOG_LEVEL": "debug"
+  |         },
+  |         "type": "local"
+  |       }
+  |     }
+  |   }
+  | }
+.opencode-test/config/opencode/service.json 0644
+  | {"disabled":true}
