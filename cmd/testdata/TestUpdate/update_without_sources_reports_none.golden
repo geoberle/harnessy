@@ -1,0 +1,9 @@
+$ harnessy update
+no sources
+--- config
+catalog/ 0755
+catalog/skills/ 0755
+catalog/skills/bar/ 0755
+catalog/skills/bar/SKILL.md 0644
+  | bar
+--- home

@@ -23,6 +23,9 @@ import (
 // lockName is the name of the lock file at the config dir root.
 const lockName = "harnessy.lock"
 
+// sourcesName is the path of the sources file below the config dir.
+const sourcesName = "catalog/sources.yaml"
+
 // commitSHA matches a full SHA-1 or SHA-256 commit SHA.
 var commitSHA = regexp.MustCompile(`^([0-9a-f]{40}|[0-9a-f]{64})$`)
 
@@ -86,18 +89,29 @@ type lockEntry struct {
 // source needs a lock entry with the same ref and paths; only import and
 // update write the lock.
 func Load(configDir string) ([]Source, error) {
-	sourcesPath := filepath.Join(configDir, "catalog", "sources.yaml")
+	sources, err := Declared(configDir)
+	if err != nil || len(sources) == 0 {
+		return nil, err
+	}
+	lock, err := readLock(configDir)
+	if err != nil {
+		return nil, err
+	}
+	for i := range sources {
+		if err := pin(&sources[i], lock); err != nil {
+			return nil, fmt.Errorf("source %s: %w; run harnessy update --lock-only %s, or harnessy import", sources[i].Repo, err, sources[i].Repo)
+		}
+	}
+	return sources, nil
+}
+
+// Declared reads and validates catalog/sources.yaml from configDir, without
+// the lock: the sources it returns carry no commit and no hashes.
+func Declared(configDir string) ([]Source, error) {
+	sourcesPath := filepath.Join(configDir, sourcesName)
 	var declared sourcesFile
 	if err := readYAML(sourcesPath, &declared); err != nil {
 		return nil, fmt.Errorf("sources file %s: %w", sourcesPath, err)
-	}
-	if len(declared.Sources) == 0 {
-		return nil, nil
-	}
-	lockPath := filepath.Join(configDir, lockName)
-	var lock lockFile
-	if err := readYAML(lockPath, &lock); err != nil {
-		return nil, fmt.Errorf("lock file %s: %w", lockPath, err)
 	}
 	var sources []Source
 	for i, raw := range declared.Sources {
@@ -132,12 +146,157 @@ func Load(configDir string) ([]Source, error) {
 			}
 			source.Paths = append(source.Paths, Path{Path: p.Path, As: p.As})
 		}
-		if err := pin(&source, lock); err != nil {
-			return nil, fmt.Errorf("source %s: %w; run harnessy update or harnessy import", raw.Repo, err)
-		}
 		sources = append(sources, source)
 	}
 	return sources, nil
+}
+
+func readLock(configDir string) (lockFile, error) {
+	lockPath := filepath.Join(configDir, lockName)
+	var lock lockFile
+	if err := readYAML(lockPath, &lock); err != nil {
+		return lockFile{}, fmt.Errorf("lock file %s: %w", lockPath, err)
+	}
+	return lock, nil
+}
+
+// WriteLock records each of the locked sources, which must carry a full
+// commit SHA and a hash for every path, as the only lock entry of its repo
+// in harnessy.lock below configDir. It keeps the entries of every other
+// repo.
+func WriteLock(configDir string, locked []Source) error {
+	lock, err := readLock(configDir)
+	if err != nil {
+		return err
+	}
+	for _, source := range locked {
+		if !commitSHA.MatchString(source.Commit) {
+			return fmt.Errorf("source %s: commit %q is not a full commit SHA", source.Repo, source.Commit)
+		}
+		entry := lockEntry{Repo: source.Repo, Ref: source.Ref, Commit: source.Commit, Paths: map[string]string{}}
+		for _, p := range source.Paths {
+			if len(p.Hash) == 0 {
+				return fmt.Errorf("source %s: path %s has no hash", source.Repo, p.Path)
+			}
+			entry.Paths[p.Path] = p.Hash
+		}
+		i := slices.IndexFunc(lock.Sources, func(e lockEntry) bool { return e.Repo == source.Repo })
+		lock.Sources = slices.DeleteFunc(lock.Sources, func(e lockEntry) bool { return e.Repo == source.Repo })
+		if i < 0 {
+			lock.Sources = append(lock.Sources, entry)
+		} else {
+			lock.Sources = slices.Insert(lock.Sources, i, entry)
+		}
+	}
+	return writeYAML(filepath.Join(configDir, lockName), lock)
+}
+
+// setRefs edits the YAML node tree of catalog/sources.yaml below configDir,
+// setting the ref of each source whose repo refs maps to a new ref, and
+// returns it for writeYAML: comments survive, but the file is written back
+// in a canonical layout. A repo or ref given as an alias, an anchor or a
+// merge key is refused, since editing it would change more than one ref.
+func setRefs(configDir string, refs map[string]string) (*yaml.Node, error) {
+	sourcesPath := filepath.Join(configDir, sourcesName)
+	data, err := os.ReadFile(sourcesPath)
+	if err != nil {
+		return nil, err
+	}
+	var doc yaml.Node
+	if err := yaml.Unmarshal(data, &doc); err != nil {
+		return nil, fmt.Errorf("sources file %s: %w", sourcesPath, err)
+	}
+	set := 0
+	for _, entry := range sequence(value(&doc, "sources")) {
+		repo, ref := value(entry, "repo"), value(entry, "ref")
+		if repo == nil || ref == nil {
+			continue
+		}
+		newRef, ok := refs[repo.Value]
+		if !ok {
+			continue
+		}
+		if ref.Kind != yaml.ScalarNode || len(ref.Anchor) > 0 || len(repo.Anchor) > 0 {
+			return nil, fmt.Errorf("sources file %s: source %s: ref must be a plain value, not an alias or anchor, to be updated", sourcesPath, repo.Value)
+		}
+		ref.Value, ref.Tag, ref.Style = newRef, "!!str", 0
+		set++
+	}
+	if set != len(refs) {
+		return nil, fmt.Errorf("sources file %s: found %d of the %d sources to update; write each source as a plain mapping, without aliases or merge keys", sourcesPath, set, len(refs))
+	}
+	return &doc, nil
+}
+
+// value is the value of key in the mapping node, or the document's root
+// mapping; nil when there is none.
+func value(node *yaml.Node, key string) *yaml.Node {
+	if node != nil && node.Kind == yaml.DocumentNode && len(node.Content) == 1 {
+		node = node.Content[0]
+	}
+	if node == nil || node.Kind != yaml.MappingNode {
+		return nil
+	}
+	for i := 0; i+1 < len(node.Content); i += 2 {
+		if node.Content[i].Value == key {
+			return node.Content[i+1]
+		}
+	}
+	return nil
+}
+
+func sequence(node *yaml.Node) []*yaml.Node {
+	if node == nil || node.Kind != yaml.SequenceNode {
+		return nil
+	}
+	return node.Content
+}
+
+// writeYAML encodes v with two-space indents and sequences not indented
+// below their key, and puts it in place of path, or of the file path links
+// to, with a rename after a sync, keeping the mode of the file it replaces.
+func writeYAML(path string, v any) error {
+	var buf bytes.Buffer
+	encoder := yaml.NewEncoder(&buf)
+	encoder.SetIndent(2)
+	encoder.CompactSeqIndent()
+	if err := encoder.Encode(v); err != nil {
+		return err
+	}
+	if err := encoder.Close(); err != nil {
+		return err
+	}
+	mode := fs.FileMode(0644)
+	if resolved, err := filepath.EvalSymlinks(path); err == nil {
+		path = resolved
+		info, err := os.Stat(path)
+		if err != nil {
+			return err
+		}
+		mode = info.Mode().Perm()
+	} else if !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	tmp, err := os.CreateTemp(filepath.Dir(path), "."+filepath.Base(path)+".*")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(tmp.Name())
+	if _, err := tmp.Write(buf.Bytes()); err != nil {
+		tmp.Close()
+		return err
+	}
+	if err := tmp.Sync(); err != nil {
+		tmp.Close()
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	if err := os.Chmod(tmp.Name(), mode); err != nil {
+		return err
+	}
+	return os.Rename(tmp.Name(), path)
 }
 
 // validTag accepts a tag name that git can't read as an option, a revision

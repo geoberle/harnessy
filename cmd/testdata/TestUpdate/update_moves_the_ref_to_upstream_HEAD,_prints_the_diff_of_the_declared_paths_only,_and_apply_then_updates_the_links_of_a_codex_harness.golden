@@ -1,0 +1,100 @@
+$ harnessy apply
+harness codex-test: runtime codex, dir $HOME/.codex-test
+  create dir
+  create link skills/baz -> $HOME/.cache/harnessy/sources/$KEY/$COMMIT0/skills/bar
+  create link skills/foo -> $HOME/.cache/harnessy/sources/$KEY/$COMMIT0/skills/foo
+$ harnessy update
+source file://$REPO: ref $COMMIT0 -> $COMMIT1
+diff --git a/skills/foo/NEW.md b/skills/foo/NEW.md
+new file mode 100644
+index 0000000..3e75765
+--- /dev/null
++++ b/skills/foo/NEW.md
+@@ -0,0 +1 @@
++new
+diff --git a/skills/foo/SKILL.md b/skills/foo/SKILL.md
+index 257cc56..0c57cf1 100644
+--- a/skills/foo/SKILL.md
++++ b/skills/foo/SKILL.md
+@@ -1 +1 @@
+-foo
++foo v2
+$ harnessy plan
+harness codex-test: runtime codex, dir $HOME/.codex-test
+  update link skills/baz -> $HOME/.cache/harnessy/sources/$KEY/$COMMIT1/skills/bar
+  update link skills/foo -> $HOME/.cache/harnessy/sources/$KEY/$COMMIT1/skills/foo
+$ harnessy apply
+harness codex-test: runtime codex, dir $HOME/.codex-test
+  update link skills/baz -> $HOME/.cache/harnessy/sources/$KEY/$COMMIT1/skills/bar
+  update link skills/foo -> $HOME/.cache/harnessy/sources/$KEY/$COMMIT1/skills/foo
+--- config
+catalog/ 0755
+catalog/sources.yaml 0644
+  | # Upstream skills.
+  | sources:
+  | - repo: file://$REPO
+  |   ref: $COMMIT1 # reviewed
+  |   paths:
+  |   - path: skills/foo
+  |   - path: skills/bar
+  |     as: baz
+harnesses/ 0755
+harnesses/codex-test.yaml 0644
+  | runtime: codex
+  | dir: ~/.codex-test
+  | skills: [foo, baz]
+harnessy.lock 0644
+  | sources:
+  | - repo: file://$REPO
+  |   ref: $COMMIT1
+  |   commit: $COMMIT1
+  |   paths:
+  |     skills/bar: sha256:fb8d0dc93147af691b798f66392f03f4632f9221e53711949fad85d8426673aa
+  |     skills/foo: sha256:45800a127370251e890dbda7a8bb1f7a59d79ebb69c1d5c0f6c46e80a7b6f46f
+--- home
+.cache/ 0755
+.cache/harnessy/ 0755
+.cache/harnessy/sources/ 0755
+.cache/harnessy/sources/$KEY/ 0755
+.cache/harnessy/sources/$KEY/$COMMIT0/ 0755
+.cache/harnessy/sources/$KEY/$COMMIT0/.git/
+.cache/harnessy/sources/$KEY/$COMMIT0/skills/ 0755
+.cache/harnessy/sources/$KEY/$COMMIT0/skills/bar/ 0755
+.cache/harnessy/sources/$KEY/$COMMIT0/skills/bar/SKILL.md 0644
+  | bar
+.cache/harnessy/sources/$KEY/$COMMIT0/skills/foo/ 0755
+.cache/harnessy/sources/$KEY/$COMMIT0/skills/foo/SKILL.md 0644
+  | foo
+.cache/harnessy/sources/$KEY/$COMMIT1/ 0755
+.cache/harnessy/sources/$KEY/$COMMIT1/.git/
+.cache/harnessy/sources/$KEY/$COMMIT1/skills/ 0755
+.cache/harnessy/sources/$KEY/$COMMIT1/skills/bar/ 0755
+.cache/harnessy/sources/$KEY/$COMMIT1/skills/bar/SKILL.md 0644
+  | bar
+.cache/harnessy/sources/$KEY/$COMMIT1/skills/foo/ 0755
+.cache/harnessy/sources/$KEY/$COMMIT1/skills/foo/NEW.md 0644
+  | new
+.cache/harnessy/sources/$KEY/$COMMIT1/skills/foo/SKILL.md 0644
+  | foo v2
+.codex-test/ 0755
+.codex-test/skills/ 0755
+.codex-test/skills/baz -> $HOME/.cache/harnessy/sources/$KEY/$COMMIT1/skills/bar
+.codex-test/skills/foo -> $HOME/.cache/harnessy/sources/$KEY/$COMMIT1/skills/foo
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
+.local/state/harnessy/records/ 0755
+.local/state/harnessy/records/codex-test.json 0600
+  | {
+  |   "dir": "$HOME/.codex-test",
+  |   "links": [
+  |     {
+  |       "path": "skills/baz",
+  |       "target": "$HOME/.cache/harnessy/sources/$KEY/$COMMIT1/skills/bar"
+  |     },
+  |     {
+  |       "path": "skills/foo",
+  |       "target": "$HOME/.cache/harnessy/sources/$KEY/$COMMIT1/skills/foo"
+  |     }
+  |   ]
+  | }

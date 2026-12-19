@@ -34,6 +34,7 @@ func NewCommand() *cobra.Command {
 		newCheckCommand(),
 		newPlanCommand(),
 		newApplyCommand(),
+		newUpdateCommand(),
 	)
 	cmd.CompletionOptions.HiddenDefaultCmd = true
 	return cmd

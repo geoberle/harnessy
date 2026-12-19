@@ -1,2 +1,2 @@
 $ harnessy check
-error: source https://example.com/skills.git: the entry in harnessy.lock pins commit "../../escape", which is not a full commit SHA; run harnessy update or harnessy import
+error: source https://example.com/skills.git: the entry in harnessy.lock pins commit "../../escape", which is not a full commit SHA; run harnessy update --lock-only https://example.com/skills.git, or harnessy import

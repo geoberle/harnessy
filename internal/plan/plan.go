@@ -52,8 +52,8 @@ type Kind string
 const (
 	// Create makes a link or file that does not exist yet.
 	Create Kind = "create"
-	// Update replaces the content of an owned file that is unchanged since
-	// the last rollout.
+	// Update replaces the content of an owned file, or the target of an
+	// owned link, that is unchanged since the last rollout.
 	Update Kind = "update"
 	// Adopt takes an identical link or file Harnessy does not own into the
 	// record.
@@ -69,6 +69,9 @@ const (
 type Op struct {
 	Kind Kind
 	Link runtime.Link
+	// Owned is the target the rollout record lists, which the link must
+	// still have on disk when update replaces it.
+	Owned string
 }
 
 // FileOp is one operation on a file Harnessy generates in a harness dir.
@@ -201,6 +204,12 @@ func makeHarness(harness config.Harness, catalog config.Catalog, stateDir string
 			return Harness{}, err
 		}
 		if target != link.Target {
+			// An owned link unchanged since the last rollout, such as one
+			// into the checkout of a source's previous commit, is updated.
+			if record != nil && len(planned.PreviousDir) == 0 && slices.Contains(record.Links, runtime.Link{Path: link.Path, Target: target}) {
+				planned.Ops = append(planned.Ops, Op{Kind: Update, Link: link, Owned: target})
+				continue
+			}
 			return Harness{}, fmt.Errorf("%s exists and differs from the link to %s", path, link.Target)
 		}
 		if record == nil || len(planned.PreviousDir) > 0 || !slices.Contains(record.Links, link) {

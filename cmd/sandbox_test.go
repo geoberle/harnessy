@@ -222,12 +222,18 @@ func (s *sandbox) normalize(text string) string {
 // dir is listed without its content.
 func (s *sandbox) tree() string {
 	s.t.Helper()
+	return s.treeOf(s.home)
+}
+
+// treeOf lists every entry below root the way tree lists the home dir.
+func (s *sandbox) treeOf(root string) string {
+	s.t.Helper()
 	var out strings.Builder
-	err := filepath.WalkDir(s.home, func(path string, entry fs.DirEntry, err error) error {
-		if err != nil || path == s.home {
+	err := filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
+		if err != nil || path == root {
 			return err
 		}
-		rel, err := filepath.Rel(s.home, path)
+		rel, err := filepath.Rel(root, path)
 		if err != nil {
 			return err
 		}

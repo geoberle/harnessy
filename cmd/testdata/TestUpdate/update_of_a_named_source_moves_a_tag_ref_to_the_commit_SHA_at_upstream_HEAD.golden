@@ -1,0 +1,36 @@
+$ harnessy update file://$REPO
+source file://$REPO: ref v1 -> $COMMIT1
+diff --git a/skills/foo/SKILL.md b/skills/foo/SKILL.md
+index 257cc56..0c57cf1 100644
+--- a/skills/foo/SKILL.md
++++ b/skills/foo/SKILL.md
+@@ -1 +1 @@
+-foo
++foo v2
+$ harnessy check
+--- config
+catalog/ 0755
+catalog/sources.yaml 0644
+  | sources:
+  | - repo: file://$REPO
+  |   ref: $COMMIT1
+  |   paths:
+  |   - path: skills/foo
+harnessy.lock 0644
+  | sources:
+  | - repo: file://$REPO
+  |   ref: $COMMIT1
+  |   commit: $COMMIT1
+  |   paths:
+  |     skills/foo: sha256:7b512d820d357d336393fa3b9c0bacb182faacdb4284d4a90806b50e22a7f410
+--- home
+.cache/ 0755
+.cache/harnessy/ 0755
+.cache/harnessy/sources/ 0755
+.cache/harnessy/sources/$KEY/ 0755
+.cache/harnessy/sources/$KEY/$COMMIT1/ 0755
+.cache/harnessy/sources/$KEY/$COMMIT1/.git/
+.cache/harnessy/sources/$KEY/$COMMIT1/skills/ 0755
+.cache/harnessy/sources/$KEY/$COMMIT1/skills/foo/ 0755
+.cache/harnessy/sources/$KEY/$COMMIT1/skills/foo/SKILL.md 0644
+  | foo v2

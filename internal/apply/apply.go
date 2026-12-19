@@ -51,6 +51,11 @@ func runHarness(logger logr.Logger, harness plan.Harness) error {
 				return err
 			}
 			logger.V(1).Info("created link", "path", path, "target", op.Link.Target)
+		case plan.Update:
+			if err := replaceLink(path, op.Link.Target, op.Owned); err != nil {
+				return err
+			}
+			logger.V(1).Info("updated link", "path", path, "target", op.Link.Target)
 		case plan.Adopt:
 			logger.V(1).Info("adopted link", "path", path, "target", op.Link.Target)
 		case plan.Remove:
@@ -95,6 +100,39 @@ func removeLink(path, owned string) error {
 		return fmt.Errorf("%s differs from the link to %s in the rollout record", path, owned)
 	}
 	return os.Remove(path)
+}
+
+// replaceLink points an owned link at target after checking again that it
+// still points at the target the rollout record lists. A new link next to
+// it is renamed over it, so the path never goes missing; its name starts
+// with a dot, so a runtime scanning the dir skips one left by a crash. A
+// change between the check and the rename is not caught, as in checkFile.
+func replaceLink(path, target, owned string) error {
+	current, err := os.Readlink(path)
+	if err != nil {
+		return err
+	}
+	if current != owned {
+		return fmt.Errorf("%s differs from the link to %s in the rollout record", path, owned)
+	}
+	tmp, err := os.CreateTemp(filepath.Dir(path), "."+filepath.Base(path)+".*")
+	if err != nil {
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	if err := os.Remove(tmp.Name()); err != nil {
+		return err
+	}
+	if err := os.Symlink(target, tmp.Name()); err != nil {
+		return err
+	}
+	if err := os.Rename(tmp.Name(), path); err != nil {
+		os.Remove(tmp.Name())
+		return err
+	}
+	return nil
 }
 
 func runFile(logger logr.Logger, harness plan.Harness, op plan.FileOp) error {

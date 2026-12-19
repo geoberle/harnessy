@@ -23,6 +23,10 @@ type RawOptions struct {
 	ConfigDir string
 	// AllowTeardown lets apply tear down harnesses without asking.
 	AllowTeardown bool
+	// Repo names the source update pins; empty for every source.
+	Repo string
+	// LockOnly lets update lock each source's ref instead of moving it.
+	LockOnly bool
 }
 
 // ValidatedOptions carry the resolved dirs.
@@ -31,6 +35,8 @@ type ValidatedOptions struct {
 	StateDir      string
 	Home          string
 	AllowTeardown bool
+	Repo          string
+	LockOnly      bool
 	// Store is the source cache below the home dir.
 	Store source.Store
 }
@@ -72,6 +78,8 @@ func (o *RawOptions) Validate() (*ValidatedOptions, error) {
 		StateDir:      filepath.Join(home, ".local", "state", "harnessy"),
 		Home:          home,
 		AllowTeardown: o.AllowTeardown,
+		Repo:          o.Repo,
+		LockOnly:      o.LockOnly,
 		Store:         source.Store{Dir: filepath.Join(home, ".cache", "harnessy")},
 	}, nil
 }
