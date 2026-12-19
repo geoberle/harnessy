@@ -1,0 +1,39 @@
+$ harnessy plan
+harness codex-test: runtime codex, dir $HOME/.codex-test
+  create dir
+  create file agents/reviewer.toml
+  agent reviewer drops color, model, tools
+$ harnessy apply
+harness codex-test: runtime codex, dir $HOME/.codex-test
+  create dir
+  create file agents/reviewer.toml
+  agent reviewer drops color, model, tools
+$ harnessy plan
+harness codex-test: runtime codex, dir $HOME/.codex-test
+  no changes
+  agent reviewer drops color, model, tools
+--- home
+.codex-test/ 0755
+.codex-test/agents/ 0755
+.codex-test/agents/reviewer.toml 0644
+  | name = 'reviewer'
+  | description = 'Reviews code'
+  | developer_instructions = """
+  | You review code.
+  | 
+  | Be "strict" about \\\\ escapes.
+  | """
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
+.local/state/harnessy/records/ 0755
+.local/state/harnessy/records/codex-test.json 0600
+  | {
+  |   "dir": "$HOME/.codex-test",
+  |   "files": [
+  |     {
+  |       "path": "agents/reviewer.toml",
+  |       "hash": "sha256:176abd4e32717c7eb8634966d5ff8059f0d24fc1cdd1c82628e053ed9c2ae375"
+  |     }
+  |   ]
+  | }

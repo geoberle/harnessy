@@ -1,0 +1,40 @@
+$ harnessy apply
+harness codex-test: runtime codex, dir $HOME/.codex-test
+  create dir
+  create file agents/david.toml
+  create file agents/steve.toml
+  agent david drops tools
+  agent steve drops model
+--- home
+.codex-test/ 0755
+.codex-test/agents/ 0755
+.codex-test/agents/david.toml 0644
+  | name = 'david'
+  | description = 'Reviews APIs'
+  | developer_instructions = """
+  | You review APIs.
+  | """
+.codex-test/agents/steve.toml 0644
+  | name = 'steve'
+  | description = 'Reviews design'
+  | developer_instructions = """
+  | You review design.
+  | """
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
+.local/state/harnessy/records/ 0755
+.local/state/harnessy/records/codex-test.json 0600
+  | {
+  |   "dir": "$HOME/.codex-test",
+  |   "files": [
+  |     {
+  |       "path": "agents/david.toml",
+  |       "hash": "sha256:107ec56239ddb899a787594f6177d253f72fb9cfcd21b6053c00305281a50767"
+  |     },
+  |     {
+  |       "path": "agents/steve.toml",
+  |       "hash": "sha256:26b0d3f3894af18ab041c0fe90ce74e3e27ad8c2c573906264f65240c4918818"
+  |     }
+  |   ]
+  | }

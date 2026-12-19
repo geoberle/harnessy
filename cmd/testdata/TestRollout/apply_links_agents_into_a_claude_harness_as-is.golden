@@ -1,0 +1,29 @@
+$ harnessy plan
+harness claude-test: runtime claude, dir $HOME/.claude-test
+  create dir
+  create link agents/reviewer.md -> $CONFIG/catalog/agents/reviewer.md
+$ harnessy apply
+harness claude-test: runtime claude, dir $HOME/.claude-test
+  create dir
+  create link agents/reviewer.md -> $CONFIG/catalog/agents/reviewer.md
+$ harnessy plan
+harness claude-test: runtime claude, dir $HOME/.claude-test
+  no changes
+--- home
+.claude-test/ 0755
+.claude-test/agents/ 0755
+.claude-test/agents/reviewer.md -> $CONFIG/catalog/agents/reviewer.md
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
+.local/state/harnessy/records/ 0755
+.local/state/harnessy/records/claude-test.json 0600
+  | {
+  |   "dir": "$HOME/.claude-test",
+  |   "links": [
+  |     {
+  |       "path": "agents/reviewer.md",
+  |       "target": "$CONFIG/catalog/agents/reviewer.md"
+  |     }
+  |   ]
+  | }

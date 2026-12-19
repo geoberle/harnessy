@@ -1,0 +1,2 @@
+$ harnessy check
+error: agent file $CONFIG/catalog/agents/reviewer.md: must start with a --- frontmatter line

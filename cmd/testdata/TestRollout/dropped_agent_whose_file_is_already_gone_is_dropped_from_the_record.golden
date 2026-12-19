@@ -1,0 +1,18 @@
+$ harnessy plan
+harness codex-test: runtime codex, dir $HOME/.codex-test
+  forget file agents/plain.toml
+$ harnessy apply
+harness codex-test: runtime codex, dir $HOME/.codex-test
+  forget file agents/plain.toml
+--- home
+.codex-test/ 0755
+.codex-test/config.toml 0644
+  | 
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
+.local/state/harnessy/records/ 0755
+.local/state/harnessy/records/codex-test.json 0600
+  | {
+  |   "dir": "$HOME/.codex-test"
+  | }

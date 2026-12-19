@@ -65,6 +65,11 @@ func runHarness(logger logr.Logger, harness plan.Harness) error {
 			return fmt.Errorf("unknown operation %q", op.Kind)
 		}
 	}
+	for _, op := range harness.FileOps {
+		if err := runFile(logger, harness, op); err != nil {
+			return err
+		}
+	}
 	if harness.Teardown {
 		if err := os.Remove(harness.RecordPath); err != nil {
 			return err
@@ -92,6 +97,105 @@ func removeLink(path, owned string) error {
 	return os.Remove(path)
 }
 
+func runFile(logger logr.Logger, harness plan.Harness, op plan.FileOp) error {
+	path := filepath.Join(harness.Dir, op.Path)
+	switch op.Kind {
+	case plan.Create:
+		if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
+			return err
+		}
+		// Linking the temp file in place fails if anything appeared at
+		// path since the plan, so nothing is overwritten.
+		err := writeTemp(path, op.Content, op.Mode, func(tmp string) error {
+			if err := os.Link(tmp, path); err != nil {
+				return fmt.Errorf("create %s (the filesystem must support hard links): %w", path, err)
+			}
+			return nil
+		})
+		if err != nil {
+			return err
+		}
+		logger.V(1).Info("created file", "path", path)
+	case plan.Update:
+		if err := checkFile(path, op.Hash); err != nil {
+			return err
+		}
+		if err := writeTemp(path, op.Content, op.Mode, func(tmp string) error { return os.Rename(tmp, path) }); err != nil {
+			return err
+		}
+		logger.V(1).Info("updated file", "path", path)
+	case plan.Adopt:
+		logger.V(1).Info("adopted file", "path", path)
+	case plan.Remove:
+		path = filepath.Join(harness.RemoveDir(), op.Path)
+		err := checkFile(path, op.Hash)
+		if errors.Is(err, fs.ErrNotExist) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		if err := os.Remove(path); err != nil {
+			return err
+		}
+		logger.V(1).Info("removed file", "path", path)
+	case plan.Forget:
+		logger.V(1).Info("forgot file", "path", filepath.Join(harness.RemoveDir(), op.Path))
+	default:
+		return fmt.Errorf("unknown operation %q on file %s", op.Kind, path)
+	}
+	return nil
+}
+
+// checkFile checks again, right before a file is replaced or deleted, that
+// it is still a regular file with the planned content hash, so nobody's
+// later edit is lost. The window between this check and the write remains.
+func checkFile(path, hash string) error {
+	info, err := os.Lstat(path)
+	if err != nil {
+		return err
+	}
+	if !info.Mode().IsRegular() {
+		return fmt.Errorf("%s changed since the plan", path)
+	}
+	content, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	if plan.Hash(content) != hash {
+		return fmt.Errorf("%s changed since the plan", path)
+	}
+	return nil
+}
+
+// writeTemp writes data to a synced temp file next to path, with mode, and
+// hands it to place, which moves it to path. The temp file is removed
+// afterwards if it is still there; one left by a crash keeps a random
+// suffix after the extension, so no runtime loads it.
+func writeTemp(path string, data []byte, mode os.FileMode, place func(tmp string) error) error {
+	tmp, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".*")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(tmp.Name())
+	if _, err := tmp.Write(data); err != nil {
+		tmp.Close()
+		return err
+	}
+	if err := tmp.Chmod(mode); err != nil {
+		tmp.Close()
+		return err
+	}
+	if err := tmp.Sync(); err != nil {
+		tmp.Close()
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	return place(tmp.Name())
+}
+
 // writeRecord replaces the stored record atomically, and leaves it
 // untouched when nothing changed.
 func writeRecord(logger logr.Logger, path string, record plan.Record) error {
@@ -109,23 +213,7 @@ func writeRecord(logger logr.Logger, path string, record plan.Record) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
 		return err
 	}
-	tmp, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".*")
-	if err != nil {
-		return err
-	}
-	defer os.Remove(tmp.Name())
-	if _, err := tmp.Write(data); err != nil {
-		tmp.Close()
-		return err
-	}
-	if err := tmp.Sync(); err != nil {
-		tmp.Close()
-		return err
-	}
-	if err := tmp.Close(); err != nil {
-		return err
-	}
-	if err := os.Rename(tmp.Name(), path); err != nil {
+	if err := writeTemp(path, data, 0600, func(tmp string) error { return os.Rename(tmp, path) }); err != nil {
 		return err
 	}
 	logger.V(1).Info("wrote rollout record", "path", path)

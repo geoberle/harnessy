@@ -1,0 +1,8 @@
+$ harnessy apply
+error: harness codex-test: $HOME/.codex-test/agents/plain.toml exists and is not a regular file
+--- home
+.codex-test/ 0755
+.codex-test/agents/ 0755
+.codex-test/agents/plain.toml -> $HOME/elsewhere.toml
+elsewhere.toml 0644
+  | elsewhere

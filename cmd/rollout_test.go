@@ -25,7 +25,10 @@ func TestRollout(t *testing.T) {
 		stdin string
 		// stdinFile delivers stdin through a regular file, not a terminal.
 		stdinFile bool
-		commands  [][]string
+		// modes sets the permission bits of home entries after they are
+		// created.
+		modes    map[string]os.FileMode
+		commands [][]string
 	}{
 		{
 			name: "plan lists skill links and writes nothing",
@@ -77,11 +80,340 @@ func TestRollout(t *testing.T) {
 			commands: [][]string{{"apply"}},
 		},
 		{
+			name: "apply rolls out the agents of a bundle plus individual agents once each",
+			config: map[string]string{
+				"harnesses/codex-test.yaml": "runtime: codex\ndir: ~/.codex-test\nbundles: [review]\nagents: [steve]\n",
+				"catalog/bundles.yaml":      "review:\n  agents: [david, steve]\n",
+				"catalog/agents/david.md":   "---\nname: david\ndescription: Reviews APIs\ntools: Read\n---\nYou review APIs.\n",
+				"catalog/agents/steve.md":   "---\nname: steve\ndescription: Reviews design\nmodel: opus\n---\nYou review design.\n",
+				"catalog/agents/unused.md":  "---\nname: unused\ndescription: Unused\n---\nUnused.\n",
+			},
+			commands: [][]string{{"apply"}},
+		},
+		{
 			name: "apply rolls out a bundle to a codex harness without individual skills",
 			config: map[string]string{
 				"harnesses/codex-test.yaml":   "runtime: codex\ndir: ~/.codex-test\nbundles: [base]\n",
 				"catalog/bundles.yaml":        "base:\n  skills: [foo]\n",
 				"catalog/skills/foo/SKILL.md": "foo\n",
+			},
+			commands: [][]string{{"apply"}},
+		},
+		{
+			name: "apply links agents into a claude harness as-is",
+			config: map[string]string{
+				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nagents: [reviewer]\n",
+				"catalog/agents/reviewer.md": "---\nname: reviewer\ndescription: Reviews code\nmodel: opus\ntools: Read, Grep\ncolor: blue\n---\n\nYou review code.\n",
+			},
+			commands: [][]string{{"plan"}, {"apply"}, {"plan"}},
+		},
+		{
+			name: "apply converts agents to toml in a codex harness and reports dropped fields",
+			config: map[string]string{
+				"harnesses/codex-test.yaml":  "runtime: codex\ndir: ~/.codex-test\nagents: [reviewer]\n",
+				"catalog/agents/reviewer.md": "---\nname: reviewer\ndescription: Reviews code\nmodel: opus\ntools: Read, Grep\ncolor: blue\n---\n\nYou review code.\n\nBe \"strict\" about \\\\ escapes.\n",
+			},
+			commands: [][]string{{"plan"}, {"apply"}, {"plan"}},
+		},
+		{
+			name: "apply converts agents to opencode markdown in its isolated config dir and reports dropped fields",
+			config: map[string]string{
+				"harnesses/opencode-test.yaml": "runtime: opencode\ndir: ~/.opencode-test\nagents: [reviewer]\n",
+				"catalog/agents/reviewer.md":   "---\nname: reviewer\ndescription: Reviews code\nmodel: opus\ntools: Read, Grep\ncolor: blue\n---\n\nYou review code.\n\nBe \"strict\" about \\\\ escapes.\n",
+			},
+			commands: [][]string{{"plan"}, {"apply"}, {"plan"}},
+		},
+		{
+			name: "agent without other fields drops nothing",
+			config: map[string]string{
+				"harnesses/codex-test.yaml": "runtime: codex\ndir: ~/.codex-test\nagents: [plain]\n",
+				"catalog/agents/plain.md":   "---\nname: plain\ndescription: Plain\n---\nDo it.\n",
+			},
+			commands: [][]string{{"apply"}},
+		},
+		{
+			name: "editing a catalog agent updates the converted file",
+			config: map[string]string{
+				"harnesses/codex-test.yaml": "runtime: codex\ndir: ~/.codex-test\nagents: [plain]\n",
+				"catalog/agents/plain.md":   "---\nname: plain\ndescription: New\n---\nDo it.\n",
+			},
+			home: map[string]string{
+				".codex-test/agents/plain.toml":                 "name = 'plain'\ndescription = 'Old'\ndeveloper_instructions = \"\"\"\nDo it.\n\"\"\"\n",
+				".local/state/harnessy/records/codex-test.json": `{"dir": "$HOME/.codex-test", "files": [{"path": "agents/plain.toml", "hash": "sha256:09b0574b59befc72bb2d0fd609111502931a5f31cb3ed5e141deb3900ae2d227"}]}` + "\n",
+			},
+			commands: [][]string{{"plan"}, {"apply"}, {"plan"}},
+		},
+		{
+			name: "owned agent file changed since the last rollout stops the rollout",
+			config: map[string]string{
+				"harnesses/codex-test.yaml": "runtime: codex\ndir: ~/.codex-test\nagents: [plain]\n",
+				"catalog/agents/plain.md":   "---\nname: plain\ndescription: Plain\n---\nDo it.\n",
+			},
+			home: map[string]string{
+				".codex-test/agents/plain.toml":                 "hand-edited\n",
+				".local/state/harnessy/records/codex-test.json": `{"dir": "$HOME/.codex-test", "files": [{"path": "agents/plain.toml", "hash": "sha256:0000000000000000000000000000000000000000000000000000000000000000"}]}` + "\n",
+			},
+			commands: [][]string{{"apply"}},
+		},
+		{
+			name: "unowned file at an agent path stops the rollout",
+			config: map[string]string{
+				"harnesses/codex-test.yaml": "runtime: codex\ndir: ~/.codex-test\nagents: [plain]\n",
+				"catalog/agents/plain.md":   "---\nname: plain\ndescription: Plain\n---\nDo it.\n",
+			},
+			home: map[string]string{
+				".codex-test/agents/plain.toml": "hand-made\n",
+			},
+			commands: [][]string{{"apply"}},
+		},
+		{
+			name: "symlink at an agent path stops the rollout",
+			config: map[string]string{
+				"harnesses/codex-test.yaml": "runtime: codex\ndir: ~/.codex-test\nagents: [plain]\n",
+				"catalog/agents/plain.md":   "---\nname: plain\ndescription: Plain\n---\nDo it.\n",
+			},
+			home: map[string]string{
+				".codex-test/agents/plain.toml": "-> $HOME/elsewhere.toml",
+				"elsewhere.toml":                "elsewhere\n",
+			},
+			commands: [][]string{{"apply"}},
+		},
+		{
+			name: "identical unowned agent file is adopted",
+			config: map[string]string{
+				"harnesses/opencode-test.yaml": "runtime: opencode\ndir: ~/.opencode-test\nagents: [plain]\n",
+				"catalog/agents/plain.md":      "---\nname: plain\ndescription: Plain\n---\nDo it.\n",
+			},
+			home: map[string]string{
+				".opencode-test/config/opencode/agents/plain.md": "---\ndescription: Plain\nmode: subagent\n---\n\nDo it.\n",
+			},
+			commands: [][]string{{"plan"}, {"apply"}, {"plan"}},
+		},
+		{
+			name: "dropping an agent reference removes its link from a claude harness",
+			config: map[string]string{
+				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\n",
+				"catalog/agents/plain.md":    "---\nname: plain\ndescription: Plain\n---\nDo it.\n",
+			},
+			home: map[string]string{
+				".claude-test/agents/plain.md":                   "-> $CONFIG/catalog/agents/plain.md",
+				".local/state/harnessy/records/claude-test.json": `{"dir": "$HOME/.claude-test", "links": [{"path": "agents/plain.md", "target": "$CONFIG/catalog/agents/plain.md"}]}` + "\n",
+			},
+			commands: [][]string{{"plan"}, {"apply"}, {"plan"}},
+		},
+		{
+			name: "dropping an agent reference removes its file from a codex harness",
+			config: map[string]string{
+				"harnesses/codex-test.yaml": "runtime: codex\ndir: ~/.codex-test\n",
+				"catalog/agents/plain.md":   "---\nname: plain\ndescription: Plain\n---\nDo it.\n",
+			},
+			home: map[string]string{
+				".codex-test/agents/plain.toml":                 "x\n",
+				".codex-test/agents/hand-made.toml":             "hand-made\n",
+				".local/state/harnessy/records/codex-test.json": `{"dir": "$HOME/.codex-test", "files": [{"path": "agents/plain.toml", "hash": "sha256:73cb3858a687a8494ca3323053016282f3dad39d42cf62ca4e79dda2aac7d9ac"}]}` + "\n",
+			},
+			commands: [][]string{{"plan"}, {"apply"}, {"plan"}},
+		},
+		{
+			name: "dropping an agent reference removes its file from an opencode harness",
+			config: map[string]string{
+				"harnesses/opencode-test.yaml": "runtime: opencode\ndir: ~/.opencode-test\n",
+				"catalog/agents/plain.md":      "---\nname: plain\ndescription: Plain\n---\nDo it.\n",
+			},
+			home: map[string]string{
+				".opencode-test/config/opencode/agents/plain.md":   "x\n",
+				".local/state/harnessy/records/opencode-test.json": `{"dir": "$HOME/.opencode-test", "files": [{"path": "config/opencode/agents/plain.md", "hash": "sha256:73cb3858a687a8494ca3323053016282f3dad39d42cf62ca4e79dda2aac7d9ac"}]}` + "\n",
+			},
+			commands: [][]string{{"apply"}},
+		},
+		{
+			name: "dropped agent whose file changed since the last rollout stops the rollout",
+			config: map[string]string{
+				"harnesses/codex-test.yaml": "runtime: codex\ndir: ~/.codex-test\n",
+			},
+			home: map[string]string{
+				".codex-test/agents/plain.toml":                 "hand-edited\n",
+				".local/state/harnessy/records/codex-test.json": `{"dir": "$HOME/.codex-test", "files": [{"path": "agents/plain.toml", "hash": "sha256:73cb3858a687a8494ca3323053016282f3dad39d42cf62ca4e79dda2aac7d9ac"}]}` + "\n",
+			},
+			commands: [][]string{{"apply"}},
+		},
+		{
+			name: "dropped agent whose file became a symlink stops the rollout",
+			config: map[string]string{
+				"harnesses/codex-test.yaml": "runtime: codex\ndir: ~/.codex-test\n",
+			},
+			home: map[string]string{
+				".codex-test/agents/plain.toml":                 "-> $HOME/elsewhere.toml",
+				"elsewhere.toml":                                "x\n",
+				".local/state/harnessy/records/codex-test.json": `{"dir": "$HOME/.codex-test", "files": [{"path": "agents/plain.toml", "hash": "sha256:73cb3858a687a8494ca3323053016282f3dad39d42cf62ca4e79dda2aac7d9ac"}]}` + "\n",
+			},
+			commands: [][]string{{"apply"}},
+		},
+		{
+			name: "dropped agent whose file is already gone is dropped from the record",
+			config: map[string]string{
+				"harnesses/codex-test.yaml": "runtime: codex\ndir: ~/.codex-test\n",
+			},
+			home: map[string]string{
+				".codex-test/config.toml":                       "",
+				".local/state/harnessy/records/codex-test.json": `{"dir": "$HOME/.codex-test", "files": [{"path": "agents/plain.toml", "hash": "sha256:73cb3858a687a8494ca3323053016282f3dad39d42cf62ca4e79dda2aac7d9ac"}]}` + "\n",
+			},
+			commands: [][]string{{"plan"}, {"apply"}},
+		},
+		{
+			name: "owned agent file whose mode changed is written again",
+			config: map[string]string{
+				"harnesses/codex-test.yaml": "runtime: codex\ndir: ~/.codex-test\nagents: [plain]\n",
+				"catalog/agents/plain.md":   "---\nname: plain\ndescription: Plain\n---\nDo it.\n",
+			},
+			home: map[string]string{
+				".codex-test/agents/plain.toml":                 "name = 'plain'\ndescription = 'Plain'\ndeveloper_instructions = \"\"\"\nDo it.\n\"\"\"\n",
+				".local/state/harnessy/records/codex-test.json": `{"dir": "$HOME/.codex-test", "files": [{"path": "agents/plain.toml", "hash": "sha256:678265ec9d5e300d059d101db1fca892aeac369699274527bdb7644e1b15a315"}]}` + "\n",
+			},
+			modes:    map[string]os.FileMode{".codex-test/agents/plain.toml": 0600},
+			commands: [][]string{{"plan"}, {"apply"}},
+		},
+		{
+			name: "unowned agent file with the same content but another mode stops the rollout",
+			config: map[string]string{
+				"harnesses/codex-test.yaml": "runtime: codex\ndir: ~/.codex-test\nagents: [plain]\n",
+				"catalog/agents/plain.md":   "---\nname: plain\ndescription: Plain\n---\nDo it.\n",
+			},
+			home: map[string]string{
+				".codex-test/agents/plain.toml": "name = 'plain'\ndescription = 'Plain'\ndeveloper_instructions = \"\"\"\nDo it.\n\"\"\"\n",
+			},
+			modes:    map[string]os.FileMode{".codex-test/agents/plain.toml": 0600},
+			commands: [][]string{{"apply"}},
+		},
+		{
+			name: "owned agent file deleted by hand is created again",
+			config: map[string]string{
+				"harnesses/codex-test.yaml": "runtime: codex\ndir: ~/.codex-test\nagents: [plain]\n",
+				"catalog/agents/plain.md":   "---\nname: plain\ndescription: Plain\n---\nDo it.\n",
+			},
+			home: map[string]string{
+				".codex-test/config.toml":                       "",
+				".local/state/harnessy/records/codex-test.json": `{"dir": "$HOME/.codex-test", "files": [{"path": "agents/plain.toml", "hash": "sha256:678265ec9d5e300d059d101db1fca892aeac369699274527bdb7644e1b15a315"}]}` + "\n",
+			},
+			commands: [][]string{{"plan"}, {"apply"}},
+		},
+		{
+			name: "moving a harness dir removes the owned agent files from the old dir",
+			config: map[string]string{
+				"harnesses/opencode-test.yaml": "runtime: opencode\ndir: ~/.opencode-test\nagents: [plain]\n",
+				"catalog/agents/plain.md":      "---\nname: plain\ndescription: Plain\n---\nDo it.\n",
+			},
+			home: map[string]string{
+				".opencode-old/config/opencode/opencode.json":      "{}\n",
+				".opencode-old/config/opencode/agents/plain.md":    "---\ndescription: Plain\nmode: subagent\n---\n\nDo it.\n",
+				".local/state/harnessy/records/opencode-test.json": `{"dir": "$HOME/.opencode-old", "files": [{"path": "config/opencode/agents/plain.md", "hash": "sha256:1bcafbb24b801dba3745f06fd7c7d973bd6a7ea3ee10904381e9e9d14251370d"}]}` + "\n",
+			},
+			commands: [][]string{{"plan"}, {"apply"}, {"plan"}},
+		},
+		{
+			name: "identical agent file already in a moved harness dir is adopted",
+			config: map[string]string{
+				"harnesses/codex-test.yaml": "runtime: codex\ndir: ~/.codex-test\nagents: [plain]\n",
+				"catalog/agents/plain.md":   "---\nname: plain\ndescription: Plain\n---\nDo it.\n",
+			},
+			home: map[string]string{
+				".codex-test/agents/plain.toml":                 "name = 'plain'\ndescription = 'Plain'\ndeveloper_instructions = \"\"\"\nDo it.\n\"\"\"\n",
+				".local/state/harnessy/records/codex-test.json": `{"dir": "$HOME/.codex-old", "files": [{"path": "agents/plain.toml", "hash": "sha256:678265ec9d5e300d059d101db1fca892aeac369699274527bdb7644e1b15a315"}]}` + "\n",
+			},
+			commands: [][]string{{"plan"}, {"apply"}},
+		},
+		{
+			name:   "allow-teardown removes agent files from a codex harness",
+			config: map[string]string{},
+			home: map[string]string{
+				".codex-old/config.toml":                       "",
+				".codex-old/agents/plain.toml":                 "x\n",
+				".codex-old/agents/hand-made.toml":             "hand-made\n",
+				".local/state/harnessy/records/codex-old.json": `{"dir": "$HOME/.codex-old", "files": [{"path": "agents/plain.toml", "hash": "sha256:73cb3858a687a8494ca3323053016282f3dad39d42cf62ca4e79dda2aac7d9ac"}]}` + "\n",
+			},
+			commands: [][]string{{"plan"}, {"apply", "--allow-teardown"}},
+		},
+		{
+			name:   "allow-teardown removes agent files from an opencode harness",
+			config: map[string]string{},
+			home: map[string]string{
+				".opencode-old/config/opencode/agents/plain.md":   "x\n",
+				".local/state/harnessy/records/opencode-old.json": `{"dir": "$HOME/.opencode-old", "files": [{"path": "config/opencode/agents/plain.md", "hash": "sha256:73cb3858a687a8494ca3323053016282f3dad39d42cf62ca4e79dda2aac7d9ac"}]}` + "\n",
+			},
+			commands: [][]string{{"apply", "--allow-teardown"}},
+		},
+		{
+			name: "allow-teardown removes agent links from a claude harness",
+			config: map[string]string{
+				"catalog/agents/plain.md": "---\nname: plain\ndescription: Plain\n---\nDo it.\n",
+			},
+			home: map[string]string{
+				".claude-old/agents/plain.md":                   "-> $CONFIG/catalog/agents/plain.md",
+				".local/state/harnessy/records/claude-old.json": `{"dir": "$HOME/.claude-old", "links": [{"path": "agents/plain.md", "target": "$CONFIG/catalog/agents/plain.md"}]}` + "\n",
+			},
+			commands: [][]string{{"apply", "--allow-teardown"}},
+		},
+		{
+			name:   "teardown of an owned agent file changed since the last rollout stops the rollout",
+			config: map[string]string{},
+			home: map[string]string{
+				".codex-old/agents/plain.toml":                 "hand-edited\n",
+				".local/state/harnessy/records/codex-old.json": `{"dir": "$HOME/.codex-old", "files": [{"path": "agents/plain.toml", "hash": "sha256:73cb3858a687a8494ca3323053016282f3dad39d42cf62ca4e79dda2aac7d9ac"}]}` + "\n",
+			},
+			commands: [][]string{{"apply", "--allow-teardown"}},
+		},
+		{
+			name: "renaming a harness file hands its agent files over to the new harness",
+			config: map[string]string{
+				"harnesses/codex-new.yaml": "runtime: codex\ndir: ~/.codex-test\nagents: [plain]\n",
+				"catalog/agents/plain.md":  "---\nname: plain\ndescription: Plain\n---\nDo it.\n",
+			},
+			home: map[string]string{
+				".codex-test/agents/plain.toml":                 "name = 'plain'\ndescription = 'Plain'\ndeveloper_instructions = \"\"\"\nDo it.\n\"\"\"\n",
+				".codex-test/agents/other.toml":                 "x\n",
+				".local/state/harnessy/records/codex-test.json": `{"dir": "$HOME/.codex-test", "files": [{"path": "agents/other.toml", "hash": "sha256:73cb3858a687a8494ca3323053016282f3dad39d42cf62ca4e79dda2aac7d9ac"}, {"path": "agents/plain.toml", "hash": "sha256:678265ec9d5e300d059d101db1fca892aeac369699274527bdb7644e1b15a315"}]}` + "\n",
+			},
+			commands: [][]string{{"apply", "--allow-teardown"}},
+		},
+		{
+			name: "rollout record with a file path outside the harness dir is rejected",
+			config: map[string]string{
+				"harnesses/codex-test.yaml": "runtime: codex\ndir: ~/.codex-test\n",
+			},
+			home: map[string]string{
+				".local/state/harnessy/records/codex-test.json": `{"dir": "$HOME/.codex-test", "files": [{"path": "../victim.toml", "hash": "sha256:73cb3858a687a8494ca3323053016282f3dad39d42cf62ca4e79dda2aac7d9ac"}]}` + "\n",
+				"victim.toml": "x\n",
+			},
+			commands: [][]string{{"apply"}},
+		},
+		{
+			name: "agent body keeps the indentation of its first line",
+			config: map[string]string{
+				"harnesses/opencode-test.yaml": "runtime: opencode\ndir: ~/.opencode-test\nagents: [plain]\n",
+				"catalog/agents/plain.md":      "---\nname: plain\ndescription: Plain\n---\n\n    indented code\n\nDo it.\n\n",
+			},
+			commands: [][]string{{"apply"}},
+		},
+		{
+			name: "agent without a description is rejected",
+			config: map[string]string{
+				"harnesses/codex-test.yaml": "runtime: codex\ndir: ~/.codex-test\nagents: [plain]\n",
+				"catalog/agents/plain.md":   "---\nname: plain\n---\nDo it.\n",
+			},
+			commands: [][]string{{"apply"}},
+		},
+		{
+			name: "agent without a body is rejected",
+			config: map[string]string{
+				"harnesses/codex-test.yaml": "runtime: codex\ndir: ~/.codex-test\nagents: [plain]\n",
+				"catalog/agents/plain.md":   "---\nname: plain\ndescription: Plain\n---\n\n",
+			},
+			commands: [][]string{{"apply"}},
+		},
+		{
+			name: "unknown agent is rejected",
+			config: map[string]string{
+				"harnesses/codex-test.yaml": "runtime: codex\ndir: ~/.codex-test\nagents: [missing]\n",
 			},
 			commands: [][]string{{"apply"}},
 		},
@@ -491,6 +823,11 @@ func TestRollout(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			s := newSandbox(t, tt.config)
 			s.populate(tt.home)
+			for path, mode := range tt.modes {
+				if err := os.Chmod(filepath.Join(s.home, path), mode); err != nil {
+					t.Fatal(err)
+				}
+			}
 			s.stdin = tt.stdin
 			s.stdinFile = tt.stdinFile
 			var out strings.Builder
@@ -536,6 +873,27 @@ func TestReapplyChangesNothing(t *testing.T) {
 				"harnesses/opencode-test.yaml": "runtime: opencode\ndir: ~/.opencode-test\nskills: [foo, bar]\n",
 				"catalog/skills/foo/SKILL.md":  "foo\n",
 				"catalog/skills/bar/SKILL.md":  "bar\n",
+			},
+		},
+		{
+			name: "claude agents",
+			config: map[string]string{
+				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nagents: [reviewer]\n",
+				"catalog/agents/reviewer.md": "---\nname: reviewer\ndescription: Reviews code\nmodel: opus\n---\nYou review code.\n",
+			},
+		},
+		{
+			name: "codex agents",
+			config: map[string]string{
+				"harnesses/codex-test.yaml":  "runtime: codex\ndir: ~/.codex-test\nagents: [reviewer]\n",
+				"catalog/agents/reviewer.md": "---\nname: reviewer\ndescription: Reviews code\nmodel: opus\n---\nYou review code.\n",
+			},
+		},
+		{
+			name: "opencode agents",
+			config: map[string]string{
+				"harnesses/opencode-test.yaml": "runtime: opencode\ndir: ~/.opencode-test\nagents: [reviewer]\n",
+				"catalog/agents/reviewer.md":   "---\nname: reviewer\ndescription: Reviews code\nmodel: opus\n---\nYou review code.\n",
 			},
 		},
 		{

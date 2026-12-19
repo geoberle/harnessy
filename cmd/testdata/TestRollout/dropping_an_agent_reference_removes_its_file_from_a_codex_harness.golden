@@ -1,0 +1,22 @@
+$ harnessy plan
+harness codex-test: runtime codex, dir $HOME/.codex-test
+  remove file agents/plain.toml
+$ harnessy apply
+harness codex-test: runtime codex, dir $HOME/.codex-test
+  remove file agents/plain.toml
+$ harnessy plan
+harness codex-test: runtime codex, dir $HOME/.codex-test
+  no changes
+--- home
+.codex-test/ 0755
+.codex-test/agents/ 0755
+.codex-test/agents/hand-made.toml 0644
+  | hand-made
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
+.local/state/harnessy/records/ 0755
+.local/state/harnessy/records/codex-test.json 0600
+  | {
+  |   "dir": "$HOME/.codex-test"
+  | }

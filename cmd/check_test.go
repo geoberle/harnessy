@@ -126,9 +126,16 @@ func TestCheck(t *testing.T) {
 			},
 		},
 		{
-			name: "bundle with agents is rejected until agents are supported",
+			name: "unknown bundle agent is rejected",
 			config: map[string]string{
 				"catalog/bundles.yaml": "base:\n  agents: [david]\n",
+			},
+		},
+		{
+			name: "duplicate bundle agent is rejected",
+			config: map[string]string{
+				"catalog/bundles.yaml":    "base:\n  agents: [david, david]\n",
+				"catalog/agents/david.md": "---\nname: david\ndescription: Reviews code\n---\nYou review code.\n",
 			},
 		},
 		{
@@ -168,6 +175,92 @@ func TestCheck(t *testing.T) {
 		{
 			name:   "bundles file that is not a mapping is rejected",
 			config: map[string]string{"catalog/bundles.yaml": "- base\n"},
+		},
+		{
+			name: "valid agents pass",
+			config: map[string]string{
+				"harnesses/codex-test.yaml":  "runtime: codex\ndir: ~/.codex-test\nagents: [reviewer]\n",
+				"catalog/agents/reviewer.md": "---\nname: reviewer\ndescription: Reviews code\nmodel: opus\n---\nYou review code.\n",
+			},
+		},
+		{
+			name: "unknown agent is rejected",
+			config: map[string]string{
+				"harnesses/codex-test.yaml": "runtime: codex\ndir: ~/.codex-test\nagents: [missing]\n",
+			},
+		},
+		{
+			name: "duplicate agent reference is rejected",
+			config: map[string]string{
+				"harnesses/codex-test.yaml":  "runtime: codex\ndir: ~/.codex-test\nagents: [reviewer, reviewer]\n",
+				"catalog/agents/reviewer.md": "---\nname: reviewer\ndescription: Reviews code\n---\nYou review code.\n",
+			},
+		},
+		{
+			name: "agent without a name is rejected",
+			config: map[string]string{
+				"catalog/agents/reviewer.md": "---\ndescription: Reviews code\n---\nYou review code.\n",
+			},
+		},
+		{
+			name: "agent with empty frontmatter is rejected",
+			config: map[string]string{
+				"catalog/agents/reviewer.md": "---\n---\nYou review code.\n",
+			},
+		},
+		{
+			name: "agent with a description that is not a string is rejected",
+			config: map[string]string{
+				"catalog/agents/reviewer.md": "---\nname: reviewer\ndescription: [a, b]\n---\nYou review code.\n",
+			},
+		},
+		{
+			name: "agent without a description is rejected",
+			config: map[string]string{
+				"catalog/agents/reviewer.md": "---\nname: reviewer\n---\nYou review code.\n",
+			},
+		},
+		{
+			name: "agent with an empty description is rejected",
+			config: map[string]string{
+				"catalog/agents/reviewer.md": "---\nname: reviewer\ndescription: \"  \"\n---\nYou review code.\n",
+			},
+		},
+		{
+			name: "agent without a body is rejected",
+			config: map[string]string{
+				"catalog/agents/reviewer.md": "---\nname: reviewer\ndescription: Reviews code\n---\n  \n",
+			},
+		},
+		{
+			name: "agent ending after its frontmatter is rejected",
+			config: map[string]string{
+				"catalog/agents/reviewer.md": "---\nname: reviewer\ndescription: Reviews code\n---",
+			},
+		},
+		{
+			name: "agent without frontmatter is rejected",
+			config: map[string]string{
+				"catalog/agents/reviewer.md": "You review code.\n",
+			},
+		},
+		{
+			name: "agent with unclosed frontmatter is rejected",
+			config: map[string]string{
+				"catalog/agents/reviewer.md": "---\nname: reviewer\ndescription: Reviews code\nYou review code.\n",
+			},
+		},
+		{
+			name: "agent with a name other than its file name is rejected",
+			config: map[string]string{
+				"catalog/agents/reviewer.md": "---\nname: critic\ndescription: Reviews code\n---\nYou review code.\n",
+			},
+		},
+		{
+			name: "agent with invalid frontmatter is rejected",
+			config: map[string]string{
+				"catalog/agents/reviewer.md": "---\nname: reviewer\ndescription: [\n---\nYou review code.\n",
+			},
 		},
 		{
 			name: "two harnesses sharing a dir are rejected",
