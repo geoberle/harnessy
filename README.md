@@ -68,10 +68,13 @@ Skills land in `<dir>/skills` (claude, codex) or `<dir>/config/opencode/skills` 
 | `harnessy check` | Validates the config dir and secret files. Writes nothing, never uses the network. |
 | `harnessy plan` | Shows per harness what a rollout would create, update, adopt or remove, which agent fields it drops and which skills it copies. Writes nothing, never fetches. |
 | `harnessy apply` | Fetches missing sources, then plans, prints the plan and rolls it out. There is no prompt: review with `plan` first. |
+| `harnessy start <name>` | Starts the named harness in the current directory using its existing rollout. |
 | `harnessy import <repo> <plugin>` | Turns a marketplace plugin into catalog entries ([docs/import.md](docs/import.md)). |
 | `harnessy update [repo]` | Moves sources to upstream HEAD, or with `--lock-only` locks their refs, and refreshes the lock ([docs/sources.md](docs/sources.md#updating)). |
 
 `import` and `update` change only the config dir: run `plan`, then `apply`, to roll their result out.
+
+From your project directory, run `harnessy start enmaas` for `harnesses/enmaas.yaml`. The declared runtime (`claude`, `codex` or `opencode`) must be on `PATH`. Harnessy sets the [same isolation variables as T3](docs/t3.md#the-provider-instance) and hands the terminal to the runtime. No T3 registration is needed. Run `harnessy apply` first to create the harness dir or roll out changes.
 
 ## Ownership and safety
 
@@ -104,4 +107,4 @@ A manual checklist, once per machine. Keep agent-config and Skillshare from runn
 
 Unowned hand-made items, such as the agents in `~/.codex/agents`, stay as they are.
 
-**Known leak:** Codex and OpenCode always read `~/.agents/skills` as well, and it can't be turned off. Anything written there reaches every Codex and OpenCode harness, so keep it empty. An OpenCode harness without a `t3` block isn't isolated at all, since its isolation env is set only by T3.
+**Known leak:** Codex and OpenCode always read `~/.agents/skills` as well, and it can't be turned off. Anything written there reaches every Codex and OpenCode harness, so keep it empty. Use `harnessy start <name>` or the registered T3 instance to launch OpenCode with the harness’s isolation variables.

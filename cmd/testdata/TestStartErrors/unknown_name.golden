@@ -1,0 +1,2 @@
+$ harnessy start unknown
+error: unknown harness "unknown"
