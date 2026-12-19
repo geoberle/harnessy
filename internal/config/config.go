@@ -3,15 +3,17 @@
 package config
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"sort"
 	"strings"
 
-	"sigs.k8s.io/yaml"
+	"go.yaml.in/yaml/v3"
 )
 
 // Runtime is the agent application a harness is an instance of.
@@ -49,9 +51,9 @@ type Harness struct {
 }
 
 type harnessFile struct {
-	Runtime Runtime  `json:"runtime"`
-	Dir     string   `json:"dir"`
-	Skills  []string `json:"skills"`
+	Runtime Runtime  `yaml:"runtime"`
+	Dir     string   `yaml:"dir"`
+	Skills  []string `yaml:"skills"`
 }
 
 // ResolveDir picks the config dir: the flag, then $HARNESSY_CONFIG, then
@@ -81,7 +83,7 @@ func Load(dir, home string) (Config, error) {
 	cfg := Config{Catalog: Catalog{Skills: skills}}
 	dirs := map[string]string{}
 	for _, file := range files {
-		harness, err := loadHarness(file, home, cfg.Catalog)
+		harness, err := loadHarness(file, dir, home, cfg.Catalog)
 		if err != nil {
 			return Config{}, fmt.Errorf("harness file %s: %w", file, err)
 		}
@@ -111,7 +113,7 @@ func loadSkills(dir string) (map[string]string, error) {
 	return skills, nil
 }
 
-func loadHarness(file, home string, catalog Catalog) (Harness, error) {
+func loadHarness(file, configDir, home string, catalog Catalog) (Harness, error) {
 	name := strings.TrimSuffix(filepath.Base(file), ".yaml")
 	if len(name) == 0 {
 		return Harness{}, fmt.Errorf("name: must not be empty")
@@ -121,8 +123,13 @@ func loadHarness(file, home string, catalog Catalog) (Harness, error) {
 		return Harness{}, err
 	}
 	var raw harnessFile
-	if err := yaml.Unmarshal(data, &raw); err != nil {
+	decoder := yaml.NewDecoder(bytes.NewReader(data))
+	decoder.KnownFields(true)
+	if err := decoder.Decode(&raw); err != nil && !errors.Is(err, io.EOF) {
 		return Harness{}, err
+	}
+	if err := decoder.Decode(&yaml.Node{}); !errors.Is(err, io.EOF) {
+		return Harness{}, fmt.Errorf("must hold a single YAML document")
 	}
 	switch raw.Runtime {
 	case Claude, Codex, OpenCode:
@@ -137,6 +144,15 @@ func loadHarness(file, home string, catalog Catalog) (Harness, error) {
 	dir, err := expandDir(raw.Dir, home)
 	if err != nil {
 		return Harness{}, fmt.Errorf("dir: %w", err)
+	}
+	if dir == home {
+		return Harness{}, fmt.Errorf("dir: %s is the home dir", dir)
+	}
+	if dir == configDir {
+		return Harness{}, fmt.Errorf("dir: %s is the config dir", dir)
+	}
+	if within(dir, configDir) {
+		return Harness{}, fmt.Errorf("dir: %s is inside the config dir %s", dir, configDir)
 	}
 	seen := map[string]bool{}
 	for _, skill := range raw.Skills {
@@ -164,4 +180,11 @@ func expandDir(dir, home string) (string, error) {
 		return "", fmt.Errorf("%q must be absolute or start with ~/", dir)
 	}
 	return filepath.Clean(dir), nil
+}
+
+// within reports whether path is parent or below it, comparing cleaned
+// absolute paths without resolving symlinks.
+func within(path, parent string) bool {
+	rel, err := filepath.Rel(parent, path)
+	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
 }

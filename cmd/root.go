@@ -31,6 +31,7 @@ func NewCommand() *cobra.Command {
 	}
 	cmd.PersistentFlags().IntVarP(&verbosity, "verbosity", "v", 0, "Log verbosity")
 	cmd.AddCommand(
+		newCheckCommand(),
 		newPlanCommand(),
 		newApplyCommand(),
 	)

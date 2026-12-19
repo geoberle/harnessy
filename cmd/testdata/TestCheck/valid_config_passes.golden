@@ -1,0 +1,3 @@
+$ harnessy check
+harness claude-other: ok
+harness claude-test: ok

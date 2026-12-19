@@ -123,6 +123,13 @@ func TestRollout(t *testing.T) {
 			commands: [][]string{{"apply"}},
 		},
 		{
+			name: "unknown field is rejected",
+			config: map[string]string{
+				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nskill: [foo]\n",
+			},
+			commands: [][]string{{"apply"}},
+		},
+		{
 			name: "duplicate skill reference is rejected",
 			config: map[string]string{
 				"harnesses/claude-test.yaml":  "runtime: claude\ndir: ~/.claude-test\nskills: [foo, foo]\n",
@@ -262,11 +269,11 @@ func TestReapplyChangesNothing(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			s := newSandbox(t, tt.config)
 			s.run("apply")
-			before := s.snapshot()
+			before := s.snapshot(s.home)
 			// Give a rewrite a later mtime than the first apply's.
 			time.Sleep(10 * time.Millisecond)
 			out := s.run("apply")
-			if diff := cmp.Diff(before, s.snapshot()); len(diff) > 0 {
+			if diff := cmp.Diff(before, s.snapshot(s.home)); len(diff) > 0 {
 				t.Fatalf("second apply changed the home dir (-before +after):\n%s\n%s", diff, out)
 			}
 		})
