@@ -1,4 +1,5 @@
 .DEFAULT_GOAL := help
+GOBIN ?= $(HOME)/.local/bin
 
 .PHONY: help build install test vet fmt verify-fmt verify update-goldens check plan clean
 
@@ -8,8 +9,8 @@ help: ## Show available targets
 build: ## Build bin/harnessy
 	go build -o bin/harnessy .
 
-install: ## Install this checkout with go install (override GOBIN to choose a directory)
-	go install .
+install: ## Install to ~/.local/bin (override with GOBIN)
+	GOBIN="$(GOBIN)" go install .
 
 test: ## Run the Go test suite
 	go test ./...

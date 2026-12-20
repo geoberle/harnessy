@@ -12,10 +12,11 @@ your `PATH`. From this checkout, install Harnessy into `~/.local/bin`. Make sure
 your shell searches that directory.
 
 ```sh
-make install GOBIN="$HOME/.local/bin"
+make install
 harnessy --help
 ```
 
+To choose another directory, run `make install GOBIN=/absolute/path/to/bin`.
 Without Make, use `go install github.com/geoberle/harnessy@latest`.
 Run `make help` for development targets and `make verify` before submitting changes.
 
