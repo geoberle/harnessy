@@ -1,2 +1,2 @@
 $ harnessy check
-harness codex-test: ok
+harness codex-test: runtime codex is not installed; apply installs it

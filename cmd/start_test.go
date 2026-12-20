@@ -70,6 +70,36 @@ exit 37
 	}
 }
 
+// TestStartUsesBin runs start outside the test process, for a harness whose
+// bin names an executable stub: start runs that exact binary, with an empty
+// PATH, and never installs.
+func TestStartUsesBin(t *testing.T) {
+	binary := filepath.Join(t.TempDir(), "harnessy")
+	if out, err := exec.Command("go", "build", "-o", binary, "..").CombinedOutput(); err != nil {
+		t.Fatalf("build: %v\n%s", err, out)
+	}
+	s := newSandbox(t, map[string]string{
+		"harnesses/work.yaml": "runtime: claude\ndir: ~/work\nbin: ~/my-claude\n",
+	})
+	s.populate(map[string]string{"work/existing": "untouched", "my-claude": "#!/bin/sh\necho bin-used\nexit 37\n"})
+	if err := os.Chmod(filepath.Join(s.home, "my-claude"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	// An empty PATH proves start runs the declared bin, not a runtime from
+	// PATH.
+	t.Setenv("PATH", t.TempDir())
+	command := exec.Command(binary, "start", "work", "--config", s.config)
+	command.Dir = s.home
+	out, err := command.Output()
+	var exit *exec.ExitError
+	if !errors.As(err, &exit) || exit.ExitCode() != 37 {
+		t.Fatalf("want exit 37, got %v: %s", err, out)
+	}
+	if got := string(out); got != "bin-used\n" {
+		t.Fatalf("want the declared bin's output, got %q", got)
+	}
+}
+
 func TestStartErrors(t *testing.T) {
 	for _, tt := range []struct {
 		name string
@@ -81,15 +111,17 @@ func TestStartErrors(t *testing.T) {
 		{"missing dir", []string{"missing"}},
 		{"regular file", []string{"file"}},
 		{"missing executable", []string{"work"}},
+		{"missing declared bin", []string{"bin"}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			s := newSandbox(t, map[string]string{
 				"harnesses/work.yaml":    "runtime: codex\ndir: ~/work\n",
 				"harnesses/missing.yaml": "runtime: claude\ndir: ~/missing\n",
 				"harnesses/file.yaml":    "runtime: opencode\ndir: ~/file\n",
+				"harnesses/bin.yaml":     "runtime: claude\ndir: ~/bin\nbin: ~/nope-claude\n",
 			})
 			t.Setenv("PATH", t.TempDir())
-			s.populate(map[string]string{"work/existing": "", "file": ""})
+			s.populate(map[string]string{"work/existing": "", "file": "", "bin/existing": ""})
 			before := s.snapshot(s.home)
 			assertGolden(t, s.run(append([]string{"start"}, tt.args...)...))
 			if !maps.Equal(before, s.snapshot(s.home)) {

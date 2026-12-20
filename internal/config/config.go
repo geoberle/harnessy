@@ -95,6 +95,10 @@ type Harness struct {
 	Runtime Runtime
 	// Dir is absolute, with a leading ~/ expanded to the home dir.
 	Dir string
+	// Bin is the absolute path of the runtime binary the harness declares,
+	// with a leading ~/ expanded to the home dir, or empty when the harness
+	// declares none and Harnessy finds the runtime on PATH.
+	Bin string
 	// Skills is the effective skill set: the individual skills plus the
 	// skills of every referenced bundle, each once and present in the
 	// catalog.
@@ -136,6 +140,7 @@ type T3 struct {
 type harnessFile struct {
 	Runtime      Runtime        `yaml:"runtime"`
 	Dir          string         `yaml:"dir"`
+	Bin          string         `yaml:"bin"`
 	Instructions string         `yaml:"instructions"`
 	Settings     map[string]any `yaml:"settings"`
 	APIKeyFile   string         `yaml:"apiKeyFile"`
@@ -175,6 +180,18 @@ func ResolveDir(flag, env, home string) string {
 // their dirs in store, whether or not they have been fetched yet; the
 // fetched ones are read from store, without using the network.
 func Load(dir, home string, store source.Store) (Config, error) {
+	return load(dir, home, store, true)
+}
+
+// LoadForInstall is Load for the pre-install check that runs before Sync:
+// Sync owns the cache, so a cache Sync can verify, refetch or repair must
+// not fail the check. The cache's source skills are not read; every source
+// skill reports as unfetched. Everything else is validated as in Load.
+func LoadForInstall(dir, home string, store source.Store) (Config, error) {
+	return load(dir, home, store, false)
+}
+
+func load(dir, home string, store source.Store, readCache bool) (Config, error) {
 	skills, err := loadSkills(filepath.Join(dir, "catalog", "skills"))
 	if err != nil {
 		return Config{}, err
@@ -196,9 +213,13 @@ func Load(dir, home string, store source.Store) (Config, error) {
 				}
 				return Config{}, fmt.Errorf("skill %q: provided by %s and by %s", name, other, provider)
 			}
-			skill, err := store.Skill(src, p)
-			if err != nil {
-				return Config{}, fmt.Errorf("skill %q from %s: %w", name, provider, err)
+			var skill source.Skill
+			if readCache {
+				var err error
+				skill, err = store.Skill(src, p)
+				if err != nil {
+					return Config{}, fmt.Errorf("skill %q from %s: %w", name, provider, err)
+				}
 			}
 			skills[name] = store.SkillDir(src, p)
 			sourceSkills[name] = skill
@@ -485,6 +506,12 @@ func loadHarness(file, configDir, home string, catalog Catalog) (Harness, error)
 	if err != nil {
 		return Harness{}, fmt.Errorf("dir: %w", err)
 	}
+	var bin string
+	if len(raw.Bin) > 0 {
+		if bin, err = expandDir(raw.Bin, home); err != nil {
+			return Harness{}, fmt.Errorf("bin: %w", err)
+		}
+	}
 	if err := checkReferences("bundle", raw.Bundles, catalog.Bundles); err != nil {
 		return Harness{}, fmt.Errorf("bundles: %w", err)
 	}
@@ -552,6 +579,7 @@ func loadHarness(file, configDir, home string, catalog Catalog) (Harness, error)
 		Name:         name,
 		Runtime:      raw.Runtime,
 		Dir:          dir,
+		Bin:          bin,
 		Skills:       union(skills...),
 		Agents:       union(agents...),
 		MCP:          union(mcp...),

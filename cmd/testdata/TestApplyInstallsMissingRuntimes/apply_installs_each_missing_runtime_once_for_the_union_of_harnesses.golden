@@ -1,0 +1,70 @@
+$ harnessy apply
+installing claude
+installing codex
+installing opencode
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+claude-a · ~/.claude-a
+  + dir
+
+claude-b · ~/.claude-b
+  + dir
+
+codex-c · ~/.codex-c
+  + dir
+
+opencode-d · ~/.opencode-d
+  + dir
+  + file config/opencode/service.json
+--- stub log
+curl -fsSL https://claude.ai/install.sh -o <tmp>
+shell: bash
+installer: claude CODEX_NON_INTERACTIVE=unset
+installer env: CLAUDE_CONFIG_DIR=unset CODEX_HOME=unset XDG_CONFIG_HOME=unset XDG_DATA_HOME=unset XDG_STATE_HOME=unset XDG_CACHE_HOME=unset
+curl -fsSL https://chatgpt.com/codex/install.sh -o <tmp>
+shell: sh
+installer: codex CODEX_NON_INTERACTIVE=1
+installer env: CLAUDE_CONFIG_DIR=unset CODEX_HOME=unset XDG_CONFIG_HOME=unset XDG_DATA_HOME=unset XDG_STATE_HOME=unset XDG_CACHE_HOME=unset
+curl -fsSL https://opencode.ai/v2/install -o <tmp>
+shell: bash
+installer: opencode CODEX_NON_INTERACTIVE=unset
+installer env: CLAUDE_CONFIG_DIR=unset CODEX_HOME=unset XDG_CONFIG_HOME=unset XDG_DATA_HOME=unset XDG_STATE_HOME=unset XDG_CACHE_HOME=unset
+--- home
+.claude-a/ 0755
+.claude-b/ 0755
+.codex-c/ 0755
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
+.local/state/harnessy/records/ 0755
+.local/state/harnessy/records/claude-a.json 0600
+  | {
+  |   "configDir": "$CONFIG",
+  |   "dir": "$HOME/.claude-a"
+  | }
+.local/state/harnessy/records/claude-b.json 0600
+  | {
+  |   "configDir": "$CONFIG",
+  |   "dir": "$HOME/.claude-b"
+  | }
+.local/state/harnessy/records/codex-c.json 0600
+  | {
+  |   "configDir": "$CONFIG",
+  |   "dir": "$HOME/.codex-c"
+  | }
+.local/state/harnessy/records/opencode-d.json 0600
+  | {
+  |   "configDir": "$CONFIG",
+  |   "dir": "$HOME/.opencode-d",
+  |   "files": [
+  |     {
+  |       "path": "config/opencode/service.json",
+  |       "hash": "sha256:eb02d34487ad9f05859fdf900d4f4086c54b4d99a8781c4aab7ab4ff58012b56"
+  |     }
+  |   ]
+  | }
+.opencode-d/ 0755
+.opencode-d/config/ 0755
+.opencode-d/config/opencode/ 0755
+.opencode-d/config/opencode/service.json 0644
+  | {"disabled":true}

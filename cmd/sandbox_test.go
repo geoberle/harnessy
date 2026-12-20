@@ -24,12 +24,18 @@ var update = flag.Bool("update", false, "regenerate golden fixtures")
 // home (harness dirs, state and cache live below it), a temp config dir
 // whose files may refer to both as $HOME and $CONFIG, and injected stdout
 // and stderr. HOME and HARNESSY_CONFIG point at them, so nothing
-// reaches the real user dirs. Git reads no global or system config. An
-// optional upstream repo serves as a source over file://.
+// reaches the real user dirs. PATH points at a dir that holds executable
+// stubs named after every runtime, so runtime detection finds them. Git
+// reads no global or system config. An optional upstream repo serves as a
+// source over file://.
 type sandbox struct {
 	t      *testing.T
 	home   string
 	config string
+	// bin is the dir on PATH: it holds the runtime stubs, symlinks to the
+	// tools the tests and the stub installers run, and whatever else a test
+	// puts there.
+	bin string
 	// changedAfterPlan holds files and links (values starting with "-> ")
 	// that replace what is at their paths below the home dir the first time
 	// a command writes to stdout. apply first prints the plan it made, so
@@ -42,13 +48,64 @@ type sandbox struct {
 
 func newSandbox(t *testing.T, config map[string]string) *sandbox {
 	t.Helper()
-	s := &sandbox{t: t, home: t.TempDir(), config: t.TempDir()}
+	s := &sandbox{t: t, home: t.TempDir(), config: t.TempDir(), bin: filepath.Join(t.TempDir(), "bin")}
 	t.Setenv("HOME", s.home)
 	t.Setenv("HARNESSY_CONFIG", s.config)
 	t.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
 	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
+	s.setupPATH()
 	s.configure(config)
 	return s
+}
+
+// setupPATH puts a dir on PATH that holds executable stubs named after
+// every runtime, so runtime detection finds them, symlinks to the tools the
+// tests run (git for the source commands, cat, chmod and mkdir for the stub
+// installers), and wrappers named bash and sh that log which of them a
+// command ran by name, so the install tests prove each runtime's installer
+// ran with the shell its docs declare. The real curl is deliberately not on
+// it, so a test that does not stub curl cannot reach the network.
+func (s *sandbox) setupPATH() {
+	s.t.Helper()
+	if err := os.MkdirAll(s.bin, 0755); err != nil {
+		s.t.Fatal(err)
+	}
+	for _, runtime := range []string{"claude", "codex", "opencode"} {
+		if err := os.WriteFile(filepath.Join(s.bin, runtime), nil, 0755); err != nil {
+			s.t.Fatal(err)
+		}
+	}
+	for _, tool := range []string{"git", "cat", "chmod", "mkdir"} {
+		real, err := exec.LookPath(tool)
+		if err != nil {
+			continue
+		}
+		if err := os.Symlink(real, filepath.Join(s.bin, tool)); err != nil {
+			s.t.Fatal(err)
+		}
+	}
+	for _, shell := range []string{"bash", "sh"} {
+		real, err := exec.LookPath(shell)
+		if err != nil {
+			continue
+		}
+		wrapper := "#!/bin/sh\necho \"shell: ${0##*/}\" >> \"${STUB_LOG:-/dev/null}\"\nexec " + real + " \"$@\"\n"
+		if err := os.WriteFile(filepath.Join(s.bin, shell), []byte(wrapper), 0755); err != nil {
+			s.t.Fatal(err)
+		}
+	}
+	s.t.Setenv("PATH", s.bin)
+}
+
+// unstub removes the named runtimes' stubs from PATH, so detection treats
+// them as missing.
+func (s *sandbox) unstub(runtimes ...string) {
+	s.t.Helper()
+	for _, runtime := range runtimes {
+		if err := os.Remove(filepath.Join(s.bin, runtime)); err != nil {
+			s.t.Fatal(err)
+		}
+	}
 }
 
 // configure writes files below the config dir, expanding $HOME, $CONFIG,
@@ -185,6 +242,27 @@ func (s *sandbox) populate(entries map[string]string) {
 			s.t.Fatal(err)
 		}
 	}
+}
+
+// tamper stands in for a cache someone edited by hand between two
+// commands: it removes the paths whose value is "- ", then writes the
+// rest the way populate does.
+func (s *sandbox) tamper(entries map[string]string) {
+	s.t.Helper()
+	var write map[string]string
+	for path, content := range entries {
+		if content != "- " {
+			if write == nil {
+				write = map[string]string{}
+			}
+			write[path] = content
+			continue
+		}
+		if err := os.RemoveAll(filepath.Join(s.home, s.expand(path))); err != nil {
+			s.t.Fatal(err)
+		}
+	}
+	s.populate(write)
 }
 
 // run executes one harnessy command and returns its stdout, stderr and

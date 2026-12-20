@@ -5,6 +5,7 @@ import (
 	"io"
 
 	"github.com/geoberle/harnessy/internal/config"
+	"github.com/geoberle/harnessy/internal/install"
 	"github.com/spf13/cobra"
 )
 
@@ -27,8 +28,9 @@ func newCheckCommand() *cobra.Command {
 }
 
 // Check loads the config dir, which validates its catalog, lock and harness
-// files without fetching sources, and lists each valid harness. The skills
-// of a source the cache does not hold yet are checked by apply.
+// files without fetching sources, and lists each valid harness, reporting a
+// runtime or bin that is missing without installing it. The skills of a
+// source the cache does not hold yet are checked by apply.
 func (o *ValidatedOptions) Check(out io.Writer) error {
 	cfg, err := config.Load(o.ConfigDir, o.Home, o.Store)
 	if err != nil {
@@ -38,7 +40,11 @@ func (o *ValidatedOptions) Check(out io.Writer) error {
 		return err
 	}
 	for _, harness := range cfg.Harnesses {
-		if _, err := fmt.Fprintf(out, "harness %s: ok\n", harness.Name); err != nil {
+		status := "ok"
+		if warn := install.Warning(harness, o.Home); len(warn) > 0 {
+			status = warn
+		}
+		if _, err := fmt.Fprintf(out, "harness %s: %s\n", harness.Name, status); err != nil {
 			return err
 		}
 	}

@@ -33,6 +33,7 @@ review:
 ```yaml
 runtime: claude                  # claude, codex or opencode; required
 dir: ~/.claude-personal          # absolute or ~/; required, no default
+bin: ~/.local/bin/claude         # absolute or ~/; the runtime binary to run
 instructions: instructions/personal.md
 apiKeyFile: ~/.secrets/anthropic-key
 settings:
@@ -47,7 +48,9 @@ t3:
 
 A harness gets the union of its bundles' members and its own `skills`, `agents` and `mcp`.
 
-A harness dir can be under home, but can't be home or contain it. It can't equal, contain or sit inside another harness dir, the config dir, the state dir (`~/.local/state/harnessy`) or the cache dir (`~/.cache/harnessy`). Harnessy checks symlink aliases and respects the filesystem's case sensitivity. If it can't determine case sensitivity without writing, it treats missing names that differ only in case as aliases. Only `apply` creates missing harness dirs. A runtime dir that no harness file names, such as `~/.claude`, is never touched.
+**`bin`** names the runtime binary, absolute or `~/`. Harnessy runs that exact binary and never installs it; `apply` aborts when it is missing or not executable. Without `bin`, Harnessy finds the runtime on `PATH`, and `apply` installs a missing one the way its upstream docs declare. `plan` and `check` warn about a missing runtime or `bin` and never install.
+
+A harness dir can be under home, but can't be home or contain it. It can't equal, contain or sit inside another harness dir, the config dir, the state dir (`~/.local/state/harnessy`) or the cache dir (`~/.cache/harnessy`). Harnessy checks symlink aliases and respects the filesystem's case sensitivity. If it can't determine case sensitivity without writing, it treats missing names that differ only in case as aliases. Only `apply` creates missing harness dirs. A runtime dir that no harness file names, such as `~/.claude`, is never touched, except by the upstream installer that `apply` runs for a missing runtime: Claude's installer writes `~/.claude/downloads`, Codex's defaults to `~/.codex/packages` and OpenCode's to `~/.opencode`.
 
 - `settings`, `instructions`, `apiKeyFile`: [settings.md](settings.md)
 - `mcp`: [mcp.md](mcp.md)

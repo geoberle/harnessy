@@ -1,0 +1,2 @@
+$ harnessy check
+harness claude-test: bin ~/claude-dir is missing or not executable; apply aborts

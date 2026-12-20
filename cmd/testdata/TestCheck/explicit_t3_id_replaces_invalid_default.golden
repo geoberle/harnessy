@@ -1,2 +1,2 @@
 $ harnessy check
-harness 1claude: ok
+harness 1claude: runtime claude is not installed; apply installs it
