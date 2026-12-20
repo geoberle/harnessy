@@ -1,0 +1,2 @@
+$ harnessy check
+error: harness file $CONFIG/harnesses/work.yaml: t3: enabled: must be a boolean

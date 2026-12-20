@@ -1,0 +1,45 @@
+$ harnessy plan
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+work · ~/.work
+  + dir
+  T3 · ~/.t3/userdata/settings.json
+  + homePath  ~/.work
+  + driver  claudeAgent
+  = enabled  true
+$ harnessy apply
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+work · ~/.work
+  + dir
+  T3 · ~/.t3/userdata/settings.json
+  + homePath  ~/.work
+  + driver  claudeAgent
+  = enabled  true
+$ harnessy plan
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+work · ~/.work
+  T3 · ~/.t3/userdata/settings.json
+  ~ enabled  true → false
+$ harnessy apply
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+work · ~/.work
+  T3 · ~/.t3/userdata/settings.json
+  ~ enabled  true → false
+$ harnessy plan
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+work · ~/.work
+  T3 · ~/.t3/userdata/settings.json
+  - enabled  false
+$ harnessy apply
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+work · ~/.work
+  T3 · ~/.t3/userdata/settings.json
+  - enabled  false
+$ harnessy plan
+work · ~/.work
+  no changes

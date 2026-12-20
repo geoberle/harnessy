@@ -1,0 +1,7 @@
+$ harnessy apply
+error: harness work: $HOME/.t3/userdata/settings.json: entry providerInstances.work.enabled exists and differs from the declared one
+--- home
+.t3/ 0755
+.t3/userdata/ 0755
+.t3/userdata/settings.json 0644
+  | {"providerInstances":{"work":{"enabled":true}}}

@@ -625,6 +625,30 @@ func TestCheck(t *testing.T) {
 			},
 		},
 		{
+			name: "t3 enabled rejects a quoted boolean",
+			config: map[string]string{
+				"harnesses/work.yaml": "runtime: codex\ndir: ~/.work\nt3: {enabled: 'false'}\n",
+			},
+		},
+		{
+			name: "t3 enabled rejects null",
+			config: map[string]string{
+				"harnesses/work.yaml": "runtime: codex\ndir: ~/.work\nt3: {enabled: null}\n",
+			},
+		},
+		{
+			name: "t3 enabled rejects yes",
+			config: map[string]string{
+				"harnesses/work.yaml": "runtime: codex\ndir: ~/.work\nt3: {enabled: yes}\n",
+			},
+		},
+		{
+			name: "t3 enabled rejects a number",
+			config: map[string]string{
+				"harnesses/work.yaml": "runtime: codex\ndir: ~/.work\nt3: {enabled: 1}\n",
+			},
+		},
+		{
 			name: "empty t3 block passes",
 			config: map[string]string{
 				"harnesses/codex-test.yaml": "runtime: codex\ndir: ~/.codex-test\nt3: {}\n",

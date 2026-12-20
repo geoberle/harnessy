@@ -43,7 +43,7 @@
 // A harness with a t3 block is a T3 Code provider instance whose id defaults
 // to the harness name. Its entries are in T3's settings.json (T3 Code v0.1.16,
 // packages/contracts/src/providerInstance.ts and settings.ts):
-// providerInstances.<id> holds the driver, displayName, the launch env as
+// providerInstances.<id> holds the driver, displayName, enabled, the launch env as
 // environment and the driver's config with customModels; the model picker's
 // favorites and providerModelPreferences.<id>.hiddenModels are shared with
 // T3. A Claude or Codex instance's config.homePath is the harness dir, which
@@ -275,6 +275,9 @@ func t3State(harness config.Harness) []Entry {
 	entries := []Entry{entry(t3Drivers[harness.Runtime], "driver")}
 	if len(harness.T3.DisplayName) > 0 {
 		entries = append(entries, entry(harness.T3.DisplayName, "displayName"))
+	}
+	if harness.T3.Enabled != nil {
+		entries = append(entries, entry(*harness.T3.Enabled, "enabled"))
 	}
 	if harness.Runtime != config.OpenCode {
 		home := entry(harness.Dir, "config", "homePath")
