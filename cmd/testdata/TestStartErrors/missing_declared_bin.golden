@@ -1,0 +1,2 @@
+$ harnessy start bin
+error: start $HOME/nope-claude: no such file or directory

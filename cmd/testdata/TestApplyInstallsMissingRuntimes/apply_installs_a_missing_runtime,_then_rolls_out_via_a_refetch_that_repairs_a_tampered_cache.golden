@@ -1,0 +1,54 @@
+$ harnessy apply
+installing claude
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+claude-test · ~/.claude-test
+  + dir
+  + link skills/bar → ~/.cache/harnessy/sources/$KEY/$COMMIT0/skills/bar
+  + link skills/foo → ~/.cache/harnessy/sources/$KEY/$COMMIT0/skills/foo
+$ tamper
+$ harnessy apply
+claude-test · ~/.claude-test
+  no changes
+--- stub log
+curl -fsSL https://claude.ai/install.sh -o <tmp>
+shell: bash
+installer: claude CODEX_NON_INTERACTIVE=unset
+installer env: CLAUDE_CONFIG_DIR=unset CODEX_HOME=unset XDG_CONFIG_HOME=unset XDG_DATA_HOME=unset XDG_STATE_HOME=unset XDG_CACHE_HOME=unset
+--- home
+.cache/ 0755
+.cache/harnessy/ 0755
+.cache/harnessy/sources/ 0755
+.cache/harnessy/sources/$KEY/ 0755
+.cache/harnessy/sources/$KEY/$COMMIT0/ 0755
+.cache/harnessy/sources/$KEY/$COMMIT0/.git/
+.cache/harnessy/sources/$KEY/$COMMIT0/skills/ 0755
+.cache/harnessy/sources/$KEY/$COMMIT0/skills/bar/ 0755
+.cache/harnessy/sources/$KEY/$COMMIT0/skills/bar/SKILL.md 0644
+  | bar
+.cache/harnessy/sources/$KEY/$COMMIT0/skills/foo/ 0755
+.cache/harnessy/sources/$KEY/$COMMIT0/skills/foo/SKILL.md 0644
+  | foo
+.claude-test/ 0755
+.claude-test/skills/ 0755
+.claude-test/skills/bar -> $HOME/.cache/harnessy/sources/$KEY/$COMMIT0/skills/bar
+.claude-test/skills/foo -> $HOME/.cache/harnessy/sources/$KEY/$COMMIT0/skills/foo
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
+.local/state/harnessy/records/ 0755
+.local/state/harnessy/records/claude-test.json 0600
+  | {
+  |   "configDir": "$CONFIG",
+  |   "dir": "$HOME/.claude-test",
+  |   "links": [
+  |     {
+  |       "path": "skills/bar",
+  |       "target": "$HOME/.cache/harnessy/sources/$KEY/$COMMIT0/skills/bar"
+  |     },
+  |     {
+  |       "path": "skills/foo",
+  |       "target": "$HOME/.cache/harnessy/sources/$KEY/$COMMIT0/skills/foo"
+  |     }
+  |   ]
+  | }

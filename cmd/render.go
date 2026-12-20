@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/geoberle/harnessy/internal/install"
 	"github.com/geoberle/harnessy/internal/native"
 	"github.com/geoberle/harnessy/internal/plan"
 	"golang.org/x/term"
@@ -60,6 +61,9 @@ func (o *CompletedOptions) printPlan(out io.Writer) error {
 		}
 		for _, field := range slices.Sorted(maps.Keys(agents)) {
 			fmt.Fprintf(&p, "  ! %s omitted for %s\n", printable(field), printable(strings.Join(agents[field], ", ")))
+		}
+		if warn := install.Warning(h.Harness, o.Home); len(warn) > 0 {
+			fmt.Fprintf(&p, "  ! %s\n", printable(warn))
 		}
 	}
 	if legend {

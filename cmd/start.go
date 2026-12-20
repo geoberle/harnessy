@@ -61,7 +61,13 @@ func launch(harness config.Harness) error {
 		return fmt.Errorf("harness dir %s is not a dir", harness.Dir)
 	}
 
-	cmd := exec.Command(string(harness.Runtime))
+	// A harness that declares a bin runs that exact binary; Harnessy never
+	// installs it.
+	name := string(harness.Runtime)
+	if len(harness.Bin) > 0 {
+		name = harness.Bin
+	}
+	cmd := exec.Command(name)
 	if cmd.Err != nil {
 		return cmd.Err
 	}

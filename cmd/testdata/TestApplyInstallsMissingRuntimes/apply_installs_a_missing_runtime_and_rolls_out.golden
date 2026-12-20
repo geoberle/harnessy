@@ -1,0 +1,31 @@
+$ harnessy apply
+installing claude
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+claude-test · ~/.claude-test
+  + dir
+  + link skills/foo → $CONFIG/catalog/skills/foo
+--- stub log
+curl -fsSL https://claude.ai/install.sh -o <tmp>
+shell: bash
+installer: claude CODEX_NON_INTERACTIVE=unset
+installer env: CLAUDE_CONFIG_DIR=unset CODEX_HOME=unset XDG_CONFIG_HOME=unset XDG_DATA_HOME=unset XDG_STATE_HOME=unset XDG_CACHE_HOME=unset
+--- home
+.claude-test/ 0755
+.claude-test/skills/ 0755
+.claude-test/skills/foo -> $CONFIG/catalog/skills/foo
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
+.local/state/harnessy/records/ 0755
+.local/state/harnessy/records/claude-test.json 0600
+  | {
+  |   "configDir": "$CONFIG",
+  |   "dir": "$HOME/.claude-test",
+  |   "links": [
+  |     {
+  |       "path": "skills/foo",
+  |       "target": "$CONFIG/catalog/skills/foo"
+  |     }
+  |   ]
+  | }

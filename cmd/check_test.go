@@ -34,6 +34,33 @@ func TestCheck(t *testing.T) {
 			},
 		},
 		{
+			name: "missing runtime is reported",
+			config: map[string]string{
+				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\n",
+			},
+		},
+		{
+			name: "missing bin is reported",
+			config: map[string]string{
+				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nbin: ~/nope-claude\n",
+			},
+		},
+		{
+			name: "a dir declared as bin is reported",
+			config: map[string]string{
+				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nbin: ~/claude-dir\n",
+			},
+			home: map[string]string{"claude-dir/inner": ""},
+		},
+		{
+			name: "declared binary that exists passes",
+			config: map[string]string{
+				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nbin: ~/my-claude\n",
+			},
+			home:  map[string]string{"my-claude": "#!/bin/sh\n"},
+			modes: map[string]os.FileMode{"my-claude": 0755},
+		},
+		{
 			name:   "config dir without harness files passes",
 			config: map[string]string{"catalog/skills/foo/SKILL.md": "foo\n"},
 		},
@@ -65,6 +92,12 @@ func TestCheck(t *testing.T) {
 			name: "relative dir is rejected",
 			config: map[string]string{
 				"harnesses/claude-test.yaml": "runtime: claude\ndir: .claude-test\n",
+			},
+		},
+		{
+			name: "relative bin is rejected",
+			config: map[string]string{
+				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nbin: my-claude\n",
 			},
 		},
 		{

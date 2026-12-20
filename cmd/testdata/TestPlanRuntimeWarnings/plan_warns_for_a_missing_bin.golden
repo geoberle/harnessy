@@ -1,0 +1,8 @@
+$ harnessy plan
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+claude-test · ~/.claude-test
+  + dir
+  ! bin ~/nope-claude is missing or not executable; apply aborts
+--- stub log
+--- home

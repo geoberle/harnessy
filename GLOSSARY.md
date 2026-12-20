@@ -2,6 +2,8 @@
 
 **Runtime**: An agent application: Claude Code, Codex or OpenCode. Harnessy knows a fixed set of runtimes.
 
+**Runtime binary**: The executable a runtime runs from. A harness declares it with `bin`, or Harnessy finds it on `PATH`. Apply puts a missing runtime binary on the machine the way its upstream docs declare, and never installs a declared `bin`.
+
 **Harness**: One isolated instance of a runtime, bound to its own config dir (e.g. claude-personal, enmass, codex). It is declared by a harness file, and the file's presence on a machine creates the harness. Without the file, Harnessy forgets the harness and removes nothing from it.
 
 **Agent**: A subagent definition (e.g. david, steve) that a harness can reference. It never means a harness or a runtime.

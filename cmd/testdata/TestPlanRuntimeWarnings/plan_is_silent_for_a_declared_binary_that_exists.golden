@@ -1,0 +1,9 @@
+$ harnessy plan
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+claude-test · ~/.claude-test
+  + dir
+--- stub log
+--- home
+my-claude 0755
+  | #!/bin/sh

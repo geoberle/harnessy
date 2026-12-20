@@ -7,14 +7,20 @@ config files and starts the profile in your current project.
 
 ## Install
 
-Install [Go](https://go.dev/doc/install) and put the runtime you want to use on
-your `PATH`. From this checkout, install Harnessy into `~/.local/bin`. Make sure
-your shell searches that directory.
+Install [Go](https://go.dev/doc/install), `curl` and `bash`. From this
+checkout, install Harnessy into `~/.local/bin`. Make sure your shell searches
+that directory.
 
 ```sh
 make install
 harnessy --help
 ```
+
+`apply` installs a runtime a harness uses when it is not on your `PATH`, the
+way its upstream docs declare. opencode installs to `~/.opencode/bin`, which
+may not be on your `PATH` yet, so the first apply may fail and a second run
+after a new shell succeeds. A harness that declares `bin` runs that exact
+binary, and `apply` never installs it.
 
 To choose another directory, run `make install GOBIN=/absolute/path/to/bin`.
 Without Make, use `go install github.com/geoberle/harnessy@latest`.
@@ -48,7 +54,7 @@ whole config directory and proceeds without prompting.
 | `=` claim | The item already matches. Harnessy will manage it from now on. |
 | `~` update | Check both values. A manual edit may be overwritten. |
 | `-` remove | Confirm you no longer need the item. |
-| `!` warning | Check for drift, pending downloads or fields the runtime drops. |
+| `!` warning | Check for drift, pending downloads, a missing runtime binary or fields the runtime drops. |
 
 Use `NO_COLOR=1 harnessy plan` for plain output. A `forget` entry means
 Harnessy stops managing the item and leaves it in place.

@@ -1,6 +1,8 @@
 package cmd
 
 import (
+	"github.com/geoberle/harnessy/internal/config"
+	"github.com/geoberle/harnessy/internal/install"
 	"github.com/spf13/cobra"
 )
 
@@ -13,6 +15,12 @@ func newApplyCommand() *cobra.Command {
 remove what it no longer declares. A harness whose harness file is gone is
 forgotten: nothing is removed, and its rollout record is kept and ignored.
 
+Apply first puts every runtime the config dir's harnesses use on the
+machine the way its upstream docs declare, at most once per runtime, even
+when the plan would show no changes. A harness that declares bin runs that
+exact binary: apply never installs it, and aborts when it is missing or not
+executable.
+
 Apply never writes through a symlink in a harness dir, checks each item
 again right before it acts on it, and stops when one changed since the
 plan. Every existing file it replaces is copied byte for byte to
@@ -20,7 +28,22 @@ plan. Every existing file it replaces is copied byte for byte to
 lowest n that no earlier backup of that file holds.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
-			completed, err := o.complete(cmd.Context(), true)
+			validated, err := o.Validate()
+			if err != nil {
+				return err
+			}
+			// The install comes first, before the plan is made, printed
+			// or anything is written. The load skips what the cache
+			// holds of its sources: Sync owns the cache, and a checkout
+			// it would refetch and repair must not fail the pre-pass.
+			cfg, err := config.LoadForInstall(validated.ConfigDir, validated.Home, validated.Store)
+			if err != nil {
+				return err
+			}
+			if err := install.Ensure(cmd.Context(), validated.Home, cfg.Harnesses, cmd.OutOrStdout()); err != nil {
+				return err
+			}
+			completed, err := validated.Complete(cmd.Context(), true)
 			if err != nil {
 				return err
 			}

@@ -1,0 +1,6 @@
+$ harnessy apply
+error: harness claude-test: bin ~/my-claude is missing or not executable; apply aborts
+--- stub log
+--- home
+my-claude 0644
+  | #!/bin/sh

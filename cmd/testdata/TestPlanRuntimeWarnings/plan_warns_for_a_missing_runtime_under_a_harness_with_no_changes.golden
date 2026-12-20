@@ -1,0 +1,18 @@
+$ harnessy plan
+claude-test · ~/.claude-test
+  no changes
+  ! runtime claude is not installed; apply installs it
+--- stub log
+--- home
+.claude-test/ 0755
+.claude-test/kept 0644
+  | kept
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
+.local/state/harnessy/records/ 0755
+.local/state/harnessy/records/claude-test.json 0644
+  | {
+  |   "configDir": "$CONFIG",
+  |   "dir": "$HOME/.claude-test"
+  | }
