@@ -1,5 +1,5 @@
 $ harnessy plan
-error: harness claude-old: rollout record $HOME/.local/state/harnessy/records/claude-old.json: link path "../x" must lie inside the harness dir
+error: rollout record $HOME/.local/state/harnessy/records/claude-old.json: link path "../x" must lie inside the harness dir
 --- home
 .local/ 0755
 .local/state/ 0755

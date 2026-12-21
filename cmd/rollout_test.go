@@ -1365,6 +1365,16 @@ func TestRollout(t *testing.T) {
 			commands: [][]string{{"plan"}},
 		},
 		{
+			name: "config dir holding the dir of a harness another config dir rolled out first is refused",
+			config: map[string]string{
+				"harnesses/personal.yaml": "runtime: claude\ndir: ~/.personal\n",
+			},
+			home: map[string]string{
+				"work-config/harnesses/work.yaml": "runtime: claude\ndir: $CONFIG/work\n",
+			},
+			commands: [][]string{{"apply", "--config", "$HOME/work-config"}, {"plan"}, {"apply"}},
+		},
+		{
 			name: "harness dir containing another config dir that owns a rollout record is refused",
 			config: map[string]string{
 				"harnesses/work.yaml": "runtime: claude\ndir: ~/nest\n",
@@ -1994,7 +2004,11 @@ func TestRollout(t *testing.T) {
 			s.changedAfterPlan = tt.changedAfterPlan
 			var out strings.Builder
 			for _, args := range tt.commands {
-				out.WriteString(s.run(args...))
+				var expanded []string
+				for _, arg := range args {
+					expanded = append(expanded, s.expand(arg))
+				}
+				out.WriteString(s.run(expanded...))
 			}
 			settings, err := os.ReadFile(filepath.Join(s.home, ".t3", "userdata", "settings.json"))
 			if err != nil && !errors.Is(err, fs.ErrNotExist) {

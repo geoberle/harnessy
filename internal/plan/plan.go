@@ -145,10 +145,14 @@ type DirOp struct {
 // configDir owns the records the plan stores; a rollout record without a
 // harness file is ignored, except that no harness dir may equal, contain or
 // sit inside the dir of one another config dir owns, or that config dir,
-// and no harness may share a T3 provider with it.
+// no harness may share a T3 provider with it, and configDir may not equal,
+// contain or sit inside its dir.
 func Make(cfg config.Config, configDir, stateDir, t3Dir string) (Plan, error) {
 	recordPaths, err := filepath.Glob(filepath.Join(stateDir, "records", "*.json"))
 	if err != nil {
+		return Plan{}, err
+	}
+	if err := checkForeignDirs(recordPaths, configDir); err != nil {
 		return Plan{}, err
 	}
 	var p Plan
@@ -193,6 +197,25 @@ func checkForeignOwnership(harness config.Harness, recordPaths []string, configD
 					return fmt.Errorf("T3 provider %s belongs to harness %s, owned by config dir %s", *harness.T3.ID, name, record.ConfigDir)
 				}
 			}
+		}
+	}
+	return nil
+}
+
+// checkForeignDirs keeps configDir out of the harness dirs of other config
+// dirs, whichever of them rolled out first.
+func checkForeignDirs(recordPaths []string, configDir string) error {
+	for _, recordPath := range recordPaths {
+		record, err := loadRecord(recordPath)
+		if err != nil {
+			return fmt.Errorf("rollout record %s: %w", recordPath, err)
+		}
+		if record == nil || len(record.ConfigDir) == 0 || record.ConfigDir == configDir || sameDir(record.ConfigDir, configDir) {
+			continue
+		}
+		name := strings.TrimSuffix(filepath.Base(recordPath), ".json")
+		if err := config.CheckOverlap("dir of harness "+name, record.Dir, configDir); err != nil {
+			return fmt.Errorf("config dir %w, owned by config dir %s", err, record.ConfigDir)
 		}
 	}
 	return nil
