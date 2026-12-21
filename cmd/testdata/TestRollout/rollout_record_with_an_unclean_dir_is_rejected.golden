@@ -1,5 +1,5 @@
 $ harnessy plan
-error: harness claude-test: rollout record $HOME/.local/state/harnessy/records/claude-test.json: dir "$HOME/.claude-test/" must be absolute and clean
+error: rollout record $HOME/.local/state/harnessy/records/claude-test.json: dir "$HOME/.claude-test/" must be absolute and clean
 --- home
 .local/ 0755
 .local/state/ 0755

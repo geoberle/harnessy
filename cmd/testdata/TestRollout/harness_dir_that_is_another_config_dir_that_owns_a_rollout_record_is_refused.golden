@@ -1,0 +1,14 @@
+$ harnessy plan
+error: harness work: dir $HOME/personal-config is the config dir of harness personal
+--- home
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
+.local/state/harnessy/records/ 0755
+.local/state/harnessy/records/personal.json 0644
+  | {"configDir": "$HOME/personal-config", "dir": "$HOME/.personal"}
+personal-config/ 0755
+personal-config/harnesses/ 0755
+personal-config/harnesses/personal.yaml 0644
+  | runtime: claude
+  | dir: ~/.personal

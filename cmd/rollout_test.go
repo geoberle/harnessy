@@ -1311,6 +1311,112 @@ func TestRollout(t *testing.T) {
 			commands: [][]string{{"plan"}, {"apply"}},
 		},
 		{
+			name: "harness dir inside the dir of a harness another config dir owns is refused",
+			config: map[string]string{
+				"harnesses/claude-scratch.yaml": "runtime: claude\ndir: ~/.claude-real/sub\n",
+			},
+			home: map[string]string{
+				".local/state/harnessy/records/claude-real.json": `{"configDir": "$HOME/real-config", "dir": "$HOME/.claude-real"}` + "\n",
+			},
+			commands: [][]string{{"plan"}, {"apply"}},
+		},
+		{
+			name: "harness dir containing the dir of a harness another config dir owns is refused",
+			config: map[string]string{
+				"harnesses/claude-scratch.yaml": "runtime: claude\ndir: ~/nest\n",
+			},
+			home: map[string]string{
+				".local/state/harnessy/records/claude-real.json": `{"configDir": "$HOME/real-config", "dir": "$HOME/nest/.claude-real"}` + "\n",
+			},
+			commands: [][]string{{"plan"}, {"apply"}},
+		},
+		{
+			name: "harness dir inside another config dir that owns a rollout record is refused",
+			config: map[string]string{
+				"harnesses/work.yaml": "runtime: claude\ndir: ~/personal-config/work\n",
+			},
+			home: map[string]string{
+				"personal-config/harnesses/personal.yaml":     "runtime: claude\ndir: ~/.personal\n",
+				".local/state/harnessy/records/personal.json": `{"configDir": "$HOME/personal-config", "dir": "$HOME/.personal"}` + "\n",
+			},
+			commands: [][]string{{"check"}, {"plan"}, {"apply"}},
+		},
+		{
+			name: "harness dir reaching the dir of a harness another config dir owns through a link is refused",
+			config: map[string]string{
+				"harnesses/claude-scratch.yaml": "runtime: claude\ndir: ~/.claude/sub\n",
+			},
+			home: map[string]string{
+				".claude-real/file": "",
+				".claude":           "-> $HOME/.claude-real",
+				".local/state/harnessy/records/claude-real.json": `{"configDir": "$HOME/real-config", "dir": "$HOME/.claude-real"}` + "\n",
+			},
+			commands: [][]string{{"plan"}},
+		},
+		{
+			name: "harness dir that is another config dir that owns a rollout record is refused",
+			config: map[string]string{
+				"harnesses/work.yaml": "runtime: claude\ndir: ~/personal-config\n",
+			},
+			home: map[string]string{
+				"personal-config/harnesses/personal.yaml":     "runtime: claude\ndir: ~/.personal\n",
+				".local/state/harnessy/records/personal.json": `{"configDir": "$HOME/personal-config", "dir": "$HOME/.personal"}` + "\n",
+			},
+			commands: [][]string{{"plan"}},
+		},
+		{
+			name: "config dir holding the dir of a harness another config dir rolled out first is refused",
+			config: map[string]string{
+				"harnesses/personal.yaml": "runtime: claude\ndir: ~/.personal\n",
+			},
+			home: map[string]string{
+				"work-config/harnesses/work.yaml": "runtime: claude\ndir: $CONFIG/work\n",
+			},
+			commands: [][]string{{"apply", "--config", "$HOME/work-config"}, {"plan"}, {"apply"}},
+		},
+		{
+			name: "harness dir containing another config dir that owns a rollout record is refused",
+			config: map[string]string{
+				"harnesses/work.yaml": "runtime: claude\ndir: ~/nest\n",
+			},
+			home: map[string]string{
+				".local/state/harnessy/records/personal.json": `{"configDir": "$HOME/nest/personal-config", "dir": "$HOME/.personal"}` + "\n",
+			},
+			commands: [][]string{{"plan"}, {"apply"}},
+		},
+		{
+			name: "harness dir reaching another config dir through a link is refused",
+			config: map[string]string{
+				"harnesses/work.yaml": "runtime: claude\ndir: ~/personal-link/work\n",
+			},
+			home: map[string]string{
+				"personal-config/harnesses/personal.yaml": "runtime: claude\ndir: ~/.personal\n",
+				"personal-link": "-> $HOME/personal-config",
+				".local/state/harnessy/records/personal.json": `{"configDir": "$HOME/personal-config", "dir": "$HOME/.personal"}` + "\n",
+			},
+			commands: [][]string{{"plan"}},
+		},
+		{
+			name: "harness dir inside the dir of a harness the same config dir owns under another name is planned",
+			config: map[string]string{
+				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-old/sub\n",
+			},
+			home: map[string]string{
+				".local/state/harnessy/records/claude-old.json": `{"configDir": "$CONFIG", "dir": "$HOME/.claude-old"}` + "\n",
+			},
+			commands: [][]string{{"plan"}},
+		},
+		{
+			name: "harness dir inside the dir of a rollout record without an owner is planned",
+			config: map[string]string{
+				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-old/sub\n",
+			},
+			home: map[string]string{
+				".local/state/harnessy/records/claude-old.json": `{"dir": "$HOME/.claude-old"}` + "\n",
+			},
+			commands: [][]string{{"plan"}},
+		},
+		{
 			name: "config dir reached through another path owns its rollout records",
 			config: map[string]string{
 				"harnesses/claude-test.yaml":  "runtime: claude\ndir: ~/.claude-test\nskills: [foo]\n",
@@ -1898,7 +2004,11 @@ func TestRollout(t *testing.T) {
 			s.changedAfterPlan = tt.changedAfterPlan
 			var out strings.Builder
 			for _, args := range tt.commands {
-				out.WriteString(s.run(args...))
+				var expanded []string
+				for _, arg := range args {
+					expanded = append(expanded, s.expand(arg))
+				}
+				out.WriteString(s.run(expanded...))
 			}
 			settings, err := os.ReadFile(filepath.Join(s.home, ".t3", "userdata", "settings.json"))
 			if err != nil && !errors.Is(err, fs.ErrNotExist) {
@@ -2107,6 +2217,34 @@ func TestReapplyChangesNothing(t *testing.T) {
 			if diff := cmp.Diff(before, s.snapshot(s.home)); len(diff) > 0 {
 				t.Fatalf("second apply changed the home dir (-before +after):\n%s\n%s", diff, out)
 			}
+		})
+	}
+}
+
+// TestForeignDirCase compares a harness dir with the dir of a harness
+// another config dir owns by the filesystem's case rules, like check does
+// within one config dir.
+func TestForeignDirCase(t *testing.T) {
+	for _, tt := range []struct{ name, owned, dir, probe, alias string }{
+		{"ascii", "Real/New", "real/new/sub", "Real", "real"},
+		{"unicode", "Σ/New", "ς/new/sub", "Σ", "ς"},
+		{"missing", "Real/Σ", "Real/ς/sub", "Real", "real"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			s := newSandbox(t, map[string]string{
+				"harnesses/scratch.yaml": "runtime: codex\ndir: ~/" + tt.dir + "\n",
+			})
+			s.populate(map[string]string{
+				tt.probe + "/file":                        "",
+				".local/state/harnessy/records/real.json": `{"configDir": "$HOME/real-config", "dir": "$HOME/` + tt.owned + `"}` + "\n",
+			})
+			name := "insensitive"
+			if _, err := os.Stat(filepath.Join(s.home, tt.alias)); os.IsNotExist(err) {
+				name = "sensitive"
+			} else if err != nil {
+				t.Fatal(err)
+			}
+			t.Run(name, func(t *testing.T) { assertGolden(t, s.run("plan")) })
 		})
 	}
 }

@@ -10,5 +10,5 @@ A machine can have several config dirs, such as a personal one on GitHub and a w
 ## Consequences
 
 - Resource names only need to be unique within one config dir; the same skill or agent can exist in both.
-- Harness names, harness dirs and T3 provider IDs are effectively unique across all config dirs on the machine, because ownership refuses a second owner.
+- Harness names and T3 provider IDs are effectively unique across all config dirs on the machine, because ownership refuses a second owner. Harness dirs are kept further apart: none can equal, contain or sit inside a harness dir that another config dir has rolled out, or that config dir itself.
 - Moving a harness between config dirs needs a transfer, not a copy of the harness file.

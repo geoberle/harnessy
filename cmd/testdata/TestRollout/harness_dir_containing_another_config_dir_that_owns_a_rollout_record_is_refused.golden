@@ -1,0 +1,11 @@
+$ harnessy plan
+error: harness work: dir $HOME/nest contains the config dir of harness personal $HOME/nest/personal-config
+$ harnessy apply
+error: harness work: dir $HOME/nest contains the config dir of harness personal $HOME/nest/personal-config
+--- home
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
+.local/state/harnessy/records/ 0755
+.local/state/harnessy/records/personal.json 0644
+  | {"configDir": "$HOME/nest/personal-config", "dir": "$HOME/.personal"}

@@ -1,0 +1,24 @@
+$ harnessy apply --config $HOME/work-config
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+work · $CONFIG/work
+  + dir
+$ harnessy plan
+error: config dir $CONFIG contains the dir of harness work $CONFIG/work, owned by config dir $HOME/work-config
+$ harnessy apply
+error: config dir $CONFIG contains the dir of harness work $CONFIG/work, owned by config dir $HOME/work-config
+--- home
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
+.local/state/harnessy/records/ 0755
+.local/state/harnessy/records/work.json 0600
+  | {
+  |   "configDir": "$HOME/work-config",
+  |   "dir": "$CONFIG/work"
+  | }
+work-config/ 0755
+work-config/harnesses/ 0755
+work-config/harnesses/work.yaml 0644
+  | runtime: claude
+  | dir: $CONFIG/work

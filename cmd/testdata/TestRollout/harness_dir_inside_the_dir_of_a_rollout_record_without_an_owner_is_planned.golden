@@ -1,0 +1,12 @@
+$ harnessy plan
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+claude-test · ~/.claude-old/sub
+  + dir
+--- home
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
+.local/state/harnessy/records/ 0755
+.local/state/harnessy/records/claude-old.json 0644
+  | {"dir": "$HOME/.claude-old"}

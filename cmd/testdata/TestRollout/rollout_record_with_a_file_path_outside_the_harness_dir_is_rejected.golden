@@ -1,5 +1,5 @@
 $ harnessy apply
-error: harness codex-test: rollout record $HOME/.local/state/harnessy/records/codex-test.json: file path "../victim.toml" must lie inside the harness dir
+error: rollout record $HOME/.local/state/harnessy/records/codex-test.json: file path "../victim.toml" must lie inside the harness dir
 --- home
 .local/ 0755
 .local/state/ 0755
