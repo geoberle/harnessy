@@ -4,7 +4,7 @@ A machine can have several config dirs, such as a personal one on GitHub and a w
 
 ## Considered Options
 
-- **A union of config dirs with one shared namespace.** Rejected: it couples repos that have nothing in common but the machine, and it brings back the overlay semantics (which file wins, how to null out an entry) that Harnessy was written to get rid of.
+- **A union of config dirs with one shared namespace.** Rejected: it couples repos that have nothing in common but the machine, and it brings back the overlay semantics (which file wins, how to null out an entry) that Harnessy deliberately has none of.
 - **Moving a harness by deleting its rollout record by hand.** Rejected: the record is the only basis for removing anything, so the items it lists become orphans that neither config dir will ever remove.
 
 ## Consequences
