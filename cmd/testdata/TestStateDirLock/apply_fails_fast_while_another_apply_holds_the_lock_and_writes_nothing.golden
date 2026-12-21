@@ -1,5 +1,5 @@
 $ harnessy apply
-error: another apply is running: state dir $HOME/.local/state/harnessy is locked
+error: state dir $HOME/.local/state/harnessy is locked by another apply or transfer
 --- home
 .claude-test/ 0755
 .claude-test/kept 0644

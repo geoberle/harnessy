@@ -54,6 +54,12 @@ type EntryRecord struct {
 	Setting bool `json:"setting,omitempty"`
 }
 
+// OwnedBy reports whether configDir is the owner the record names, reached
+// through that path or another.
+func (r Record) OwnedBy(configDir string) bool {
+	return r.ConfigDir == configDir || sameDir(r.ConfigDir, configDir)
+}
+
 // Marshal renders the record as it is stored.
 func (r Record) Marshal() ([]byte, error) {
 	data, err := json.MarshalIndent(r, "", "  ")
@@ -63,8 +69,14 @@ func (r Record) Marshal() ([]byte, error) {
 	return append(data, '\n'), nil
 }
 
-// loadRecord returns the stored record, or nil when the harness has none.
-func loadRecord(path string) (*Record, error) {
+// RecordPath is where the rollout record of the harness name is stored
+// below stateDir.
+func RecordPath(stateDir, name string) string {
+	return filepath.Join(stateDir, "records", name+".json")
+}
+
+// LoadRecord returns the stored record, or nil when the harness has none.
+func LoadRecord(path string) (*Record, error) {
 	data, err := os.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil

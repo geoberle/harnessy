@@ -1,0 +1,12 @@
+$ harnessy transfer claude-test
+harness claude-test transferred to config dir $CONFIG from a rollout record that named no owner
+--- home
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
+.local/state/harnessy/records/ 0755
+.local/state/harnessy/records/claude-test.json 0600
+  | {
+  |   "configDir": "$CONFIG",
+  |   "dir": "$HOME/.claude-test"
+  | }

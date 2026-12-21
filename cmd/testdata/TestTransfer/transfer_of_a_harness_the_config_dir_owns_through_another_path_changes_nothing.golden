@@ -1,0 +1,10 @@
+$ harnessy transfer claude-test
+harness claude-test is already owned by config dir $CONFIG
+--- home
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
+.local/state/harnessy/records/ 0755
+.local/state/harnessy/records/claude-test.json 0644
+  | {"configDir": "$HOME/config-link", "dir": "$HOME/.claude-test"}
+config-link -> $CONFIG

@@ -1,0 +1,31 @@
+$ harnessy transfer claude-test
+harness claude-test transferred from config dir $HOME/real-config to config dir $CONFIG
+$ harnessy apply
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+claude-test · ~/.claude-new
+  + dir
+  + link skills/foo → $CONFIG/catalog/skills/foo
+  - link ~/.claude-old/skills/bar → ~/real-config/catalog/skills/bar
+  - link ~/.claude-old/skills/foo → ~/real-config/catalog/skills/foo
+--- home
+.claude-new/ 0755
+.claude-new/skills/ 0755
+.claude-new/skills/foo -> $CONFIG/catalog/skills/foo
+.claude-old/ 0755
+.claude-old/skills/ 0755
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
+.local/state/harnessy/records/ 0755
+.local/state/harnessy/records/claude-test.json 0600
+  | {
+  |   "configDir": "$CONFIG",
+  |   "dir": "$HOME/.claude-new",
+  |   "links": [
+  |     {
+  |       "path": "skills/foo",
+  |       "target": "$CONFIG/catalog/skills/foo"
+  |     }
+  |   ]
+  | }

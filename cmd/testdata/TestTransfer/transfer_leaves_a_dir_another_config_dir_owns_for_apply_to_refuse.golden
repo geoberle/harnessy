@@ -1,0 +1,16 @@
+$ harnessy transfer claude-test
+harness claude-test transferred from config dir $HOME/real-config to config dir $CONFIG
+$ harnessy apply
+error: harness claude-test: dir $HOME/.claude-other is the dir of harness claude-other, owned by config dir $HOME/other-config
+--- home
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
+.local/state/harnessy/records/ 0755
+.local/state/harnessy/records/claude-other.json 0644
+  | {"configDir": "$HOME/other-config", "dir": "$HOME/.claude-other"}
+.local/state/harnessy/records/claude-test.json 0600
+  | {
+  |   "configDir": "$CONFIG",
+  |   "dir": "$HOME/.claude-test"
+  | }

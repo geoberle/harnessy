@@ -1,0 +1,52 @@
+$ harnessy apply --config $HOME/real-config
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+claude-test · ~/.claude-test
+  + dir
+  + link skills/bar → ~/real-config/catalog/skills/bar
+  + link skills/foo → ~/real-config/catalog/skills/foo
+$ harnessy apply
+error: harness claude-test: rollout record $HOME/.local/state/harnessy/records/claude-test.json is owned by config dir $HOME/real-config, not $CONFIG
+$ harnessy transfer claude-test
+harness claude-test transferred from config dir $HOME/real-config to config dir $CONFIG
+$ harnessy apply
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+claude-test · ~/.claude-test
+  ~ link skills/foo → ~/real-config/catalog/skills/foo → $CONFIG/catalog/skills/foo
+  - link skills/bar → ~/real-config/catalog/skills/bar
+$ harnessy apply --config $HOME/real-config
+error: harness claude-test: rollout record $HOME/.local/state/harnessy/records/claude-test.json is owned by config dir $CONFIG, not $HOME/real-config
+--- home
+.claude-test/ 0755
+.claude-test/skills/ 0755
+.claude-test/skills/foo -> $CONFIG/catalog/skills/foo
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
+.local/state/harnessy/records/ 0755
+.local/state/harnessy/records/claude-test.json 0600
+  | {
+  |   "configDir": "$CONFIG",
+  |   "dir": "$HOME/.claude-test",
+  |   "links": [
+  |     {
+  |       "path": "skills/foo",
+  |       "target": "$CONFIG/catalog/skills/foo"
+  |     }
+  |   ]
+  | }
+real-config/ 0755
+real-config/catalog/ 0755
+real-config/catalog/skills/ 0755
+real-config/catalog/skills/bar/ 0755
+real-config/catalog/skills/bar/SKILL.md 0644
+  | bar
+real-config/catalog/skills/foo/ 0755
+real-config/catalog/skills/foo/SKILL.md 0644
+  | foo
+real-config/harnesses/ 0755
+real-config/harnesses/claude-test.yaml 0644
+  | runtime: claude
+  | dir: ~/.claude-test
+  | skills: [foo, bar]

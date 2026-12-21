@@ -178,11 +178,11 @@ func checkForeignOwnership(harness config.Harness, recordPaths []string, configD
 		if name == harness.Name {
 			continue
 		}
-		record, err := loadRecord(recordPath)
+		record, err := LoadRecord(recordPath)
 		if err != nil {
 			return fmt.Errorf("rollout record %s: %w", recordPath, err)
 		}
-		if record == nil || len(record.ConfigDir) == 0 || record.ConfigDir == configDir || sameDir(record.ConfigDir, configDir) {
+		if record == nil || len(record.ConfigDir) == 0 || record.OwnedBy(configDir) {
 			continue
 		}
 		if err := config.CheckOverlap("dir of harness "+name, record.Dir, harness.Dir); err != nil {
@@ -206,11 +206,11 @@ func checkForeignOwnership(harness config.Harness, recordPaths []string, configD
 // dirs, whichever of them rolled out first.
 func checkForeignDirs(recordPaths []string, configDir string) error {
 	for _, recordPath := range recordPaths {
-		record, err := loadRecord(recordPath)
+		record, err := LoadRecord(recordPath)
 		if err != nil {
 			return fmt.Errorf("rollout record %s: %w", recordPath, err)
 		}
-		if record == nil || len(record.ConfigDir) == 0 || record.ConfigDir == configDir || sameDir(record.ConfigDir, configDir) {
+		if record == nil || len(record.ConfigDir) == 0 || record.OwnedBy(configDir) {
 			continue
 		}
 		name := strings.TrimSuffix(filepath.Base(recordPath), ".json")
@@ -226,13 +226,13 @@ func makeHarness(harness config.Harness, catalog config.Catalog, configDir, stat
 	if err != nil {
 		return Harness{}, err
 	}
-	recordPath := filepath.Join(stateDir, "records", harness.Name+".json")
-	record, err := loadRecord(recordPath)
+	recordPath := RecordPath(stateDir, harness.Name)
+	record, err := LoadRecord(recordPath)
 	if err != nil {
 		return Harness{}, fmt.Errorf("rollout record %s: %w", recordPath, err)
 	}
 	// A record without an owner predates owners and belongs to configDir.
-	if record != nil && len(record.ConfigDir) > 0 && record.ConfigDir != configDir && !sameDir(record.ConfigDir, configDir) {
+	if record != nil && len(record.ConfigDir) > 0 && !record.OwnedBy(configDir) {
 		return Harness{}, fmt.Errorf("rollout record %s is owned by config dir %s, not %s", recordPath, record.ConfigDir, configDir)
 	}
 	planned := Harness{
