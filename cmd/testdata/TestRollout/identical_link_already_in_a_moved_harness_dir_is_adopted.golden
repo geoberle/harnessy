@@ -3,7 +3,7 @@ $ harnessy plan
 
 claude-test · ~/.claude-test
   = link skills/foo → $CONFIG/catalog/skills/foo
-  forget link ~/.claude-old/skills/foo → $CONFIG/catalog/skills/foo
+  drop link ~/.claude-old/skills/foo → $CONFIG/catalog/skills/foo
 --- home
 .claude-test/ 0755
 .claude-test/skills/ 0755

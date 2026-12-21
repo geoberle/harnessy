@@ -863,7 +863,7 @@ func TestRollout(t *testing.T) {
 			commands: [][]string{{"plan"}, {"apply"}, {"plan"}},
 		},
 		{
-			name: "owned setting declared null that is already gone is forgotten",
+			name: "owned setting declared null that is already gone is dropped",
 			config: map[string]string{
 				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nsettings:\n  model: null\n",
 			},
@@ -1930,7 +1930,7 @@ func TestRollout(t *testing.T) {
 			commands: [][]string{{"plan"}, {"apply"}, {"plan"}},
 		},
 		{
-			name: "dropping the t3 block forgets the t3 instance and leaves it in place",
+			name: "deleting the t3 block drops the t3 instance and leaves it in place",
 			config: map[string]string{
 				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\n",
 			},

@@ -50,14 +50,14 @@ func runHarness(logger logr.Logger, harness plan.Harness) error {
 	// Removals go first, so that a skill switching between link and copy
 	// finds its path free.
 	for _, op := range harness.Ops {
-		if op.Kind == plan.Remove || op.Kind == plan.Forget {
+		if op.Kind == plan.Remove || op.Kind == plan.Drop {
 			if err := runLink(logger, harness, op); err != nil {
 				return err
 			}
 		}
 	}
 	for _, op := range harness.FileOps {
-		if op.Kind == plan.Remove || op.Kind == plan.Forget {
+		if op.Kind == plan.Remove || op.Kind == plan.Drop {
 			if err := runFile(logger, harness.Dir, harness.RemoveDir(), harness.BackupDir, op); err != nil {
 				return err
 			}
@@ -69,14 +69,14 @@ func runHarness(logger logr.Logger, harness plan.Harness) error {
 		}
 	}
 	for _, op := range harness.Ops {
-		if op.Kind != plan.Remove && op.Kind != plan.Forget {
+		if op.Kind != plan.Remove && op.Kind != plan.Drop {
 			if err := runLink(logger, harness, op); err != nil {
 				return err
 			}
 		}
 	}
 	for _, op := range harness.FileOps {
-		if op.Kind != plan.Remove && op.Kind != plan.Forget {
+		if op.Kind != plan.Remove && op.Kind != plan.Drop {
 			if err := runFile(logger, harness.Dir, harness.RemoveDir(), harness.BackupDir, op); err != nil {
 				return err
 			}
@@ -168,8 +168,8 @@ func runLink(logger logr.Logger, harness plan.Harness, op plan.Op) error {
 			return err
 		}
 		logger.V(1).Info("removed link", "path", path, "target", op.Link.Target)
-	case plan.Forget:
-		logger.V(1).Info("forgot link", "path", filepath.Join(harness.RemoveDir(), op.Link.Path), "target", op.Link.Target)
+	case plan.Drop:
+		logger.V(1).Info("dropped link", "path", filepath.Join(harness.RemoveDir(), op.Link.Path), "target", op.Link.Target)
 	default:
 		return fmt.Errorf("unknown operation %q", op.Kind)
 	}
@@ -236,7 +236,7 @@ func runFileEntries(logger logr.Logger, dir, rel, backupDir string, ops []plan.E
 		case plan.Remove:
 			if !ok {
 				// Already gone since the plan: nothing left to remove.
-				logger.V(1).Info("forgot entry", "path", path, "key", key)
+				logger.V(1).Info("dropped entry", "path", path, "key", key)
 				continue
 			}
 			if current != op.Entry.Hash {
@@ -245,8 +245,8 @@ func runFileEntries(logger logr.Logger, dir, rel, backupDir string, ops []plan.E
 			native.Delete(doc, op.Entry.Key, op.Entry.Match)
 			changed = true
 			logger.V(1).Info("removed entry", "path", path, "key", key)
-		case plan.Forget:
-			logger.V(1).Info("forgot entry", "path", path, "key", key)
+		case plan.Drop:
+			logger.V(1).Info("dropped entry", "path", path, "key", key)
 		default:
 			return fmt.Errorf("unknown operation %q", op.Kind)
 		}
@@ -311,8 +311,8 @@ func runDir(logger logr.Logger, harness plan.Harness, op plan.DirOp) error {
 			}
 		}
 		logger.V(1).Info("removed dir", "path", path)
-	case plan.Forget:
-		logger.V(1).Info("forgot dir", "path", path)
+	case plan.Drop:
+		logger.V(1).Info("dropped dir", "path", path)
 	default:
 		return fmt.Errorf("unknown operation %q on dir %s", op.Kind, path)
 	}
@@ -369,7 +369,7 @@ func replaceLink(path, target, owned string) error {
 	return nil
 }
 
-// runFile performs a file operation in dir, or for remove and forget in
+// runFile performs a file operation in dir, or for remove and drop in
 // removeDir, backing up a file it replaces to backupDir.
 func runFile(logger logr.Logger, dir, removeDir, backupDir string, op plan.FileOp) error {
 	path := filepath.Join(dir, op.Path)
@@ -436,8 +436,8 @@ func runFile(logger logr.Logger, dir, removeDir, backupDir string, op plan.FileO
 			return err
 		}
 		logger.V(1).Info("removed file", "path", path)
-	case plan.Forget:
-		logger.V(1).Info("forgot file", "path", filepath.Join(removeDir, op.Path))
+	case plan.Drop:
+		logger.V(1).Info("dropped file", "path", filepath.Join(removeDir, op.Path))
 	default:
 		return fmt.Errorf("unknown operation %q on file %s", op.Kind, path)
 	}

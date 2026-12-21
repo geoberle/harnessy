@@ -4,7 +4,7 @@ $ harnessy plan
 claude-test · ~/.claude-test
   + dir
   ~/.claude-old/settings.json
-  forget model
+  drop model
   settings.json
   + model  "sonnet"
 $ harnessy apply
@@ -13,7 +13,7 @@ $ harnessy apply
 claude-test · ~/.claude-test
   + dir
   ~/.claude-old/settings.json
-  forget model
+  drop model
   settings.json
   + model  "sonnet"
 $ harnessy plan

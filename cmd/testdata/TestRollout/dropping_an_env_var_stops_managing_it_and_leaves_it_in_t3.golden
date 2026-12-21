@@ -5,8 +5,8 @@ claude-test · ~/.claude-test
   T3 · ~/.t3/userdata/settings.json
   = homePath  ~/.claude-test
   = driver  claudeAgent
-  forget environment[name=OLD]
-  forget environment[name=API_TOKEN]
+  drop environment[name=OLD]
+  drop environment[name=API_TOKEN]
 $ harnessy apply
 + create   - remove   ~ update   = claim (already matches)   ! warning
 
@@ -14,8 +14,8 @@ claude-test · ~/.claude-test
   T3 · ~/.t3/userdata/settings.json
   = homePath  ~/.claude-test
   = driver  claudeAgent
-  forget environment[name=OLD]
-  forget environment[name=API_TOKEN]
+  drop environment[name=OLD]
+  drop environment[name=API_TOKEN]
 $ harnessy plan
 claude-test · ~/.claude-test
   no changes

@@ -176,7 +176,7 @@ Without `--config`, Harnessy uses `$HARNESSY_CONFIG` or defaults to `~/.config/h
 | `-` remove | Confirm you no longer need the item. |
 | `!` warning | Check for drift, pending downloads, a missing runtime binary or fields the runtime drops. |
 
-A `forget` entry means Harnessy stops managing the item and leaves it in place.
+A `drop` entry means Harnessy stops managing the item and leaves it in place.
 
 ## Customize your setup
 

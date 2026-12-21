@@ -26,4 +26,4 @@ _Avoid_: install (plugins are never installed)
 **Transfer**: Making a config dir the owner of a harness that another config dir rolled out. The harness keeps its rollout record and everything it owns, so the new owner's next rollout removes what it no longer declares. Transfer is about a whole harness; taking over a single unowned item that already matches is a claim.
 _Avoid_: adopt
 
-**Forget**: Abandoning a harness for good by dropping its rollout record, so that no config dir owns it anymore. Everything the record owned stays in place, and nothing will ever remove it. A harness whose harness file is gone is not forgotten.
+**Forget**: Abandoning a harness for good by deleting its rollout record, so that no config dir owns it anymore. Everything the record owned stays in place, and nothing will ever remove it. A harness whose harness file is gone is not forgotten.
