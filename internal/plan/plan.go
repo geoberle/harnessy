@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -56,6 +57,15 @@ type Harness struct {
 	// T3BackupDir keeps a copy of every existing file in T3Dir the
 	// rollout replaces, at its path relative to T3Dir.
 	T3BackupDir string
+	// T3ManifestHidden are the models hiddenModels holds only because T3's
+	// model manifest lists them.
+	T3ManifestHidden []string
+	// T3ManifestDropped are the models the last rollout hid only because
+	// T3's model manifest listed them, and which it no longer lists.
+	T3ManifestDropped []string
+	// T3ManifestMissing is set when the harness has custom models but T3's
+	// model manifest does not exist, so no model is hidden for them.
+	T3ManifestMissing bool
 	// RecordPath and Record are the rollout record to store once the
 	// rollout succeeded.
 	RecordPath string
@@ -155,12 +165,18 @@ func Make(cfg config.Config, configDir, stateDir, t3Dir string) (Plan, error) {
 	if err := checkForeignDirs(recordPaths, configDir); err != nil {
 		return Plan{}, err
 	}
+	var t3Models map[string][]string
+	if slices.ContainsFunc(cfg.Harnesses, func(h config.Harness) bool { return h.T3 != nil && len(h.T3.CustomModels) > 0 }) {
+		if t3Models, err = loadModelManifest(filepath.Join(t3Dir, T3ModelManifestFile)); err != nil {
+			return Plan{}, err
+		}
+	}
 	var p Plan
 	for _, harness := range cfg.Harnesses {
 		if err := checkForeignOwnership(harness, recordPaths, configDir); err != nil {
 			return Plan{}, fmt.Errorf("harness %s: %w", harness.Name, err)
 		}
-		planned, err := makeHarness(harness, cfg.Catalog, configDir, stateDir, t3Dir)
+		planned, err := makeHarness(harness, cfg.Catalog, configDir, stateDir, t3Dir, t3Models)
 		if err != nil {
 			return Plan{}, fmt.Errorf("harness %s: %w", harness.Name, err)
 		}
@@ -168,6 +184,46 @@ func Make(cfg config.Config, configDir, stateDir, t3Dir string) (Plan, error) {
 	}
 	slices.SortFunc(p.Harnesses, func(a, b Harness) int { return strings.Compare(a.Name, b.Name) })
 	return p, nil
+}
+
+// T3ModelManifestFile is T3 Code's cache of its model catalog, relative to
+// its state dir. T3 fetches the catalog at most hourly and keeps it there.
+const T3ModelManifestFile = "model-manifest.json"
+
+// loadModelManifest maps each driver in the model manifest at path to the
+// slugs of its models. It returns nil when the file does not exist.
+func loadModelManifest(path string) (map[string][]string, error) {
+	data, err := os.ReadFile(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var file struct {
+		Manifest struct {
+			Providers map[string]struct {
+				Models []struct {
+					Slug string `json:"slug"`
+				} `json:"models"`
+			} `json:"providers"`
+		} `json:"manifest"`
+	}
+	if err := json.Unmarshal(data, &file); err != nil {
+		return nil, fmt.Errorf("T3 model manifest %s: %w", path, err)
+	}
+	if file.Manifest.Providers == nil {
+		return nil, fmt.Errorf("T3 model manifest %s: no manifest.providers", path)
+	}
+	models := map[string][]string{}
+	for driver, provider := range file.Manifest.Providers {
+		for _, model := range provider.Models {
+			if len(model.Slug) > 0 {
+				models[driver] = append(models[driver], model.Slug)
+			}
+		}
+	}
+	return models, nil
 }
 
 // checkForeignOwnership keeps a config dir from rolling out into a harness
@@ -221,8 +277,8 @@ func checkForeignDirs(recordPaths []string, configDir string) error {
 	return nil
 }
 
-func makeHarness(harness config.Harness, catalog config.Catalog, configDir, stateDir, t3Dir string) (Harness, error) {
-	desired, err := runtime.Desired(harness, catalog)
+func makeHarness(harness config.Harness, catalog config.Catalog, configDir, stateDir, t3Dir string, t3Models map[string][]string) (Harness, error) {
+	desired, err := runtime.Desired(harness, catalog, t3Models)
 	if err != nil {
 		return Harness{}, err
 	}
@@ -236,15 +292,17 @@ func makeHarness(harness config.Harness, catalog config.Catalog, configDir, stat
 		return Harness{}, fmt.Errorf("rollout record %s is owned by config dir %s, not %s", recordPath, record.ConfigDir, configDir)
 	}
 	planned := Harness{
-		Harness:     harness,
-		Rewritten:   desired.Rewritten,
-		Pending:     desired.Pending,
-		Dropped:     desired.Dropped,
-		BackupDir:   filepath.Join(stateDir, "backups", harness.Name),
-		T3Dir:       t3Dir,
-		T3BackupDir: filepath.Join(stateDir, "t3", "backups"),
-		RecordPath:  recordPath,
-		Record:      Record{ConfigDir: configDir, Dir: harness.Dir, Links: desired.Links, CopyDirs: desired.CopyDirs},
+		Harness:           harness,
+		Rewritten:         desired.Rewritten,
+		Pending:           desired.Pending,
+		Dropped:           desired.Dropped,
+		BackupDir:         filepath.Join(stateDir, "backups", harness.Name),
+		T3Dir:             t3Dir,
+		T3BackupDir:       filepath.Join(stateDir, "t3", "backups"),
+		T3ManifestHidden:  desired.T3ManifestHidden,
+		T3ManifestMissing: harness.T3 != nil && len(harness.T3.CustomModels) > 0 && t3Models == nil,
+		RecordPath:        recordPath,
+		Record:            Record{ConfigDir: configDir, Dir: harness.Dir, Links: desired.Links, CopyDirs: desired.CopyDirs, T3ManifestHidden: desired.T3ManifestHidden},
 	}
 	if record != nil && record.Dir != harness.Dir && !sameDir(record.Dir, harness.Dir) {
 		planned.PreviousDir = record.Dir
@@ -429,6 +487,15 @@ func planT3(planned *Harness, desired runtime.State, record *Record) error {
 			continue
 		}
 		owned = append(owned, entry)
+	}
+	// A model is dropped from the manifest only when the manifest was read
+	// and the harness still has custom models.
+	if planned.T3 != nil && len(planned.T3.CustomModels) > 0 && !planned.T3ManifestMissing {
+		for _, model := range record.T3ManifestHidden {
+			if !slices.Contains(desired.T3ManifestHidden, model) && !slices.Contains(planned.T3.HiddenModels, model) && !slices.Contains(planned.T3.CustomModels, model) {
+				planned.T3ManifestDropped = append(planned.T3ManifestDropped, model)
+			}
+		}
 	}
 	ops, entries, err := planEntries(planned.T3Dir, desired.T3Entries, owned, false, planned.T3Dir)
 	planned.T3EntryOps = append(planned.T3EntryOps, ops...)

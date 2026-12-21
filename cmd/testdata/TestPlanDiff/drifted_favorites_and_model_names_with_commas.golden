@@ -10,6 +10,7 @@ work · ~/.work
     favorites
     + "a, b"
     + c
+  ! ~/.t3/userdata/model-manifest.json not found: customModels hide no T3 model
 $ harnessy apply
 + create   - remove   ~ update   = claim (already matches)   ! warning
 
@@ -22,6 +23,7 @@ work · ~/.work
     favorites
     + "a, b"
     + c
+  ! ~/.t3/userdata/model-manifest.json not found: customModels hide no T3 model
 $ harnessy plan
 + create   - remove   ~ update   = claim (already matches)   ! warning
 
@@ -34,6 +36,7 @@ work · ~/.work
     ~ "a, b"
     ~ c
   ! changed since the last rollout: favorites["a, b"], favorites[c]
+  ! ~/.t3/userdata/model-manifest.json not found: customModels hide no T3 model
 $ harnessy apply
 + create   - remove   ~ update   = claim (already matches)   ! warning
 
@@ -46,6 +49,8 @@ work · ~/.work
     ~ "a, b"
     ~ c
   ! changed since the last rollout: favorites["a, b"], favorites[c]
+  ! ~/.t3/userdata/model-manifest.json not found: customModels hide no T3 model
 $ harnessy plan
 work · ~/.work
   no changes
+  ! ~/.t3/userdata/model-manifest.json not found: customModels hide no T3 model

@@ -12,6 +12,7 @@ claude-personal · ~/.claude-personal
     favorites
     + claude-opus-4-6
     + keep
+  ! ~/.t3/userdata/model-manifest.json not found: customModels hide no T3 model
 $ harnessy apply
 + create   - remove   ~ update   = claim (already matches)   ! warning
 
@@ -26,6 +27,7 @@ claude-personal · ~/.claude-personal
     favorites
     + claude-opus-4-6
     + keep
+  ! ~/.t3/userdata/model-manifest.json not found: customModels hide no T3 model
 $ harnessy plan
 + create   - remove   ~ update   = claim (already matches)   ! warning
 
@@ -39,6 +41,7 @@ claude-personal · ~/.claude-personal
     favorites
     - claude-opus-4-6
     + claude-fable-5-2
+  ! ~/.t3/userdata/model-manifest.json not found: customModels hide no T3 model
 $ harnessy apply
 + create   - remove   ~ update   = claim (already matches)   ! warning
 
@@ -52,6 +55,7 @@ claude-personal · ~/.claude-personal
     favorites
     - claude-opus-4-6
     + claude-fable-5-2
+  ! ~/.t3/userdata/model-manifest.json not found: customModels hide no T3 model
 $ harnessy plan
 + create   - remove   ~ update   = claim (already matches)   ! warning
 

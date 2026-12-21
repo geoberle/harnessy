@@ -30,6 +30,9 @@ type Record struct {
 	CopyDirs []string `json:"copyDirs,omitempty"`
 	// T3Entries are the owned entries in T3 Code's settings file.
 	T3Entries []EntryRecord `json:"t3Entries,omitempty"`
+	// T3ManifestHidden are the models hiddenModels holds only because T3's
+	// model manifest lists them.
+	T3ManifestHidden []string `json:"t3ManifestHidden,omitempty"`
 }
 
 // FileRecord is a file Harnessy generated, with the content hash it wrote.

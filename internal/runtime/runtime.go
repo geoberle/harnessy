@@ -46,8 +46,11 @@
 // providerInstances.<id> holds the driver, displayName, enabled, the launch env as
 // environment and the driver's config with customModels; the model picker's
 // favorites and providerModelPreferences.<id>.hiddenModels are shared with
-// T3. A Claude or Codex instance's config.homePath is the harness dir, which
-// T3 launches the runtime with as CLAUDE_CONFIG_DIR or CODEX_HOME. T3's
+// T3. An instance with custom models also hides every model T3's model
+// manifest lists for its driver, so that the picker shows only what the
+// custom models' server serves. A Claude or Codex instance's
+// config.homePath is the harness dir, which T3 launches the runtime with as
+// CLAUDE_CONFIG_DIR or CODEX_HOME. T3's
 // OpenCode driver has no home path: it spawns OpenCode with the instance's
 // environment merged into its own (packages/provider-opencode/src/server/
 // driver.ts), so an OpenCode instance gets the XDG base dirs of
@@ -146,6 +149,9 @@ type State struct {
 	// T3Entries are the entries in T3 Code's settings file, with paths
 	// relative to T3's state dir, sorted by key, then match.
 	T3Entries []Entry
+	// T3ManifestHidden are the models hiddenModels holds only because T3's
+	// model manifest lists them.
+	T3ManifestHidden []string
 }
 
 // T3SettingsFile is T3 Code's settings file, relative to its state dir.
@@ -175,7 +181,9 @@ func OpenCodeXDGDirs() map[string]string {
 }
 
 // Desired maps a harness and the catalog to its runtime's native state.
-func Desired(harness config.Harness, catalog config.Catalog) (State, error) {
+// t3Models maps each T3 driver to the models T3's model manifest lists for
+// it.
+func Desired(harness config.Harness, catalog config.Catalog, t3Models map[string][]string) (State, error) {
 	var skillsDir, settingsFile, instructionsFile string
 	var mcpEntry func(name string, server config.MCPServer) Entry
 	switch harness.Runtime {
@@ -260,13 +268,14 @@ func Desired(harness config.Harness, catalog config.Catalog) (State, error) {
 		return slices.Compare(a.Key, b.Key) < 0
 	})
 	if harness.T3 != nil {
-		state.T3Entries = t3State(harness)
+		state.T3Entries, state.T3ManifestHidden = t3State(harness, t3Models)
 	}
 	return state, nil
 }
 
-// t3State maps a harness to entries in T3's settings file.
-func t3State(harness config.Harness) []Entry {
+// t3State maps a harness to entries in T3's settings file, and reports the
+// models hidden only because t3Models lists them.
+func t3State(harness config.Harness, t3Models map[string][]string) ([]Entry, []string) {
 	id := *harness.T3.ID
 	instance := []string{"providerInstances", id}
 	entry := func(value any, key ...string) Entry {
@@ -297,8 +306,18 @@ func t3State(harness config.Harness) []Entry {
 		}
 		entries = append(entries, variable("OPENCODE_DISABLE_CLAUDE_CODE", "1"))
 	}
-	if len(harness.T3.HiddenModels) > 0 {
-		entries = append(entries, Entry{Path: T3SettingsFile, Key: []string{"providerModelPreferences", id, "hiddenModels"}, Value: harness.T3.HiddenModels})
+	hidden := harness.T3.HiddenModels
+	var manifestHidden []string
+	if len(harness.T3.CustomModels) > 0 {
+		for _, model := range t3Models[t3Drivers[harness.Runtime]] {
+			if !slices.Contains(harness.T3.CustomModels, model) && !slices.Contains(hidden, model) && !slices.Contains(manifestHidden, model) {
+				manifestHidden = append(manifestHidden, model)
+			}
+		}
+		hidden = slices.Concat(hidden, manifestHidden)
+	}
+	if len(hidden) > 0 {
+		entries = append(entries, Entry{Path: T3SettingsFile, Key: []string{"providerModelPreferences", id, "hiddenModels"}, Value: hidden})
 	}
 	for _, model := range harness.T3.Favorites {
 		entries = append(entries, Entry{Path: T3SettingsFile, Key: []string{"favorites"}, Match: map[string]string{"provider": id, "model": model}, Value: map[string]any{"provider": id, "model": model}})
@@ -310,7 +329,7 @@ func t3State(harness config.Harness) []Entry {
 		}
 		return native.MatchPath(a.Key, a.Match) < native.MatchPath(b.Key, b.Match)
 	})
-	return entries
+	return entries, manifestHidden
 }
 
 // convertAgent renders a catalog agent as the native agent file of a Codex

@@ -13,6 +13,7 @@ claude-test · ~/.claude-test
   + hiddenModels  claude-haiku-4-5
     favorites
     + claude-opus-4-6
+  ! ~/.t3/userdata/model-manifest.json not found: customModels hide no T3 model
 $ harnessy apply
 + create   - remove   ~ update   = claim (already matches)   ! warning
 
@@ -28,9 +29,11 @@ claude-test · ~/.claude-test
   + hiddenModels  claude-haiku-4-5
     favorites
     + claude-opus-4-6
+  ! ~/.t3/userdata/model-manifest.json not found: customModels hide no T3 model
 $ harnessy plan
 claude-test · ~/.claude-test
   no changes
+  ! ~/.t3/userdata/model-manifest.json not found: customModels hide no T3 model
 --- home
 .claude-test/ 0755
 .claude-test/settings.json 0600

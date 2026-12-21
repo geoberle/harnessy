@@ -10,6 +10,7 @@ claude-personal · ~/.claude-personal
   = driver  claudeAgent
   = hiddenModels  haiku
   = favorites  opus
+  ! ~/.t3/userdata/model-manifest.json not found: customModels hide no T3 model
 
 codex · ~/.codex
   + dir
@@ -34,6 +35,7 @@ claude-personal · ~/.claude-personal
   = driver  claudeAgent
   = hiddenModels  haiku
   = favorites  opus
+  ! ~/.t3/userdata/model-manifest.json not found: customModels hide no T3 model
 
 codex · ~/.codex
   + dir
@@ -49,6 +51,7 @@ enmass · ~/.enmass
 $ harnessy plan
 claude-personal · ~/.claude-personal
   no changes
+  ! ~/.t3/userdata/model-manifest.json not found: customModels hide no T3 model
 
 codex · ~/.codex
   no changes
@@ -58,6 +61,7 @@ enmass · ~/.enmass
 $ harnessy apply
 claude-personal · ~/.claude-personal
   no changes
+  ! ~/.t3/userdata/model-manifest.json not found: customModels hide no T3 model
 
 codex · ~/.codex
   no changes

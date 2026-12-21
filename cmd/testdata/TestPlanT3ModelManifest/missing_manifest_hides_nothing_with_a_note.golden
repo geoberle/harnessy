@@ -1,0 +1,26 @@
+$ harnessy plan
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+hearth · ~/.hearth
+  + dir
+  T3 · ~/.t3/userdata/settings.json
+  + customModels  hearth-large
+  + homePath  ~/.hearth
+  + driver  claudeAgent
+  + hiddenModels  cli-reported
+  ! ~/.t3/userdata/model-manifest.json not found: customModels hide no T3 model
+$ harnessy apply
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+hearth · ~/.hearth
+  + dir
+  T3 · ~/.t3/userdata/settings.json
+  + customModels  hearth-large
+  + homePath  ~/.hearth
+  + driver  claudeAgent
+  + hiddenModels  cli-reported
+  ! ~/.t3/userdata/model-manifest.json not found: customModels hide no T3 model
+$ harnessy plan
+hearth · ~/.hearth
+  no changes
+  ! ~/.t3/userdata/model-manifest.json not found: customModels hide no T3 model

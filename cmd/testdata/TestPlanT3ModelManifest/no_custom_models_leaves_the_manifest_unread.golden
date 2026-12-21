@@ -1,0 +1,21 @@
+$ harnessy plan
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+work · ~/.work
+  + dir
+  T3 · ~/.t3/userdata/settings.json
+  + homePath  ~/.work
+  + driver  claudeAgent
+  + hiddenModels  claude-haiku-5-5
+$ harnessy apply
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+work · ~/.work
+  + dir
+  T3 · ~/.t3/userdata/settings.json
+  + homePath  ~/.work
+  + driver  claudeAgent
+  + hiddenModels  claude-haiku-5-5
+$ harnessy plan
+work · ~/.work
+  no changes

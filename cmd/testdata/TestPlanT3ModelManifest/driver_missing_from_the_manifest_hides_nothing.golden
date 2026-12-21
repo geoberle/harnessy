@@ -1,0 +1,31 @@
+$ harnessy plan
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+hearth · ~/.hearth
+  + dir
+  + file config/opencode/service.json
+  T3 · ~/.t3/userdata/settings.json
+  + customModels  hearth-large
+  + driver  opencode
+  + environment[name=OPENCODE_DISABLE_CLAUDE_CODE]  <redacted>
+  + environment[name=XDG_CACHE_HOME]  <redacted>
+  + environment[name=XDG_CONFIG_HOME]  <redacted>
+  + environment[name=XDG_DATA_HOME]  <redacted>
+  + environment[name=XDG_STATE_HOME]  <redacted>
+$ harnessy apply
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+hearth · ~/.hearth
+  + dir
+  + file config/opencode/service.json
+  T3 · ~/.t3/userdata/settings.json
+  + customModels  hearth-large
+  + driver  opencode
+  + environment[name=OPENCODE_DISABLE_CLAUDE_CODE]  <redacted>
+  + environment[name=XDG_CACHE_HOME]  <redacted>
+  + environment[name=XDG_CONFIG_HOME]  <redacted>
+  + environment[name=XDG_DATA_HOME]  <redacted>
+  + environment[name=XDG_STATE_HOME]  <redacted>
+$ harnessy plan
+hearth · ~/.hearth
+  no changes

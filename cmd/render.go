@@ -62,6 +62,9 @@ func (o *CompletedOptions) printPlan(out io.Writer) error {
 		for _, field := range slices.Sorted(maps.Keys(agents)) {
 			fmt.Fprintf(&p, "  ! %s omitted for %s\n", printable(field), printable(strings.Join(agents[field], ", ")))
 		}
+		if h.T3ManifestMissing {
+			fmt.Fprintf(&p, "  ! %s not found: customModels hide no T3 model\n", p.path(filepath.Join(h.T3Dir, plan.T3ModelManifestFile)))
+		}
 		if warn := install.Warning(h.Harness, o.Home); len(warn) > 0 {
 			fmt.Fprintf(&p, "  ! %s\n", printable(warn))
 		}
@@ -182,7 +185,19 @@ func (p *planPrinter) t3Entries(h plan.Harness) {
 				}
 				continue
 			case "customModels", "hiddenModels":
-				if op.Kind == plan.Update && p.modelDiff(field, op) {
+				var reason func(model string, added bool) string
+				if field == "hiddenModels" && len(h.T3ManifestHidden)+len(h.T3ManifestDropped) > 0 {
+					reason = func(model string, added bool) string {
+						if added && slices.Contains(h.T3ManifestHidden, model) {
+							return "  (in T3's model manifest)"
+						}
+						if !added && slices.Contains(h.T3ManifestDropped, model) {
+							return "  (dropped from T3's model manifest)"
+						}
+						return ""
+					}
+				}
+				if (op.Kind == plan.Update || (op.Kind == plan.Create && reason != nil)) && p.modelDiff(field, op, reason) {
 					continue
 				}
 			}
@@ -229,10 +244,17 @@ func (p *planPrinter) warnDrift() {
 
 // Show membership changes individually. Keep both ordered lists when
 // the common models moved, or a duplicate makes membership ambiguous.
-func (p *planPrinter) modelDiff(field string, op plan.EntryOp) bool {
-	old, ok := stringList(op.Current)
-	if !ok {
-		return false
+// reason, if set, explains why a model is added or removed.
+func (p *planPrinter) modelDiff(field string, op plan.EntryOp, reason func(model string, added bool) string) bool {
+	var old []string
+	if op.Kind != plan.Create {
+		var ok bool
+		if old, ok = stringList(op.Current); !ok {
+			return false
+		}
+	}
+	if reason == nil {
+		reason = func(string, bool) string { return "" }
 	}
 	next := op.Value.([]string)
 	var removed, added, retained []string
@@ -257,10 +279,10 @@ func (p *planPrinter) modelDiff(field string, op plan.EntryOp) bool {
 		fmt.Fprintf(p, "    %s\n", field)
 	}
 	for _, m := range removed {
-		fmt.Fprintf(p, "    %s %s\n", p.markers[plan.Remove], modelName(m))
+		fmt.Fprintf(p, "    %s %s%s\n", p.markers[plan.Remove], modelName(m), reason(m, false))
 	}
 	for _, m := range added {
-		fmt.Fprintf(p, "    %s %s\n", p.markers[plan.Create], modelName(m))
+		fmt.Fprintf(p, "    %s %s%s\n", p.markers[plan.Create], modelName(m), reason(m, true))
 	}
 	return true
 }

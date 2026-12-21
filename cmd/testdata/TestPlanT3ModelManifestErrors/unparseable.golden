@@ -1,0 +1,4 @@
+$ harnessy plan
+error: T3 model manifest $HOME/.t3/userdata/model-manifest.json: unexpected end of JSON input
+$ harnessy apply
+error: T3 model manifest $HOME/.t3/userdata/model-manifest.json: unexpected end of JSON input

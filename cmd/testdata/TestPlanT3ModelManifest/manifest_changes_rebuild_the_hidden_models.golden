@@ -1,0 +1,88 @@
+$ harnessy plan
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+hearth · ~/.hearth
+  + dir
+  T3 · ~/.t3/userdata/settings.json
+  + customModels  hearth-large
+  + homePath  ~/.hearth
+  + driver  codex
+    hiddenModels
+    + cli-reported
+    + gpt-6.2-sol  (in T3's model manifest)
+    + gpt-6.1-terra  (in T3's model manifest)
+$ harnessy apply
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+hearth · ~/.hearth
+  + dir
+  T3 · ~/.t3/userdata/settings.json
+  + customModels  hearth-large
+  + homePath  ~/.hearth
+  + driver  codex
+    hiddenModels
+    + cli-reported
+    + gpt-6.2-sol  (in T3's model manifest)
+    + gpt-6.1-terra  (in T3's model manifest)
+$ harnessy plan
+hearth · ~/.hearth
+  no changes
+$ harnessy plan
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+hearth · ~/.hearth
+  T3 · ~/.t3/userdata/settings.json
+  ~ hiddenModels  cli-reported, gpt-6.2-sol, gpt-6.1-terra → cli-reported, gpt-6.3-astra, gpt-6.2-sol
+    - gpt-6.1-terra  (dropped from T3's model manifest)
+    + gpt-6.3-astra  (in T3's model manifest)
+$ harnessy apply
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+hearth · ~/.hearth
+  T3 · ~/.t3/userdata/settings.json
+  ~ hiddenModels  cli-reported, gpt-6.2-sol, gpt-6.1-terra → cli-reported, gpt-6.3-astra, gpt-6.2-sol
+    - gpt-6.1-terra  (dropped from T3's model manifest)
+    + gpt-6.3-astra  (in T3's model manifest)
+$ harnessy plan
+hearth · ~/.hearth
+  no changes
+$ harnessy plan
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+hearth · ~/.hearth
+  T3 · ~/.t3/userdata/settings.json
+    customModels
+    + gpt-6.2-sol
+    hiddenModels
+    - cli-reported
+    - gpt-6.2-sol
+$ harnessy apply
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+hearth · ~/.hearth
+  T3 · ~/.t3/userdata/settings.json
+    customModels
+    + gpt-6.2-sol
+    hiddenModels
+    - cli-reported
+    - gpt-6.2-sol
+$ harnessy plan
+hearth · ~/.hearth
+  no changes
+$ harnessy plan
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+hearth · ~/.hearth
+  T3 · ~/.t3/userdata/settings.json
+  - customModels  hearth-large, gpt-6.2-sol
+  - hiddenModels  gpt-6.3-astra
+$ harnessy apply
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+hearth · ~/.hearth
+  T3 · ~/.t3/userdata/settings.json
+  - customModels  hearth-large, gpt-6.2-sol
+  - hiddenModels  gpt-6.3-astra
+$ harnessy plan
+hearth · ~/.hearth
+  no changes

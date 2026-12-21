@@ -1,0 +1,29 @@
+$ harnessy plan
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+hearth · ~/.hearth
+  + dir
+  T3 · ~/.t3/userdata/settings.json
+  + customModels  hearth-large
+  + homePath  ~/.hearth
+  + driver  claudeAgent
+    hiddenModels
+    + cli-reported
+    + claude-haiku-5-5
+    + claude-opus-5-6  (in T3's model manifest)
+$ harnessy apply
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+hearth · ~/.hearth
+  + dir
+  T3 · ~/.t3/userdata/settings.json
+  + customModels  hearth-large
+  + homePath  ~/.hearth
+  + driver  claudeAgent
+    hiddenModels
+    + cli-reported
+    + claude-haiku-5-5
+    + claude-opus-5-6  (in T3's model manifest)
+$ harnessy plan
+hearth · ~/.hearth
+  no changes
