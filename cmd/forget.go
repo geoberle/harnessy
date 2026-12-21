@@ -23,8 +23,9 @@ deleting its rollout record, so that no config dir owns the harness
 anymore and any config dir can use its name and harness dir. Forget first
 copies the record to
 ~/.local/state/harnessy/backups/records/<harness>.json.<n>, with the lowest
-n that no earlier backup holds. It prints what the record owned, and
-removes nothing from the harness dir or from T3.
+n that no earlier backup holds. It prints what the record owned, or why
+the record is unreadable, and removes nothing from the harness dir or
+from T3.
 
 Forget refuses a harness that this config dir has a harness file for, or
 that has no rollout record. It works from any config dir, since the owner
@@ -56,8 +57,13 @@ and fails right away when another run holds it.`,
 			if !errors.Is(err, fs.ErrNotExist) {
 				return err
 			}
-			record, err := apply.Forget(cmd.Context(), validated.StateDir, name)
+			data, err := apply.Forget(cmd.Context(), validated.StateDir, name)
 			if err != nil {
+				return err
+			}
+			record, err := plan.ParseRecord(data)
+			if err != nil {
+				_, err = fmt.Fprintf(cmd.OutOrStdout(), "forgot harness %s: record unreadable: %s\n", printable(name), printable(err.Error()))
 				return err
 			}
 			_, err = fmt.Fprint(cmd.OutOrStdout(), forgotten(name, *record, validated.T3Dir))

@@ -41,6 +41,22 @@ func TestForget(t *testing.T) {
 			commands: [][]string{{"forget", "claude-test"}},
 		},
 		{
+			name:   "forget deletes a rollout record that is no JSON and says why it is unreadable",
+			config: map[string]string{},
+			home: map[string]string{
+				".local/state/harnessy/records/claude-test.json": "{not json\n",
+			},
+			commands: [][]string{{"forget", "claude-test"}, {"forget", "claude-test"}},
+		},
+		{
+			name:   "forget deletes a rollout record with a relative dir and says why it is unreadable",
+			config: map[string]string{},
+			home: map[string]string{
+				".local/state/harnessy/records/claude-test.json": `{"configDir": "$HOME/real-config", "dir": "claude-test"}` + "\n",
+			},
+			commands: [][]string{{"forget", "claude-test"}},
+		},
+		{
 			name: "forget refuses a harness the config dir declares",
 			config: map[string]string{
 				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\n",

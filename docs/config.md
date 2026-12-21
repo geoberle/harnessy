@@ -80,6 +80,6 @@ Transfer refuses a harness that the config dir has no harness file for, or that 
 
 ## Forgetting a harness
 
-`harnessy forget <harness>` abandons a harness for good, for example because its config dir is gone. It deletes the harness's rollout record, so no config dir owns the harness anymore and any config dir can use its name, harness dir and T3 provider. The record is first copied byte for byte to `~/.local/state/harnessy/backups/records/<harness>.json.<n>`, and forget prints everything it owned. Nothing is removed from the harness dir or from T3: what the record owned stays where it is, and no rollout will ever remove it.
+`harnessy forget <harness>` abandons a harness for good, for example because its config dir is gone. It deletes the harness's rollout record, so no config dir owns the harness anymore and any config dir can use its name, harness dir and T3 provider. The record is first copied byte for byte to `~/.local/state/harnessy/backups/records/<harness>.json.<n>`, and forget prints everything it owned. An unreadable record is forgotten too, with the reason printed instead. Nothing is removed from the harness dir or from T3: what the record owned stays where it is, and no rollout will ever remove it.
 
 Forget runs against any config dir, since the owner may be gone, but refuses a harness that config dir has a harness file for, and one without a rollout record.

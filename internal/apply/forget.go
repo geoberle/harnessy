@@ -2,7 +2,9 @@ package apply
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 
@@ -13,24 +15,20 @@ import (
 
 // Forget deletes the rollout record of the harness name below stateDir,
 // after it backed the record up byte for byte to
-// backups/records/<name>.json.<n> below stateDir. It returns the deleted
-// record, so the caller can show what it owned; nothing it owned is
-// touched. name must be a plain file name, which keeps the record path
-// inside the records dir.
-func Forget(ctx context.Context, stateDir, name string) (*plan.Record, error) {
+// backups/records/<name>.json.<n> below stateDir. It returns the bytes of
+// the deleted record, which need not parse: forget is how an unreadable
+// record goes away. Nothing the record owned is touched. name must be a
+// plain file name, which keeps the record path inside the records dir.
+func Forget(ctx context.Context, stateDir, name string) ([]byte, error) {
 	logger, err := logr.FromContext(ctx)
 	if err != nil {
 		return nil, err
 	}
 	path := plan.RecordPath(stateDir, name)
-	record, err := plan.LoadRecord(path)
-	if err != nil {
-		return nil, fmt.Errorf("rollout record %s: %w", path, err)
-	}
-	if record == nil {
+	data, err := os.ReadFile(path)
+	if errors.Is(err, fs.ErrNotExist) {
 		return nil, fmt.Errorf("harness %s has no rollout record", name)
 	}
-	data, err := os.ReadFile(path)
 	if err != nil {
 		return nil, err
 	}
@@ -42,5 +40,5 @@ func Forget(ctx context.Context, stateDir, name string) (*plan.Record, error) {
 		return nil, err
 	}
 	logger.V(1).Info("deleted rollout record", "path", path)
-	return record, nil
+	return data, nil
 }

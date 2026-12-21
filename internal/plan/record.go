@@ -84,6 +84,12 @@ func LoadRecord(path string) (*Record, error) {
 	if err != nil {
 		return nil, err
 	}
+	return ParseRecord(data)
+}
+
+// ParseRecord parses a stored record and checks that it stays inside the
+// harness dir.
+func ParseRecord(data []byte) (*Record, error) {
 	var record Record
 	if err := json.Unmarshal(data, &record); err != nil {
 		return nil, err
