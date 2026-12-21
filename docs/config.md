@@ -2,7 +2,7 @@
 
 ## Config dir
 
-The config dir is `--config`, else `$HARNESSY_CONFIG`, else `~/.config/harnessy`. Whether it is a git repo or shared between machines is up to you.
+The config dir is `--config`, else `$HARNESSY_CONFIG`, else `~/.config/harnessy`. Whether it is a git repo or shared between machines is up to you. A machine can have several config dirs, such as a personal one and a work one; each is applied on its own run and never merged with another, so a harness can't reference another config dir's catalog ([ADR 0001](adr/0001-config-dirs-are-not-merged.md)).
 
 ```
 catalog/
