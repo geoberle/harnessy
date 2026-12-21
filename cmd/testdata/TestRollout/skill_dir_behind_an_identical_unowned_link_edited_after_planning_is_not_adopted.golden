@@ -9,6 +9,9 @@ error: harness claude-test: the content $HOME/.claude-test/skills/foo links to c
 .claude-test/ 0755
 .claude-test/skills/ 0755
 .claude-test/skills/foo -> $HOME/skillshare/foo
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
 skillshare/ 0755
 skillshare/foo/ 0755
 skillshare/foo/SKILL.md 0644

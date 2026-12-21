@@ -2,3 +2,6 @@ $ harnessy apply
 error: harness b-bin: bin ~/nope-codex is missing or not executable; apply aborts
 --- stub log
 --- home
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755

@@ -68,5 +68,6 @@ Skills land in `<dir>/skills` (claude, codex) or `<dir>/config/opencode/skills` 
 - Harnessy never writes through a symlink in a harness dir, so a symlinked `skills/`, `agents/` or OpenCode `config/`, or a symlinked file it writes, stops the rollout.
 - Each existing file in a harness dir is copied byte for byte to `~/.local/state/harnessy/backups/<harness>/<path>.<n>` before it is replaced, and T3's files to `~/.local/state/harnessy/t3/backups/`. Backups can hold secrets, and are never pruned. Unchanged files keep their bytes, mode and mtime.
 - A removed harness file means the harness is forgotten: nothing is removed from it, and its record is kept and ignored.
+- `apply` holds an exclusive lock on the state dir for the whole run, so applies of different config dirs never write the state dir or T3's settings file at the same time. An `apply` that finds the lock held fails right away and changes nothing. `plan`, `check`, `import` and `update` take no lock.
 
 Runtimes and T3 rewrite their own files, so roll out while the harness and T3 are not running.

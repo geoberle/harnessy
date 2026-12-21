@@ -2,3 +2,6 @@ $ harnessy apply
 error: harness claude-test: bin ~/nope-claude is missing or not executable; apply aborts
 --- stub log
 --- home
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755

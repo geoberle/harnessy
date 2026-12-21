@@ -4,6 +4,9 @@ error: harness claude-test: $HOME/.claude-test/agents/plain.md exists and differ
 .claude-test/ 0755
 .claude-test/agents/ 0755
 .claude-test/agents/plain.md -> $HOME/skillshare/plain.md
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
 skillshare/ 0755
 skillshare/plain.md 0600
   | ---

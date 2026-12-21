@@ -7,3 +7,6 @@ shell: bash
 installer: claude CODEX_NON_INTERACTIVE=unset
 installer env: CLAUDE_CONFIG_DIR=unset CODEX_HOME=unset XDG_CONFIG_HOME=unset XDG_DATA_HOME=unset XDG_STATE_HOME=unset XDG_CACHE_HOME=unset
 --- home
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755

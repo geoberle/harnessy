@@ -1,3 +1,6 @@
 $ harnessy apply
 error: harness file $CONFIG/harnesses/claude-test.yaml: skills: unknown skill "missing"
 --- home
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755

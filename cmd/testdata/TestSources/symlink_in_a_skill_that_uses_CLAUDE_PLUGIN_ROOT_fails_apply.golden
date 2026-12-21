@@ -12,3 +12,6 @@ error: skill "foo" from path skills/foo of source file://$REPO: it uses ${CLAUDE
 .cache/harnessy/sources/$KEY/$COMMIT0/skills/foo/SKILL.md 0644
   | Run ${CLAUDE_PLUGIN_ROOT}/skills/foo/run.sh.
 .cache/harnessy/sources/$KEY/$COMMIT0/skills/foo/run.sh -> SKILL.md
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755

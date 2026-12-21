@@ -1,0 +1,13 @@
+$ harnessy apply
+error: another apply is running: state dir $HOME/.local/state/harnessy is locked
+--- home
+.claude-test/ 0755
+.claude-test/kept 0644
+  | kept
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
+.t3/ 0755
+.t3/userdata/ 0755
+.t3/userdata/settings.json 0644
+  | {"providerInstances":{"other":{"driver":"codex"}}}

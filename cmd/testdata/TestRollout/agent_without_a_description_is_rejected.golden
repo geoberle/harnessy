@@ -1,3 +1,6 @@
 $ harnessy apply
 error: agent file $CONFIG/catalog/agents/plain.md: description: required
 --- home
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755

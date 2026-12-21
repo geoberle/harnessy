@@ -2,3 +2,6 @@ $ harnessy apply
 error: harness file $CONFIG/harnesses/claude-test.yaml: yaml: unmarshal errors:
   line 3: field skill not found in type config.harnessFile
 --- home
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755

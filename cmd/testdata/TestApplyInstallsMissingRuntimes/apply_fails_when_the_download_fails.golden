@@ -3,3 +3,6 @@ error: install runtime claude: curl: exit status 22
 --- stub log
 curl -fsSL https://claude.ai/install.sh -o <tmp>
 --- home
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755

@@ -4,5 +4,8 @@ error: harness codex-test: $HOME/.codex-test/agents/plain.toml exists and is not
 .codex-test/ 0755
 .codex-test/agents/ 0755
 .codex-test/agents/plain.toml -> $HOME/elsewhere.toml
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
 elsewhere.toml 0644
   | elsewhere

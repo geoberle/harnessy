@@ -5,3 +5,6 @@ error: harness codex-test: $HOME/.codex-test/agents/plain.toml exists and differ
 .codex-test/agents/ 0755
 .codex-test/agents/plain.toml 0644
   | hand-made
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
