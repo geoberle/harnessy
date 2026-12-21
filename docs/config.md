@@ -60,14 +60,14 @@ Skills land in `<dir>/skills` (claude, codex) or `<dir>/config/opencode/skills` 
 
 ## Ownership and safety
 
-`apply` keeps a **rollout record** per harness in `~/.local/state/harnessy/records/<harness>.json`. It lists every link, file and native entry Harnessy owns, with a content hash, and it is the only basis for removing anything. A record belongs to the config dir that wrote it; a scratch config dir can't roll out to a harness dir the real one owns.
+`apply` keeps a **rollout record** per harness in `~/.local/state/harnessy/records/<harness>.json`. It lists every link, file and native entry Harnessy owns, with a content hash, and it is the only basis for removing anything. A record belongs to the config dir that wrote it. `plan` and `apply` refuse a harness dir that equals, contains or sits inside the harness dir of a record another config dir owns, or that config dir itself, with the symlink and case rules above, so a scratch config can't roll out into the real one's harnesses, and a work harness can't land inside a personal config dir pushed to GitHub. A record without an owner predates owners and constrains no other config dir. `check` reads no records.
 
 - An unowned item identical to what Harnessy would write is claimed. One that differs is a conflict and stops the rollout. Unowned items Harnessy doesn't want are left alone.
 - If you or the runtime change an owned setting, MCP entry or T3 entry, `apply` restores the declared value. `plan` marks the entry as `! changed since the last rollout` and shows old and new values for recognized safe settings and T3 fields.
 - An owned link or generated file changed since the last rollout stops the rollout.
 - Harnessy never writes through a symlink in a harness dir, so a symlinked `skills/`, `agents/` or OpenCode `config/`, or a symlinked file it writes, stops the rollout.
 - Each existing file in a harness dir is copied byte for byte to `~/.local/state/harnessy/backups/<harness>/<path>.<n>` before it is replaced, and T3's files to `~/.local/state/harnessy/t3/backups/`. Backups can hold secrets, and are never pruned. Unchanged files keep their bytes, mode and mtime.
-- A removed harness file means the harness is forgotten: nothing is removed from it, and its record is kept and ignored.
+- A removed harness file means the harness is forgotten: nothing is removed from it, and its record is kept and ignored, except that it still keeps other config dirs out of its harness dir, its config dir and its T3 provider.
 - `apply` holds an exclusive lock on the state dir for the whole run, so applies of different config dirs never write the state dir or T3's settings file at the same time. An `apply` that finds the lock held fails right away and changes nothing. `plan`, `check`, `import` and `update` take no lock.
 
 Runtimes and T3 rewrite their own files, so roll out while the harness and T3 are not running.

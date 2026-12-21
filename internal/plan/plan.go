@@ -143,8 +143,9 @@ type DirOp struct {
 // Make plans the rollout of every harness in cfg, keeping rollout records
 // under stateDir and registering harnesses in the T3 Code state dir t3Dir.
 // configDir owns the records the plan stores; a rollout record without a
-// harness file is ignored, except that no harness may share a dir or T3 provider with one
-// another config dir owns.
+// harness file is ignored, except that no harness dir may equal, contain or
+// sit inside the dir of one another config dir owns, or that config dir,
+// and no harness may share a T3 provider with it.
 func Make(cfg config.Config, configDir, stateDir, t3Dir string) (Plan, error) {
 	recordPaths, err := filepath.Glob(filepath.Join(stateDir, "records", "*.json"))
 	if err != nil {
@@ -165,8 +166,8 @@ func Make(cfg config.Config, configDir, stateDir, t3Dir string) (Plan, error) {
 	return p, nil
 }
 
-// checkForeignOwnership keeps a scratch config from taking over a harness
-// dir or T3 provider owned by another config dir.
+// checkForeignOwnership keeps a config dir from rolling out into a harness
+// dir or config dir of another config dir, or taking over its T3 provider.
 func checkForeignOwnership(harness config.Harness, recordPaths []string, configDir string) error {
 	for _, recordPath := range recordPaths {
 		name := strings.TrimSuffix(filepath.Base(recordPath), ".json")
@@ -180,8 +181,11 @@ func checkForeignOwnership(harness config.Harness, recordPaths []string, configD
 		if record == nil || len(record.ConfigDir) == 0 || record.ConfigDir == configDir || sameDir(record.ConfigDir, configDir) {
 			continue
 		}
-		if record.Dir == harness.Dir || sameDir(record.Dir, harness.Dir) {
-			return fmt.Errorf("dir %s is the dir of harness %s, owned by config dir %s", harness.Dir, name, record.ConfigDir)
+		if err := config.CheckOverlap("dir of harness "+name, record.Dir, harness.Dir); err != nil {
+			return fmt.Errorf("dir %w, owned by config dir %s", err, record.ConfigDir)
+		}
+		if err := config.CheckOverlap("config dir of harness "+name, record.ConfigDir, harness.Dir); err != nil {
+			return fmt.Errorf("dir %w", err)
 		}
 		if harness.T3 != nil {
 			for _, entry := range record.T3Entries {

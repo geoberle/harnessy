@@ -24,6 +24,20 @@ type directory struct {
 	fold    bool
 }
 
+// CheckOverlap returns an error when dir equals, contains or sits inside
+// other, named by label, by the rules that keep the dirs of one config dir
+// apart. The error starts with dir.
+func CheckOverlap(label, other, dir string) error {
+	owned := directory{label: label, path: other}
+	current := directory{path: dir}
+	for _, d := range []*directory{&owned, &current} {
+		if err := d.resolve(); err != nil {
+			return err
+		}
+	}
+	return owned.check(current)
+}
+
 func (d directory) check(current directory) error {
 	dir := current.path
 	switch {

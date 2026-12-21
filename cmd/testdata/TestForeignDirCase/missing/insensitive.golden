@@ -1,0 +1,2 @@
+$ harnessy plan
+error: harness scratch: dir $HOME/Real/ς/sub is inside the dir of harness real $HOME/Real/Σ, owned by config dir $HOME/real-config
