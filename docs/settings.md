@@ -32,6 +32,8 @@ A key dropped from `settings` stops being managed and stays in the file with its
 
 The key MCP servers live under can't be set here, since MCP servers come from the catalog: `mcpServers` (claude), `mcp_servers` (codex) and `mcp` (opencode). Keys must be non-empty strings, and a map must not be empty, since it would declare nothing. A list can't hold `null`, even inside a map in it, numbers must be finite 64-bit values, and a value YAML reads as a timestamp must be quoted.
 
+Harnessy doesn't check keys or values against the runtime, so a misspelled key or a value of the wrong type is written as declared. The runtimes react differently. Claude ignores an unknown key, and a wrong type makes it drop the whole settings file, permission rules and hooks included, with a warning at startup. `claude doctor` lists such errors under "Invalid settings" but exits 0. Codex refuses to start on a wrong type, and `codex doctor` also reports unknown keys. OpenCode ignores an unknown key and skips a value of the wrong type, which it logs only with `--print-logs`. After a rollout that changes settings, run the doctor of the runtime in the harness's environment, for example `CLAUDE_CONFIG_DIR=~/.claude-personal claude doctor`.
+
 ## instructions
 
 `instructions` is a path inside the config dir. Its content is written as the runtime's global instructions file, a generated file like a converted agent: `<dir>/CLAUDE.md` for Claude, `<dir>/AGENTS.md` for Codex, and `<dir>/config/opencode/AGENTS.md` for OpenCode. Dropping `instructions` removes the file.
