@@ -9,6 +9,9 @@ error: harness claude-test: $HOME/.claude-test/skills is a symlink, and Harnessy
 .claude-test/settings.json 0644
   | {}
 .claude-test/skills -> $HOME/elsewhere
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
 elsewhere/ 0755
 elsewhere/keep 0644
   | keep

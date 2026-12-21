@@ -8,3 +8,6 @@ error: harness claude-test: $HOME/.claude-test/skills/foo changed since the plan
 .claude-test/ 0755
 .claude-test/skills/ 0755
 .claude-test/skills/foo -> $HOME/elsewhere
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755

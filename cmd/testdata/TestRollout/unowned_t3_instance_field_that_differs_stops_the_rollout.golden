@@ -1,6 +1,9 @@
 $ harnessy apply
 error: harness claude-test: $HOME/.t3/userdata/settings.json: entry providerInstances.claude-test.displayName exists and differs from the declared one
 --- home
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
 .t3/ 0755
 .t3/userdata/ 0755
 .t3/userdata/settings.json 0644

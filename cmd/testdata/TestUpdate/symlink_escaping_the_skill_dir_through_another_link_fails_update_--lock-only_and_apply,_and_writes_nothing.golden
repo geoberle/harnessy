@@ -27,5 +27,8 @@ harnessy.lock 0644
 .cache/harnessy/ 0755
 .cache/harnessy/sources/ 0755
 .cache/harnessy/sources/$KEY/ 0755
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
 secret 0644
   | home secret

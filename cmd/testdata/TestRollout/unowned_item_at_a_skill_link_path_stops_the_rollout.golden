@@ -8,3 +8,6 @@ error: harness claude-test: $HOME/.claude-test/skills/foo exists and differs fro
 .claude-test/skills/foo/ 0755
 .claude-test/skills/foo/SKILL.md 0644
   | hand-made
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755

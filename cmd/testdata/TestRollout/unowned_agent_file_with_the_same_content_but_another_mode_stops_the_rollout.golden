@@ -9,3 +9,6 @@ error: harness codex-test: $HOME/.codex-test/agents/plain.toml exists and differ
   | developer_instructions = """
   | Do it.
   | """
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755

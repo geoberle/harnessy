@@ -10,3 +10,6 @@ error: source file://$REPO: cached checkout $HOME/.cache/harnessy/sources/$KEY/$
 .cache/harnessy/sources/$KEY/$COMMIT0/skills/foo/ 0755
 .cache/harnessy/sources/$KEY/$COMMIT0/skills/foo/SKILL.md 0644
   | tampered
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755

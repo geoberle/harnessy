@@ -9,3 +9,6 @@ error: harness codex-test: $HOME/.codex-test/agents/plain.toml changed since the
 .codex-test/agents/ 0755
 .codex-test/agents/plain.toml 0644
   | hand-edited
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755

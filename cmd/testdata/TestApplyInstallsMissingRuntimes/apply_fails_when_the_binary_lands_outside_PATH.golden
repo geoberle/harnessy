@@ -11,3 +11,5 @@ installer env: CLAUDE_CONFIG_DIR=unset CODEX_HOME=unset XDG_CONFIG_HOME=unset XD
 .local/bin/ 0755
 .local/bin/claude 0755
   | #!/bin/sh
+.local/state/ 0755
+.local/state/harnessy/ 0755

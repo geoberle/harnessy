@@ -20,3 +20,6 @@ error: skill "analyze" from path plugins/ci/skills/analyze of source file://$REP
 .cache/harnessy/sources/$KEY/$COMMIT0/plugins/ci/skills/analyze/run.sh 0755
   | #!/bin/sh
   | exec "${CLAUDE_PLUGIN_ROOT}/skills/snapshot/snap.sh" "$@"
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755

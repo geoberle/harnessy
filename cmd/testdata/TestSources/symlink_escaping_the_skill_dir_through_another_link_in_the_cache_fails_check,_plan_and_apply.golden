@@ -16,5 +16,8 @@ error: source file://$REPO: cached checkout $HOME/.cache/harnessy/sources/$KEY/$
   | foo
 .cache/harnessy/sources/$KEY/$COMMIT0/skills/foo/leak -> s/s/s/s/s/s/s/../../../../../../../secret
 .cache/harnessy/sources/$KEY/$COMMIT0/skills/foo/s -> .
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
 secret 0644
   | home secret

@@ -5,3 +5,6 @@ error: harness codex-test: $HOME/.codex-test/config.toml: entry mcp_servers.loca
 .codex-test/config.toml 0644
   | [mcp_servers.local]
   | command = "hand-made-mcp"
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755

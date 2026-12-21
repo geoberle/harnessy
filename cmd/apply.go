@@ -25,13 +25,23 @@ Apply never writes through a symlink in a harness dir, checks each item
 again right before it acts on it, and stops when one changed since the
 plan. Every existing file it replaces is copied byte for byte to
 ~/.local/state/harnessy/backups/<harness>/<path>.<n> first, with the
-lowest n that no earlier backup of that file holds.`,
+lowest n that no earlier backup of that file holds.
+
+Apply holds an exclusive lock on ~/.local/state/harnessy for the whole
+run, so runs for different config dirs never write the state dir or T3's
+settings file at the same time. It fails right away when another apply
+holds the lock.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			validated, err := o.Validate()
 			if err != nil {
 				return err
 			}
+			lock, err := validated.LockStateDir()
+			if err != nil {
+				return err
+			}
+			defer lock.Close()
 			// The install comes first, before the plan is made, printed
 			// or anything is written. The load skips what the cache
 			// holds of its sources: Sync owns the cache, and a checkout

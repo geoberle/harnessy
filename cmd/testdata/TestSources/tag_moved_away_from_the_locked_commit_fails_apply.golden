@@ -5,3 +5,6 @@ error: source file://$REPO: ref v1 is at commit $COMMIT1, but harnessy.lock pins
 .cache/harnessy/ 0755
 .cache/harnessy/sources/ 0755
 .cache/harnessy/sources/$KEY/ 0755
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755

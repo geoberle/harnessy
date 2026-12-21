@@ -4,3 +4,6 @@ error: harness claude-test: $HOME/.claude-test/CLAUDE.md exists and differs from
 .claude-test/ 0755
 .claude-test/CLAUDE.md 0644
   | Hand-made.
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755

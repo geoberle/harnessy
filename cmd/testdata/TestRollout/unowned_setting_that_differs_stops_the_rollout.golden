@@ -4,3 +4,6 @@ error: harness claude-test: $HOME/.claude-test/settings.json: setting model exis
 .claude-test/ 0755
 .claude-test/settings.json 0644
   | {"model": "sonnet"}
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755

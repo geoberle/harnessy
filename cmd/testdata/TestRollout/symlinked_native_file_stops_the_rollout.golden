@@ -3,5 +3,8 @@ error: harness claude-test: $HOME/.claude-test/.claude.json exists and is not a 
 --- home
 .claude-test/ 0755
 .claude-test/.claude.json -> $HOME/elsewhere.json
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
 elsewhere.json 0644
   | {}

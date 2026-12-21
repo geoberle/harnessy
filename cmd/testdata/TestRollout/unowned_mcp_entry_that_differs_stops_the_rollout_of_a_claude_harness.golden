@@ -4,3 +4,6 @@ error: harness claude-test: $HOME/.claude-test/.claude.json: entry mcpServers.lo
 .claude-test/ 0755
 .claude-test/.claude.json 0644
   | {"mcpServers": {"local": {"type": "stdio", "command": "hand-made-mcp"}}}
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755

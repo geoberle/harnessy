@@ -17,6 +17,9 @@ error: harness claude-test: $HOME/.claude-test/skills/foo is a symlink, and Harn
 .claude-test/ 0755
 .claude-test/skills/ 0755
 .claude-test/skills/foo -> $HOME/elsewhere
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
 elsewhere/ 0755
 elsewhere/other.md 0644
   | other
