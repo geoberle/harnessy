@@ -26,7 +26,7 @@ type planPrinter struct {
 
 func (o *CompletedOptions) printPlan(out io.Writer) error {
 	p := planPrinter{home: o.Home, markers: map[plan.Kind]string{
-		plan.Create: "+", plan.Remove: "-", plan.Update: "~", plan.Adopt: "=", plan.Forget: "forget",
+		plan.Create: "+", plan.Remove: "-", plan.Update: "~", plan.Adopt: "=", plan.Drop: "drop",
 	}}
 	if f, ok := out.(*os.File); ok && len(os.Getenv("NO_COLOR")) == 0 && os.Getenv("TERM") != "dumb" && term.IsTerminal(int(f.Fd())) {
 		for kind, code := range map[plan.Kind]int{plan.Create: 32, plan.Remove: 31, plan.Update: 33, plan.Adopt: 34} {
@@ -87,7 +87,7 @@ func (p *planPrinter) operations(h plan.Harness) {
 		fmt.Fprintf(p, "  %s dir\n", p.markers[plan.Create])
 	}
 	path := func(kind plan.Kind, name string) string {
-		if (kind == plan.Remove || kind == plan.Forget) && len(h.PreviousDir) > 0 {
+		if (kind == plan.Remove || kind == plan.Drop) && len(h.PreviousDir) > 0 {
 			return p.path(filepath.Join(h.PreviousDir, name))
 		}
 		return printable(name)
@@ -193,7 +193,7 @@ func (p *planPrinter) t3Entries(h plan.Harness) {
 		}
 		if len(changes) > 0 {
 			p.WriteString("    favorites\n")
-			for _, kind := range []plan.Kind{plan.Forget, plan.Remove, plan.Update, plan.Create} {
+			for _, kind := range []plan.Kind{plan.Drop, plan.Remove, plan.Update, plan.Create} {
 				for _, op := range changes {
 					if op.Kind == kind {
 						fmt.Fprintf(p, "    %s %s\n", p.markers[kind], modelName(op.Entry.Match["model"]))
@@ -207,7 +207,7 @@ func (p *planPrinter) t3Entries(h plan.Harness) {
 
 func (p *planPrinter) entry(op plan.EntryOp, field string, t3 bool) {
 	fmt.Fprintf(p, "  %s %s", p.markers[op.Kind], printable(field))
-	if op.Kind != plan.Forget {
+	if op.Kind != plan.Drop {
 		value := op.Current
 		if op.Kind == plan.Create {
 			value = op.Value

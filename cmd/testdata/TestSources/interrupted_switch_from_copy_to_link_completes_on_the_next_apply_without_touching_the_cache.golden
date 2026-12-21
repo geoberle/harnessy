@@ -3,8 +3,8 @@ $ harnessy apply
 
 claude-test · ~/.claude-test
   = link skills/foo → ~/.cache/harnessy/sources/$KEY/$COMMIT0/skills/foo
-  forget file skills/foo/SKILL.md
-  forget dir skills/foo
+  drop file skills/foo/SKILL.md
+  drop dir skills/foo
 --- home
 .cache/ 0755
 .cache/harnessy/ 0755

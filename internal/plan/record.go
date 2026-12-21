@@ -49,8 +49,8 @@ type EntryRecord struct {
 	Match map[string]string `json:"match,omitempty"`
 	Hash  string            `json:"hash"`
 	// Setting marks an entry from the harness's settings: once no longer
-	// declared it is forgotten and stays in place, instead of being
-	// removed.
+	// declared it is dropped from the record and stays in place, instead
+	// of being removed.
 	Setting bool `json:"setting,omitempty"`
 }
 

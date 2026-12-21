@@ -3,13 +3,13 @@ $ harnessy plan
 
 codex-test · ~/.codex-test
   = file agents/plain.toml
-  forget file ~/.codex-old/agents/plain.toml
+  drop file ~/.codex-old/agents/plain.toml
 $ harnessy apply
 + create   - remove   ~ update   = claim (already matches)   ! warning
 
 codex-test · ~/.codex-test
   = file agents/plain.toml
-  forget file ~/.codex-old/agents/plain.toml
+  drop file ~/.codex-old/agents/plain.toml
 --- home
 .codex-test/ 0755
 .codex-test/agents/ 0755

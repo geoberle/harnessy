@@ -2,12 +2,12 @@ $ harnessy plan
 + create   - remove   ~ update   = claim (already matches)   ! warning
 
 codex-test · ~/.codex-test
-  forget file agents/plain.toml
+  drop file agents/plain.toml
 $ harnessy apply
 + create   - remove   ~ update   = claim (already matches)   ! warning
 
 codex-test · ~/.codex-test
-  forget file agents/plain.toml
+  drop file agents/plain.toml
 --- home
 .codex-test/ 0755
 .codex-test/config.toml 0644

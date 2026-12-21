@@ -85,15 +85,15 @@ work · ~/.work
   - hooks  <redacted>
   - permissions.deny  ["Write","Bash(…)"]
   - token  <redacted>
-  forget env.FOO
-  forget model
-  forget permissions.allow
-  forget "permissions.allow"
+  drop env.FOO
+  drop model
+  drop permissions.allow
+  drop "permissions.allow"
   T3 · ~/.t3/userdata/settings.json
-  forget homePath
-  forget displayName
-  forget driver
-  forget hiddenModels
+  drop homePath
+  drop displayName
+  drop driver
+  drop hiddenModels
 $ harnessy apply
 + create   - remove   ~ update   = claim (already matches)   ! warning
 
@@ -105,15 +105,15 @@ work · ~/.work
   - hooks  <redacted>
   - permissions.deny  ["Write","Bash(…)"]
   - token  <redacted>
-  forget env.FOO
-  forget model
-  forget permissions.allow
-  forget "permissions.allow"
+  drop env.FOO
+  drop model
+  drop permissions.allow
+  drop "permissions.allow"
   T3 · ~/.t3/userdata/settings.json
-  forget homePath
-  forget displayName
-  forget driver
-  forget hiddenModels
+  drop homePath
+  drop displayName
+  drop driver
+  drop hiddenModels
 $ harnessy plan
 work · ~/.work
   no changes

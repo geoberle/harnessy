@@ -3,13 +3,13 @@ $ harnessy plan
 
 claude-test · ~/.claude-test
   .claude.json
-  forget mcpServers.old
+  drop mcpServers.old
 $ harnessy apply
 + create   - remove   ~ update   = claim (already matches)   ! warning
 
 claude-test · ~/.claude-test
   .claude.json
-  forget mcpServers.old
+  drop mcpServers.old
 --- home
 .claude-test/ 0755
 .claude-test/.claude.json 0644

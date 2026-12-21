@@ -77,9 +77,9 @@ const (
 	Adopt Kind = "adopt"
 	// Remove deletes an owned link, file or entry that is no longer declared.
 	Remove Kind = "remove"
-	// Forget drops an owned link, file or entry that is already gone from the
-	// record.
-	Forget Kind = "forget"
+	// Drop takes an owned link, file or entry out of the record and leaves
+	// it as it is: already gone, or kept in place.
+	Drop Kind = "drop"
 )
 
 // Op is one operation on a link in a harness dir.
@@ -113,7 +113,7 @@ type FileOp struct {
 type EntryOp struct {
 	Kind Kind
 	// Entry is the declared entry for create, update and adopt, and the
-	// owned one for remove and forget.
+	// owned one for remove and drop.
 	Entry EntryRecord
 	// Value is what create and update write.
 	Value any
@@ -126,13 +126,13 @@ type EntryOp struct {
 	// PlannedHash is the content hash the entry must still have when update
 	// acts on it.
 	PlannedHash string
-	// Null marks the remove or forget of a key declared null, which acts
+	// Null marks the remove or drop of a key declared null, which acts
 	// on the harness dir even after a move.
 	Null bool
 }
 
 // DirOp is one operation on the dir of a rewritten skill's copy that is no
-// longer one: remove once its owned files are gone, or forget when it is
+// longer one: remove once its owned files are gone, or drop when it is
 // gone already or holds anything else, which stays.
 type DirOp struct {
 	Kind Kind
@@ -331,7 +331,7 @@ func makeHarness(harness config.Harness, catalog config.Catalog, configDir, stat
 			// an interrupted rollout, is gone.
 			if len(planned.PreviousDir) == 0 && slices.Contains(desired.CopyDirs, owned.Path) {
 				if info, err := os.Lstat(filepath.Join(harness.Dir, owned.Path)); err == nil && info.IsDir() {
-					planned.Ops = append(planned.Ops, Op{Kind: Forget, Link: owned})
+					planned.Ops = append(planned.Ops, Op{Kind: Drop, Link: owned})
 					continue
 				}
 			}
@@ -425,7 +425,7 @@ func planT3(planned *Harness, desired runtime.State, record *Record) error {
 	var owned []EntryRecord
 	for _, entry := range record.T3Entries {
 		if planned.T3 == nil || entry.T3ProviderID() != *planned.T3.ID {
-			planned.T3EntryOps = append(planned.T3EntryOps, EntryOp{Kind: Forget, Entry: entry})
+			planned.T3EntryOps = append(planned.T3EntryOps, EntryOp{Kind: Drop, Entry: entry})
 			continue
 		}
 		owned = append(owned, entry)
@@ -438,7 +438,7 @@ func planT3(planned *Harness, desired runtime.State, record *Record) error {
 
 // dirRemovals plans removing the owned dirs of skill copies from root:
 // remove for those holding only owned files, which are removed first, and
-// empty dirs; forget for those already gone or holding anything else.
+// empty dirs; drop for those already gone or holding anything else.
 func dirRemovals(root string, owned []string, files []FileRecord) ([]DirOp, error) {
 	var ops []DirOp
 	for _, dir := range owned {
@@ -446,7 +446,7 @@ func dirRemovals(root string, owned []string, files []FileRecord) ([]DirOp, erro
 		if err != nil {
 			return nil, err
 		}
-		kind := Forget
+		kind := Drop
 		if copyOnly {
 			kind = Remove
 		}
@@ -606,7 +606,7 @@ func planFile(dir string, file runtime.File, owned *FileRecord) (*FileOp, error)
 }
 
 // fileRemovals plans removing the owned files from dir: remove for those
-// still there, forget for those already gone. An owned file that changed
+// still there, drop for those already gone. An owned file that changed
 // since the rollout that recorded it is an error, since it now holds
 // someone else's edits.
 func fileRemovals(dir string, owned []FileRecord) ([]FileOp, error) {
@@ -621,7 +621,7 @@ func fileRemovals(dir string, owned []FileRecord) ([]FileOp, error) {
 		}
 		info, err := os.Lstat(path)
 		if errors.Is(err, fs.ErrNotExist) || len(parent) > 0 {
-			ops = append(ops, FileOp{Kind: Forget, Path: file.Path, Hash: file.Hash})
+			ops = append(ops, FileOp{Kind: Drop, Path: file.Path, Hash: file.Hash})
 			continue
 		}
 		if err != nil {
@@ -675,7 +675,7 @@ func planEntries(dir string, desired []runtime.Entry, record []EntryRecord, move
 				want.Hash = current
 				ops = append(ops, EntryOp{Kind: Remove, Entry: want, Current: value, Null: true})
 			case i >= 0:
-				ops = append(ops, EntryOp{Kind: Forget, Entry: owned[i], Null: true})
+				ops = append(ops, EntryOp{Kind: Drop, Entry: owned[i], Null: true})
 			}
 			continue
 		}
@@ -715,14 +715,14 @@ func planEntries(dir string, desired []runtime.Entry, record []EntryRecord, move
 }
 
 // entryRemovals plans removing the owned entries from the native files in
-// dir: remove for those still there, forget for those already gone and for
+// dir: remove for those still there, drop for those already gone and for
 // settings, which stay in place. An owned entry that changed since the
 // rollout that recorded it is an error.
 func entryRemovals(docs nativeDocs, dir string, owned []EntryRecord) ([]EntryOp, error) {
 	var ops []EntryOp
 	for _, entry := range owned {
 		if entry.Setting {
-			ops = append(ops, EntryOp{Kind: Forget, Entry: entry})
+			ops = append(ops, EntryOp{Kind: Drop, Entry: entry})
 			continue
 		}
 		path := filepath.Join(dir, entry.Path)
@@ -732,7 +732,7 @@ func entryRemovals(docs nativeDocs, dir string, owned []EntryRecord) ([]EntryOp,
 		}
 		switch {
 		case !ok:
-			ops = append(ops, EntryOp{Kind: Forget, Entry: entry})
+			ops = append(ops, EntryOp{Kind: Drop, Entry: entry})
 		case current == entry.Hash:
 			ops = append(ops, EntryOp{Kind: Remove, Entry: entry, Current: value})
 		default:
@@ -809,7 +809,7 @@ func sameDir(a, b string) bool {
 }
 
 // removals plans removing the owned links from dir: remove for those still
-// there, forget for those already gone. An owned link that changed since
+// there, drop for those already gone. An owned link that changed since
 // the rollout that recorded it is an error, since Harnessy no longer knows
 // whose it is.
 func removals(dir string, owned []runtime.Link) ([]Op, error) {
@@ -821,7 +821,7 @@ func removals(dir string, owned []runtime.Link) ([]Op, error) {
 		}
 		info, err := os.Lstat(path)
 		if errors.Is(err, fs.ErrNotExist) {
-			ops = append(ops, Op{Kind: Forget, Link: link})
+			ops = append(ops, Op{Kind: Drop, Link: link})
 			continue
 		}
 		if err != nil {
@@ -842,10 +842,10 @@ func removals(dir string, owned []runtime.Link) ([]Op, error) {
 	return ops, nil
 }
 
-// EntryDir is the dir an entry operation acts on: remove and forget act on
+// EntryDir is the dir an entry operation acts on: remove and drop act on
 // RemoveDir, except for a key declared null.
 func (h Harness) EntryDir(op EntryOp) string {
-	if (op.Kind == Remove || op.Kind == Forget) && !op.Null {
+	if (op.Kind == Remove || op.Kind == Drop) && !op.Null {
 		return h.RemoveDir()
 	}
 	return h.Dir

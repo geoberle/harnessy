@@ -2,23 +2,21 @@ $ harnessy plan
 + create   - remove   ~ update   = claim (already matches)   ! warning
 
 claude-test · ~/.claude-test
-  T3 · ~/.t3/userdata/settings.json
-  forget driver
-  forget environment[name=API_TOKEN]
+  settings.json
+  drop model
 $ harnessy apply
 + create   - remove   ~ update   = claim (already matches)   ! warning
 
 claude-test · ~/.claude-test
-  T3 · ~/.t3/userdata/settings.json
-  forget driver
-  forget environment[name=API_TOKEN]
+  settings.json
+  drop model
 $ harnessy plan
 claude-test · ~/.claude-test
   no changes
 --- home
 .claude-test/ 0755
-.claude-test/keep 0644
-  | 
+.claude-test/settings.json 0644
+  | {"theme": "dark"}
 .local/ 0755
 .local/state/ 0755
 .local/state/harnessy/ 0755
@@ -28,10 +26,3 @@ claude-test · ~/.claude-test
   |   "configDir": "$CONFIG",
   |   "dir": "$HOME/.claude-test"
   | }
-.t3/ 0755
-.t3/userdata/ 0755
-.t3/userdata/secrets/ 0755
-.t3/userdata/secrets/provider-env-Y2xhdWRlLXRlc3Q-QVBJX1RPS0VO.bin 0600
-  | sk-old
-.t3/userdata/settings.json 0644
-  | {"providerInstances": {"claude-test": {"driver": "claudeAgent", "environment": [{"name": "API_TOKEN", "value": "", "sensitive": true, "valueRedacted": true}]}}}

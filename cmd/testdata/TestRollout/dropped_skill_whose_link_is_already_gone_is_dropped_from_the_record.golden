@@ -2,12 +2,12 @@ $ harnessy plan
 + create   - remove   ~ update   = claim (already matches)   ! warning
 
 claude-test · ~/.claude-test
-  forget link skills/bar → $CONFIG/catalog/skills/bar
+  drop link skills/bar → $CONFIG/catalog/skills/bar
 $ harnessy apply
 + create   - remove   ~ update   = claim (already matches)   ! warning
 
 claude-test · ~/.claude-test
-  forget link skills/bar → $CONFIG/catalog/skills/bar
+  drop link skills/bar → $CONFIG/catalog/skills/bar
 --- home
 .claude-test/ 0755
 .claude-test/settings.json 0644
