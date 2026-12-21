@@ -1,0 +1,76 @@
+$ harnessy apply --config $HOME/gone-config-owner
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+claude-test · ~/.claude-test
+  + dir
+  + link skills/bar → ~/gone-config-owner/catalog/skills/bar
+  + link skills/foo → ~/gone-config-owner/catalog/skills/foo
+$ harnessy apply
+error: harness claude-test: rollout record $HOME/.local/state/harnessy/records/claude-test.json is owned by config dir $HOME/gone-config-owner, not $CONFIG
+$ harnessy forget claude-test --config $HOME/third-config
+forgot harness claude-test: its rollout record was owned by config dir $HOME/gone-config-owner
+left in place:
+  link $HOME/.claude-test/skills/bar → $HOME/gone-config-owner/catalog/skills/bar
+  link $HOME/.claude-test/skills/foo → $HOME/gone-config-owner/catalog/skills/foo
+$ harnessy apply
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+claude-test · ~/.claude-test
+  = link skills/foo → ~/gone-config-owner/catalog/skills/foo
+  ~ link skills/foo → ~/gone-config-owner/catalog/skills/foo → $CONFIG/catalog/skills/foo
+--- home
+.claude-test/ 0755
+.claude-test/skills/ 0755
+.claude-test/skills/bar -> $HOME/gone-config-owner/catalog/skills/bar
+.claude-test/skills/foo -> $CONFIG/catalog/skills/foo
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
+.local/state/harnessy/backups/ 0755
+.local/state/harnessy/backups/records/ 0755
+.local/state/harnessy/backups/records/claude-test.json.1 0600
+  | {
+  |   "configDir": "$HOME/gone-config-owner",
+  |   "dir": "$HOME/.claude-test",
+  |   "links": [
+  |     {
+  |       "path": "skills/bar",
+  |       "target": "$HOME/gone-config-owner/catalog/skills/bar"
+  |     },
+  |     {
+  |       "path": "skills/foo",
+  |       "target": "$HOME/gone-config-owner/catalog/skills/foo"
+  |     }
+  |   ]
+  | }
+.local/state/harnessy/records/ 0755
+.local/state/harnessy/records/claude-test.json 0600
+  | {
+  |   "configDir": "$CONFIG",
+  |   "dir": "$HOME/.claude-test",
+  |   "links": [
+  |     {
+  |       "path": "skills/foo",
+  |       "target": "$CONFIG/catalog/skills/foo"
+  |     }
+  |   ]
+  | }
+gone-config-owner/ 0755
+gone-config-owner/catalog/ 0755
+gone-config-owner/catalog/skills/ 0755
+gone-config-owner/catalog/skills/bar/ 0755
+gone-config-owner/catalog/skills/bar/SKILL.md 0644
+  | bar
+gone-config-owner/catalog/skills/foo/ 0755
+gone-config-owner/catalog/skills/foo/SKILL.md 0644
+  | foo
+gone-config-owner/harnesses/ 0755
+gone-config-owner/harnesses/claude-test.yaml 0644
+  | runtime: claude
+  | dir: ~/.claude-test
+  | skills: [foo, bar]
+third-config/ 0755
+third-config/harnesses/ 0755
+third-config/harnesses/other.yaml 0644
+  | runtime: claude
+  | dir: ~/.other

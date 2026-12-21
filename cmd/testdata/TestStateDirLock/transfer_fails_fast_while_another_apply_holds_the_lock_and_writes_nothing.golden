@@ -1,5 +1,5 @@
 $ harnessy transfer claude-test
-error: state dir $HOME/.local/state/harnessy is locked by another apply or transfer
+error: state dir $HOME/.local/state/harnessy is locked by another apply, transfer or forget
 --- home
 .local/ 0755
 .local/state/ 0755

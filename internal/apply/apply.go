@@ -467,9 +467,10 @@ func checkFile(path, hash string) ([]byte, error) {
 }
 
 // backup keeps content, the bytes of the file at rel below a harness dir
-// that is about to be replaced, at rel.<n> below dir, with n the lowest
-// number not taken yet, so no earlier backup is overwritten. A backup is
-// private, since a native file may hold the runtime's credentials.
+// that is about to be replaced, or of a rollout record about to be
+// deleted, at rel.<n> below dir, with n the lowest number not taken yet,
+// so no earlier backup is overwritten. A backup is private, since a native
+// file may hold the runtime's credentials.
 func backup(logger logr.Logger, dir, rel string, content []byte) error {
 	base := filepath.Join(dir, rel)
 	if err := os.MkdirAll(filepath.Dir(base), 0755); err != nil {

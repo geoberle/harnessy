@@ -1,0 +1,12 @@
+$ harnessy forget claude-test --config $HOME/config
+error: config dir $HOME/config declares harness claude-test in $HOME/config/harnesses/claude-test.yaml
+--- home
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
+.local/state/harnessy/records/ 0755
+.local/state/harnessy/records/claude-test.json 0644
+  | {"dir": "$HOME/.claude-test"}
+config/ 0755
+config/harnesses/ 0755
+config/harnesses/claude-test.yaml -> $HOME/missing.yaml

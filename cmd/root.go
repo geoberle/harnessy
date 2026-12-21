@@ -35,6 +35,7 @@ func NewCommand() *cobra.Command {
 		newPlanCommand(),
 		newApplyCommand(),
 		newTransferCommand(),
+		newForgetCommand(),
 		newStartCommand(),
 		newUpdateCommand(),
 		newImportCommand(),

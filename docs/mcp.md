@@ -49,4 +49,4 @@ Everything else in the file is kept. A file with nothing to set or remove keeps 
 
 The runtime rewrites these files itself, Claude while it runs, so roll out while the harness is not running. Otherwise one of the two writes can be lost.
 
-A harness whose harness file is gone keeps its entries: Harnessy forgets the harness and removes nothing.
+A harness whose harness file is gone keeps its entries: Harnessy stops rolling it out and removes nothing.

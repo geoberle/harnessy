@@ -67,8 +67,8 @@ Skills land in `<dir>/skills` (claude, codex) or `<dir>/config/opencode/skills` 
 - An owned link or generated file changed since the last rollout stops the rollout.
 - Harnessy never writes through a symlink in a harness dir, so a symlinked `skills/`, `agents/` or OpenCode `config/`, or a symlinked file it writes, stops the rollout.
 - Each existing file in a harness dir is copied byte for byte to `~/.local/state/harnessy/backups/<harness>/<path>.<n>` before it is replaced, and T3's files to `~/.local/state/harnessy/t3/backups/`. Backups can hold secrets, and are never pruned. Unchanged files keep their bytes, mode and mtime.
-- A removed harness file means the harness is forgotten: nothing is removed from it, and its record is kept and ignored, except that it still keeps other config dirs out of its harness dir, its config dir and its T3 provider.
-- `apply` and `transfer` hold an exclusive lock on the state dir for the whole run, so runs for different config dirs never write the state dir or T3's settings file at the same time. An `apply` or `transfer` that finds the lock held fails right away and changes nothing. `plan`, `check`, `import` and `update` take no lock.
+- A removed harness file stops the rollout of that harness: nothing is removed from it, and its record is kept, so ownership resumes if the file returns. Until then the record is ignored, except that it still keeps other config dirs out of its harness dir, its config dir and its T3 provider, unless the harness is [forgotten](#forgetting-a-harness).
+- `apply`, `transfer` and `forget` hold an exclusive lock on the state dir for the whole run, so runs for different config dirs never write the state dir or T3's settings file at the same time. An `apply`, `transfer` or `forget` that finds the lock held fails right away and changes nothing. `plan`, `check`, `import` and `update` take no lock.
 
 Runtimes and T3 rewrite their own files, so roll out while the harness and T3 are not running.
 
@@ -78,4 +78,8 @@ A harness changes owner only through `harnessy transfer <harness>`, run against 
 
 Transfer refuses a harness that the config dir has no harness file for, or that has no rollout record. The previous owner may still declare the harness, but its `apply` then fails until that harness file is gone. Deleting the record by hand instead would leave everything it owns behind for good ([ADR 0001](adr/0001-config-dirs-are-not-merged.md)).
 
-To abandon a harness for good, for example because its config dir is gone, delete its record from `~/.local/state/harnessy/records/` by hand. Nothing manages that harness dir afterwards, so what the record owned stays where it is, and the harness name and dir are free for any config dir.
+## Forgetting a harness
+
+`harnessy forget <harness>` abandons a harness for good, for example because its config dir is gone. It deletes the harness's rollout record, so no config dir owns the harness anymore and any config dir can use its name, harness dir and T3 provider. The record is first copied byte for byte to `~/.local/state/harnessy/backups/records/<harness>.json.<n>`, and forget prints everything it owned. Nothing is removed from the harness dir or from T3: what the record owned stays where it is, and no rollout will ever remove it.
+
+Forget runs against any config dir, since the owner may be gone, but refuses a harness that config dir has a harness file for, and one without a rollout record.

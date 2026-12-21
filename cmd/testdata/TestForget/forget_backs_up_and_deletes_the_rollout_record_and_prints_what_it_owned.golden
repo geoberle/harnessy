@@ -1,0 +1,26 @@
+$ harnessy forget claude-test
+forgot harness claude-test: its rollout record was owned by config dir $HOME/real-config
+left in place:
+  link $HOME/.claude-test/skills/foo → $HOME/real-config/catalog/skills/foo
+  file $HOME/.claude-test/agents/steve.md
+  dir $HOME/.claude-test/skills/baz
+  entry model in $HOME/.claude-test/settings.json
+  entry mcpServers.list[name=jira] in $HOME/.claude-test/settings.json
+  T3 entry providerInstances.claude-test in $HOME/.t3/userdata/settings.json
+--- home
+.claude-test/ 0755
+.claude-test/agents/ 0755
+.claude-test/agents/steve.md 0644
+  | steve
+.claude-test/settings.json 0644
+  | {"model": "opus"}
+.claude-test/skills/ 0755
+.claude-test/skills/foo -> $HOME/real-config/catalog/skills/foo
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
+.local/state/harnessy/backups/ 0755
+.local/state/harnessy/backups/records/ 0755
+.local/state/harnessy/backups/records/claude-test.json.1 0600
+  | {"configDir": "$HOME/real-config", "dir": "$HOME/.claude-test", "links": [{"path": "skills/foo", "target": "$HOME/real-config/catalog/skills/foo"}], "files": [{"path": "agents/steve.md", "hash": "sha256:00"}], "entries": [{"path": "settings.json", "key": ["model"], "hash": "sha256:01", "setting": true}, {"path": "settings.json", "key": ["mcpServers", "list"], "match": {"name": "jira"}, "hash": "sha256:03"}], "copyDirs": ["skills/baz"], "t3Entries": [{"path": "settings.json", "key": ["providerInstances", "claude-test"], "hash": "sha256:02"}]}
+.local/state/harnessy/records/ 0755
