@@ -1,0 +1,14 @@
+$ harnessy forget claude-test
+forgot harness claude-test: its rollout record named no owner
+it owned nothing
+--- home
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
+.local/state/harnessy/backups/ 0755
+.local/state/harnessy/backups/records/ 0755
+.local/state/harnessy/backups/records/claude-test.json.1 0644
+  | earlier
+.local/state/harnessy/backups/records/claude-test.json.2 0600
+  | {"dir": "$HOME/.claude-test"}
+.local/state/harnessy/records/ 0755

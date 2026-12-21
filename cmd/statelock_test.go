@@ -49,6 +49,15 @@ func TestStateDirLock(t *testing.T) {
 			commands: [][]string{{"transfer", "claude-test"}},
 		},
 		{
+			name:   "forget fails fast while another apply holds the lock and writes nothing",
+			config: map[string]string{},
+			home: map[string]string{
+				".local/state/harnessy/records/claude-test.json": `{"configDir": "$HOME/real-config", "dir": "$HOME/.claude-test"}` + "\n",
+			},
+			held:     true,
+			commands: [][]string{{"forget", "claude-test"}},
+		},
+		{
 			name: "plan, check and update run while another apply holds the lock",
 			config: map[string]string{
 				"harnesses/claude-test.yaml":  "runtime: claude\ndir: ~/.claude-test\nskills: [foo]\n",

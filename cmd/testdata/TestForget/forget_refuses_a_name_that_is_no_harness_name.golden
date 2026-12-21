@@ -1,0 +1,15 @@
+$ harnessy forget ../records/claude-test
+error: "../records/claude-test" is no harness name
+$ harnessy forget ..
+error: ".." is no harness name
+$ harnessy forget .
+error: "." is no harness name
+$ harnessy forget 
+error: "" is no harness name
+--- home
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
+.local/state/harnessy/records/ 0755
+.local/state/harnessy/records/claude-test.json 0644
+  | {"dir": "$HOME/.claude-test"}

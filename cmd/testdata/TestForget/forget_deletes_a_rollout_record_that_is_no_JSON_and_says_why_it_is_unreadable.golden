@@ -1,0 +1,13 @@
+$ harnessy forget claude-test
+forgot harness claude-test: record unreadable: invalid character 'n' looking for beginning of object key string
+$ harnessy forget claude-test
+error: harness claude-test has no rollout record
+--- home
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
+.local/state/harnessy/backups/ 0755
+.local/state/harnessy/backups/records/ 0755
+.local/state/harnessy/backups/records/claude-test.json.1 0600
+  | {not json
+.local/state/harnessy/records/ 0755

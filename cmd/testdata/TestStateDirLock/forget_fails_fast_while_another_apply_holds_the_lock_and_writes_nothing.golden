@@ -1,0 +1,9 @@
+$ harnessy forget claude-test
+error: state dir $HOME/.local/state/harnessy is locked by another apply, transfer or forget
+--- home
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
+.local/state/harnessy/records/ 0755
+.local/state/harnessy/records/claude-test.json 0644
+  | {"configDir": "$HOME/real-config", "dir": "$HOME/.claude-test"}

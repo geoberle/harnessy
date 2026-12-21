@@ -1,0 +1,11 @@
+$ harnessy forget claude-test
+forgot harness claude-test: record unreadable: dir "claude-test" must be absolute and clean
+--- home
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
+.local/state/harnessy/backups/ 0755
+.local/state/harnessy/backups/records/ 0755
+.local/state/harnessy/backups/records/claude-test.json.1 0600
+  | {"configDir": "$HOME/real-config", "dir": "claude-test"}
+.local/state/harnessy/records/ 0755

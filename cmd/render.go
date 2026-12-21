@@ -124,13 +124,7 @@ func (p *planPrinter) nativeEntries(h plan.Harness) {
 	for _, file := range slices.Sorted(maps.Keys(files)) {
 		fmt.Fprintf(p, "  %s\n", p.path(file))
 		for _, op := range files[file] {
-			key := slices.Clone(op.Entry.Key)
-			for i, part := range key {
-				if strings.ContainsAny(part, ".\"") {
-					key[i] = strconv.Quote(part)
-				}
-			}
-			field := native.MatchPath(key, op.Entry.Match)
+			field := entryField(op.Entry)
 			if op.Reset {
 				p.drift = append(p.drift, field)
 			}
@@ -138,6 +132,18 @@ func (p *planPrinter) nativeEntries(h plan.Harness) {
 		}
 		p.warnDrift()
 	}
+}
+
+// entryField renders the key and match of a native entry for people to
+// read, quoting key parts that hold a dot or a quote.
+func entryField(entry plan.EntryRecord) string {
+	key := slices.Clone(entry.Key)
+	for i, part := range key {
+		if strings.ContainsAny(part, ".\"") {
+			key[i] = strconv.Quote(part)
+		}
+	}
+	return native.MatchPath(key, entry.Match)
 }
 
 func (p *planPrinter) t3Entries(h plan.Harness) {
