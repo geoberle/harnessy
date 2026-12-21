@@ -1,0 +1,8 @@
+sources:
+- repo: https://github.com/mattpocock/skills.git
+  ref: d65391149dbb5fe76478e76fa8d5122b2aa5a70e
+  commit: d65391149dbb5fe76478e76fa8d5122b2aa5a70e
+  paths:
+    skills/engineering/code-review: sha256:66969255da1706fc3b022e459701afbd355baede580dd0f3be04c59918cba6fd
+    skills/engineering/tdd: sha256:18f5ed2ed62a87c78917c4f185cd73bf68e3d87915b4bc53e7f4311529a6a15a
+    skills/productivity/grilling: sha256:a19963f9fea7ac5d8416945c5f499c226934ac881db6f20d20e67082cbfb4fb2

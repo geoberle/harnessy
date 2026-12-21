@@ -2,5 +2,6 @@ sources:
   - repo: https://github.com/mattpocock/skills.git
     ref: d65391149dbb5fe76478e76fa8d5122b2aa5a70e
     paths:
-      - path: skills/productivity/grill-me
+      - path: skills/productivity/grilling
       - path: skills/engineering/tdd
+      - path: skills/engineering/code-review
