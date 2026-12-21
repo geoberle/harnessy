@@ -1,0 +1,55 @@
+$ harnessy transfer claude-test
+harness claude-test transferred from config dir $HOME/real-config to config dir $CONFIG
+--- home
+.claude-test/ 0755
+.claude-test/skills/ 0755
+.claude-test/skills/bar -> $HOME/real-config/catalog/skills/bar
+.claude-test/skills/foo -> $HOME/real-config/catalog/skills/foo
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
+.local/state/harnessy/records/ 0755
+.local/state/harnessy/records/claude-test.json 0600
+  | {
+  |   "configDir": "$CONFIG",
+  |   "dir": "$HOME/.claude-test",
+  |   "links": [
+  |     {
+  |       "path": "skills/bar",
+  |       "target": "$HOME/real-config/catalog/skills/bar"
+  |     },
+  |     {
+  |       "path": "skills/foo",
+  |       "target": "$HOME/real-config/catalog/skills/foo"
+  |     }
+  |   ],
+  |   "files": [
+  |     {
+  |       "path": "agents/steve.md",
+  |       "hash": "sha256:00"
+  |     }
+  |   ],
+  |   "entries": [
+  |     {
+  |       "path": "settings.json",
+  |       "key": [
+  |         "model"
+  |       ],
+  |       "hash": "sha256:01",
+  |       "setting": true
+  |     }
+  |   ],
+  |   "copyDirs": [
+  |     "skills/baz"
+  |   ],
+  |   "t3Entries": [
+  |     {
+  |       "path": "settings.json",
+  |       "key": [
+  |         "providerInstances",
+  |         "claude-test"
+  |       ],
+  |       "hash": "sha256:02"
+  |     }
+  |   ]
+  | }

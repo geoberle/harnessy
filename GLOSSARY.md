@@ -22,3 +22,6 @@ _Avoid_: install (plugins are never installed)
 **Rollout**: Bringing every harness on the machine in line with its declaration: installing what is declared and removing what no longer is.
 
 **Rollout record**: What Harnessy last rolled out to a harness. It belongs to one config dir and is the only basis for removing things from the harness; another config dir can't roll out to that harness until the harness is transferred.
+
+**Transfer**: Making a config dir the owner of a harness that another config dir rolled out. The harness keeps its rollout record and everything it owns, so the new owner's next rollout removes what it no longer declares. Transfer is about a whole harness; taking over a single unowned item that already matches is a claim.
+_Avoid_: adopt

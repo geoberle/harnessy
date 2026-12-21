@@ -24,7 +24,7 @@ func (o *ValidatedOptions) LockStateDir() (*os.File, error) {
 	if err := unix.Flock(int(dir.Fd()), unix.LOCK_EX|unix.LOCK_NB); err != nil {
 		dir.Close()
 		if errors.Is(err, unix.EWOULDBLOCK) {
-			return nil, fmt.Errorf("another apply is running: state dir %s is locked", o.StateDir)
+			return nil, fmt.Errorf("state dir %s is locked by another apply or transfer", o.StateDir)
 		}
 		return nil, fmt.Errorf("lock state dir %s: %w", o.StateDir, err)
 	}

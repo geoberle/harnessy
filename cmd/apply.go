@@ -30,7 +30,7 @@ lowest n that no earlier backup of that file holds.
 Apply holds an exclusive lock on ~/.local/state/harnessy for the whole
 run, so runs for different config dirs never write the state dir or T3's
 settings file at the same time. It fails right away when another apply
-holds the lock.`,
+or transfer holds the lock.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			validated, err := o.Validate()

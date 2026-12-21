@@ -1,0 +1,11 @@
+$ harnessy transfer claude-test
+error: config dir $CONFIG has no harness file for harness claude-test
+$ harnessy transfer ../records/claude-test
+error: config dir $CONFIG has no harness file for harness ../records/claude-test
+--- home
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
+.local/state/harnessy/records/ 0755
+.local/state/harnessy/records/claude-test.json 0644
+  | {"configDir": "$HOME/real-config", "dir": "$HOME/.claude-test"}

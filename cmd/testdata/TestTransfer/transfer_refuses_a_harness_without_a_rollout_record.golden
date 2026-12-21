@@ -1,0 +1,6 @@
+$ harnessy transfer claude-test
+error: harness claude-test has no rollout record
+--- home
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
