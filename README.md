@@ -5,13 +5,24 @@
   </picture>
 </p>
 
-<p align="center">Give Claude Code, Codex or OpenCode a separate profile for each project or role.</p>
+<p align="center">One harness per role: its own Claude Code, Codex or OpenCode, with its own sign-in, skills, agents and MCP servers.</p>
 
-Describe a profile in YAML, preview the changes, then start it in any project.
-Harnessy manages each runtime’s own config files. You can keep your profiles
-in Git and share skills across them without copying skill files into your repo.
-You can also [register a profile in T3 Code](#use-the-profile-in-t3-code-optional)
-to use the same skills and instructions from the CLI and T3 Code.
+## Why
+
+You use the same coding agent at work and on personal projects. When you
+switch accounts, you want your work skills and memories to stay at work
+without having to reconfigure your agent.
+
+Harnessy gives each role a **harness** with its own home directory for
+Codex, Claude Code or OpenCode. Sign in once per harness, then run
+`harnessy start work` or `harnessy start personal`. In Claude Code, for
+example, each harness keeps its own [auto memory](https://code.claude.com/docs/en/memory)
+even when you open the same repo in both.
+
+Some tools belong in both. Define skills, agents and MCP servers once in
+a shared catalog, then pick what each harness gets. Use `tdd` everywhere
+and keep your company’s issue tracker in `work`. The same catalog works
+with Claude Code, Codex and OpenCode.
 
 ## Install
 
@@ -28,105 +39,78 @@ with `make install GOBIN=/absolute/path/to/bin`.
 
 ## Quickstart
 
-Start in a project you already work on. You’ll create a Claude Code profile
-called `work` with two of [Matt Pocock’s skills](https://github.com/mattpocock/skills).
-Use `grill-me` to sharpen a feature idea and `tdd` to build it test-first.
+Use Codex, Claude Code or OpenCode for both work and personal projects.
+Both harnesses use `tdd` and `grilling`. Each adds one skill from the
+[shared catalog](examples/quickstart/catalog) for its own role.
 
-You’ll need Git to fetch the skills. If Claude Code is missing from your
-`PATH`, `apply` uses its upstream installer, which needs `curl` and `bash`.
+| Harness | Home | Skills |
+| --- | --- | --- |
+| [`work`](examples/quickstart/harnesses/work.yaml) | `~/.harnessy/work` | `tdd`, `grilling`, `code-review` |
+| [`personal`](examples/quickstart/harnesses/personal.yaml) | `~/.harnessy/personal` | `tdd`, `grilling`, `3dprinting` |
 
-### 1. Explore the two files
+### 1. Download the example
 
-The [quickstart example](examples/quickstart) contains just two YAML files.
-[`catalog/sources.yaml`](examples/quickstart/catalog/sources.yaml) pins both
-skills to the same Git commit.
-
-```yaml
-sources:
-  - repo: https://github.com/mattpocock/skills.git
-    ref: d65391149dbb5fe76478e76fa8d5122b2aa5a70e
-    paths:
-      - path: skills/productivity/grill-me
-      - path: skills/engineering/tdd
-```
-
-[`harnesses/work.yaml`](examples/quickstart/harnesses/work.yaml) gives the
-`work` profile its own Claude Code home. Each skill name matches the last
-part of a path above.
-
-```yaml
-runtime: claude
-dir: ~/.claude-work
-skills:
-  - grill-me
-  - tdd
-```
-
-### 2. Download the example
-
-Run these commands from your project directory. Choose a fresh location for
-`config` and make sure `~/.claude-work` is available for the new profile.
+Start with a fresh Harnessy config and unused homes for both roles.
+The [lockfile](examples/quickstart/harnessy.lock) pins three skills from
+[Matt Pocock’s collection](https://github.com/mattpocock/skills). The example
+also includes a local [`3dprinting` skill](examples/quickstart/catalog/skills/3dprinting/SKILL.md).
 
 ```sh
-config="$HOME/harnessy-demo"
+config="${HARNESSY_CONFIG:-$HOME/.config/harnessy}"
 base="https://raw.githubusercontent.com/geoberle/harnessy/main/examples/quickstart"
-curl -fsSL --create-dirs "$base/catalog/sources.yaml" -o "$config/catalog/sources.yaml"
-curl -fsSL --create-dirs "$base/harnesses/work.yaml" -o "$config/harnesses/work.yaml"
+mkdir -p "$(dirname "$config")" && mkdir "$config" &&
+for file in catalog/sources.yaml catalog/skills/3dprinting/SKILL.md \
+            harnessy.lock harnesses/work.yaml harnesses/personal.yaml; do
+  curl -fsSL --create-dirs "$base/$file" -o "$config/$file" || break
+done
 ```
 
-If you already have a Harnessy checkout, you can copy the example instead.
+If you already have a checkout, copy `examples/quickstart` to a new
+`~/.config/harnessy` directory instead. If you set `HARNESSY_CONFIG`,
+use that path for the config throughout this guide.
+
+### 2. Choose your agent
+
+In the config directory, set `runtime` in both `harnesses/work.yaml` and
+`harnesses/personal.yaml` to `codex` (the example default),
+`claude` or `opencode`. Keep the two `dir` values distinct.
 
 ```sh
-config="$HOME/harnessy-demo"
-cp -R examples/quickstart "$config"
+harnessy plan
 ```
 
-### 3. Fetch and preview
+Check that the plan lists the homes and skills above. `pending fetch` is
+normal on the first run. The next command applies **every harness in the
+config** without prompting. It uses Git to fetch the skills and runs the
+agent’s installer if the binary is missing from your `PATH`.
 
 ```sh
-harnessy update --config "$config" --lock-only
-harnessy check --config "$config"
-harnessy plan --config "$config"
+harnessy apply
 ```
 
-`update --lock-only` fetches the skills into the cache and writes
-`harnessy.lock` without changing the pinned commit. Keep that file alongside
-the two YAML files in Git. Anyone with a copy can skip the update step.
+### 3. Switch roles
 
-`check` and `plan` are read-only. Look for both skills under
-`~/.claude-work/skills/` in the plan. **Review every harness in the config
-directory.** The next step applies them all without prompting.
-
-### 4. Apply and start
-
-Close any affected runtimes first. Quit T3 Code too if its settings will change.
+From a project directory, start `work` and sign in with your work account.
 
 ```sh
-harnessy apply --config "$config"
-harnessy plan --config "$config"
+harnessy start work
 ```
 
-The second plan should say `no changes`. From your project directory, start
-the profile. Claude Code may ask you to sign in on first use.
+Look for `tdd`, `grilling` and `code-review` in the agent’s skill list.
+Exit the agent, then start `personal` and sign in with your own account.
 
 ```sh
-harnessy start work --config "$HOME/harnessy-demo"
+harnessy start personal
 ```
 
-Try this in Claude Code, then switch to `/tdd` once you’ve settled on a design.
+You should still see `tdd` and `grilling`, now alongside `3dprinting`.
+Run `harnessy start work` to switch back. Each harness keeps its own sign-in.
+You only need to run `plan` and `apply` again when you change the configuration.
 
-```text
-/grill-me I want to add CSV export to this project. Help me decide what the first version should include.
-```
+## Give the harness instructions (optional)
 
-`start` uses the last applied profile. After editing the YAML, run `plan` and
-`apply` again. If you change the source paths or pin, run `update --lock-only`
-first. A plain `update` moves the pin to the latest upstream commit.
-
-## Give the profile instructions (optional)
-
-To give Claude Code guidance across every project you open with `work`,
-create `~/harnessy-demo/instructions.md` next to `harnessy.lock`. For example:
+To give your agent guidance across every project you open with `work`,
+create `~/.config/harnessy/instructions.md` next to `harnessy.lock`. For example:
 
 ```markdown
 When fixing a bug, start with a failing regression test.
@@ -140,21 +124,20 @@ instructions: instructions.md
 ```
 
 Harnessy resolves the path from the config directory. Close the running
-profile, then preview and apply the change.
+harness, then preview and apply the change.
 
 ```sh
-harnessy plan --config "$HOME/harnessy-demo"
-harnessy apply --config "$HOME/harnessy-demo"
+harnessy plan
+harnessy apply
 ```
 
-Harnessy writes the contents to `~/.claude-work/CLAUDE.md`. Edit the source
-`instructions.md` and reapply whenever you want to change the guidance.
-See [instructions for Codex and OpenCode](docs/settings.md#instructions)
-for their file locations.
+Harnessy writes the [instructions file for your agent](docs/settings.md#instructions)
+in `~/.harnessy/work`. Edit the source `instructions.md` and reapply
+whenever you want to change the guidance.
 
-## Use the profile in T3 Code (optional)
+## Use the harness in T3 Code (optional)
 
-To make the same Claude Code profile available in [T3 Code](https://github.com/pingdotgg/t3code),
+To make `work` available in [T3 Code](https://github.com/pingdotgg/t3code),
 add this top-level block to `harnesses/work.yaml`.
 
 ```yaml
@@ -164,7 +147,7 @@ t3:
 ```
 
 The provider ID defaults to `work`, the harness filename without `.yaml`.
-If you already use this profile in T3 Code, [set `t3.id` to the existing
+If you already use this harness in T3 Code, [set `t3.id` to the existing
 provider ID](docs/t3.md#claim-an-existing-provider) to keep your sessions attached.
 
 **Quit T3 Code before applying.** Even with `--config`, Harnessy updates your
@@ -172,17 +155,17 @@ regular T3 Code settings in `~/.t3/userdata/settings.json`. Check the provider
 ID and home directory in the plan before you apply.
 
 ```sh
-harnessy plan --config "$HOME/harnessy-demo"
-harnessy apply --config "$HOME/harnessy-demo"
+harnessy plan
+harnessy apply
 ```
 
-Reopen T3 Code and select **Work**. It uses the same `~/.claude-work` home
+Reopen T3 Code and select **Work**. It uses the same `~/.harnessy/work` home
 as `harnessy start work`. See the [T3 Code guide](docs/t3.md) to add custom
 models, mark favorites or hide models.
 
 ## Reading a plan
 
-Use `NO_COLOR=1 harnessy plan --config "$HOME/harnessy-demo"` for plain output.
+Use `NO_COLOR=1 harnessy plan` for plain output.
 Without `--config`, Harnessy uses `$HARNESSY_CONFIG` or defaults to `~/.config/harnessy`.
 
 | Marker | What to check |
@@ -197,9 +180,8 @@ A `forget` entry means Harnessy stops managing the item and leaves it in place.
 
 ## Customize your setup
 
-- **Add another profile.** Create a second file in `harnesses/` with its own
-  `dir` and choose `claude`, `codex` or `opencode` as the runtime. See the
-  [config guide](docs/config.md) for local skills, agents and reusable bundles.
+- **Grow the catalog.** See the [config guide](docs/config.md) for local
+  skills, agents and reusable bundles.
 - **Configure the runtime.** Add [settings and instructions](docs/settings.md)
   or [MCP servers](docs/mcp.md). Keep secrets in private files outside the catalog.
 - **Bring in more skills.** [Import a marketplace plugin](docs/import.md) or
@@ -209,11 +191,11 @@ If you set `bin`, Harnessy runs that exact binary and skips installation.
 OpenCode installs to `~/.opencode/bin`. If the first apply fails because the
 binary isn’t on your `PATH`, add that directory and run `apply` again.
 
-## Using an existing profile?
+## Using an existing runtime home?
 
 Back it up first. If an unmanaged file conflicts, compare it with your
 declaration before moving anything aside. Removing a harness YAML file leaves
-the profile on disk. See [ownership and backups](docs/config.md#ownership-and-safety).
+the harness directory on disk. See [ownership and backups](docs/config.md#ownership-and-safety).
 
 Codex and OpenCode also discover skills in `~/.agents/skills`. Check that
 directory if unexpected skills appear. Moving from agent-config or Skillshare?

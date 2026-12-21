@@ -1,5 +1,3 @@
-runtime: claude
-dir: ~/.claude-work
-skills:
-  - grill-me
-  - tdd
+runtime: codex
+dir: ~/.harnessy/work
+skills: [tdd, grilling, code-review]
