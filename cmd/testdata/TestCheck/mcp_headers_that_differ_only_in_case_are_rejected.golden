@@ -1,0 +1,2 @@
+$ harnessy check
+error: mcp file $CONFIG/catalog/mcp.yaml: mcp server "api": header "x-tenant": already set by header "X-Tenant"

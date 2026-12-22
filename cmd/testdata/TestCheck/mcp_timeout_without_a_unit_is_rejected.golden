@@ -1,0 +1,3 @@
+$ harnessy check
+error: mcp file $CONFIG/catalog/mcp.yaml: yaml: unmarshal errors:
+  line 4: cannot unmarshal !!int `300` into time.Duration

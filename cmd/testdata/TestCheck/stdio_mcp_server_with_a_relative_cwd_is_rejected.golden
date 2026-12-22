@@ -1,0 +1,2 @@
+$ harnessy check
+error: mcp file $CONFIG/catalog/mcp.yaml: mcp server "local": cwd: "src/server" must be absolute or start with ~/

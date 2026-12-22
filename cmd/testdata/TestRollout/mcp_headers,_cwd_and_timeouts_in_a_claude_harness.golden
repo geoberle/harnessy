@@ -1,0 +1,103 @@
+$ harnessy apply
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+claude-test · ~/.claude-test
+  + dir
+  .claude.json
+  + mcpServers.api  <redacted>
+  + mcpServers.local  <redacted>
+  + mcpServers.plain  <redacted>
+  + mcpServers.secured  <redacted>
+  ! startupTimeout omitted for mcp api, local: claude has no per-server startup timeout
+$ harnessy plan
+claude-test · ~/.claude-test
+  no changes
+  ! startupTimeout omitted for mcp api, local: claude has no per-server startup timeout
+--- home
+.claude-test/ 0755
+.claude-test/.claude.json 0600
+  | {
+  |   "mcpServers": {
+  |     "api": {
+  |       "headers": {
+  |         "X-Tenant": "hearth"
+  |       },
+  |       "timeout": 600000,
+  |       "type": "http",
+  |       "url": "https://api.example.com/mcp"
+  |     },
+  |     "local": {
+  |       "args": [
+  |         "-c",
+  |         "cd '$HOME/src/it'\\''s server' || exit 1; API_KEY=$(cat '$HOME/key') || exit 1; export API_KEY; exec \"$0\" \"$@\"",
+  |         "uv",
+  |         "run",
+  |         "server"
+  |       ],
+  |       "command": "/bin/sh",
+  |       "type": "stdio"
+  |     },
+  |     "plain": {
+  |       "args": [
+  |         "-c",
+  |         "cd '$HOME/src' || exit 1; exec \"$0\" \"$@\"",
+  |         "plain-mcp"
+  |       ],
+  |       "command": "/bin/sh",
+  |       "type": "stdio"
+  |     },
+  |     "secured": {
+  |       "headersHelper": "token=$(cat '$HOME/token') && h1=$(cat '$HOME/key') && printf '{\"Authorization\":\"Bearer %s\",\"X-Api-Key\":\"%s\",\"X-Quote\":%s}\\n' \"$token\" \"$h1\" '\"say \\\"hi\\\" 100%\"'",
+  |       "timeout": 1500,
+  |       "type": "http",
+  |       "url": "https://secure.example.com/mcp"
+  |     }
+  |   }
+  | }
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
+.local/state/harnessy/records/ 0755
+.local/state/harnessy/records/claude-test.json 0600
+  | {
+  |   "configDir": "$CONFIG",
+  |   "dir": "$HOME/.claude-test",
+  |   "entries": [
+  |     {
+  |       "path": ".claude.json",
+  |       "key": [
+  |         "mcpServers",
+  |         "api"
+  |       ],
+  |       "hash": "sha256:d7373858d3cddfe01d5bd478ea036ac5b876f41035406e7ab9be36381e5c868d"
+  |     },
+  |     {
+  |       "path": ".claude.json",
+  |       "key": [
+  |         "mcpServers",
+  |         "local"
+  |       ],
+  |       "hash": "hash({"args":["-c","cd '$HOME/src/it'\\''s server' || exit 1; API_KEY=$(cat '$HOME/key') || exit 1; export API_KEY; exec \"$0\" \"$@\"","uv","run","server"],"command":"/bin/sh","type":"stdio"})"
+  |     },
+  |     {
+  |       "path": ".claude.json",
+  |       "key": [
+  |         "mcpServers",
+  |         "plain"
+  |       ],
+  |       "hash": "hash({"args":["-c","cd '$HOME/src' || exit 1; exec \"$0\" \"$@\"","plain-mcp"],"command":"/bin/sh","type":"stdio"})"
+  |     },
+  |     {
+  |       "path": ".claude.json",
+  |       "key": [
+  |         "mcpServers",
+  |         "secured"
+  |       ],
+  |       "hash": "hash({"headersHelper":"token=$(cat '$HOME/token') \u0026\u0026 h1=$(cat '$HOME/key') \u0026\u0026 printf '{\"Authorization\":\"Bearer %s\",\"X-Api-Key\":\"%s\",\"X-Quote\":%s}\\n' \"$token\" \"$h1\" '\"say \\\"hi\\\" 100%\"'","timeout":1500,"type":"http","url":"https://secure.example.com/mcp"})"
+  |     }
+  |   ]
+  | }
+key 0600
+  | sk-private-key
+token 0600
+  | sk-private-token

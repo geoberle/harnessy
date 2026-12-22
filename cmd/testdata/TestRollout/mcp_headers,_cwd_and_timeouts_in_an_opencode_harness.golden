@@ -1,0 +1,131 @@
+$ harnessy apply
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+opencode-test · ~/.opencode-test
+  + dir
+  + file config/opencode/service.json
+  config/opencode/opencode.json
+  + mcp.servers.api  <redacted>
+  + mcp.servers.local  <redacted>
+  + mcp.servers.plain  <redacted>
+  + mcp.servers.secured  <redacted>
+$ harnessy plan
+opencode-test · ~/.opencode-test
+  no changes
+--- home
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
+.local/state/harnessy/records/ 0755
+.local/state/harnessy/records/opencode-test.json 0600
+  | {
+  |   "configDir": "$CONFIG",
+  |   "dir": "$HOME/.opencode-test",
+  |   "files": [
+  |     {
+  |       "path": "config/opencode/service.json",
+  |       "hash": "sha256:eb02d34487ad9f05859fdf900d4f4086c54b4d99a8781c4aab7ab4ff58012b56"
+  |     }
+  |   ],
+  |   "entries": [
+  |     {
+  |       "path": "config/opencode/opencode.json",
+  |       "key": [
+  |         "mcp",
+  |         "servers",
+  |         "api"
+  |       ],
+  |       "hash": "sha256:7ffe8b7e8d982a859b71f7bfe951c8ddbd084518bb81f5a577957f3e59dac25e"
+  |     },
+  |     {
+  |       "path": "config/opencode/opencode.json",
+  |       "key": [
+  |         "mcp",
+  |         "servers",
+  |         "local"
+  |       ],
+  |       "hash": "hash({"command":["uv","run","server"],"cwd":"$HOME/src/it's server","environment":{"API_KEY":"{file:$HOME/key}"},"timeout":{"startup":30000},"type":"local"})"
+  |     },
+  |     {
+  |       "path": "config/opencode/opencode.json",
+  |       "key": [
+  |         "mcp",
+  |         "servers",
+  |         "plain"
+  |       ],
+  |       "hash": "hash({"command":["plain-mcp"],"cwd":"$HOME/src","type":"local"})"
+  |     },
+  |     {
+  |       "path": "config/opencode/opencode.json",
+  |       "key": [
+  |         "mcp",
+  |         "servers",
+  |         "secured"
+  |       ],
+  |       "hash": "hash({"headers":{"Authorization":"Bearer {file:$HOME/token}","X-Api-Key":"{file:$HOME/key}","X-Quote":"say \"hi\" 100%"},"oauth":false,"timeout":{"execution":1500},"type":"remote","url":"https://secure.example.com/mcp"})"
+  |     }
+  |   ]
+  | }
+.opencode-test/ 0755
+.opencode-test/config/ 0755
+.opencode-test/config/opencode/ 0755
+.opencode-test/config/opencode/opencode.json 0600
+  | {
+  |   "mcp": {
+  |     "servers": {
+  |       "api": {
+  |         "headers": {
+  |           "X-Tenant": "hearth"
+  |         },
+  |         "oauth": false,
+  |         "timeout": {
+  |           "execution": 600000,
+  |           "startup": 30000
+  |         },
+  |         "type": "remote",
+  |         "url": "https://api.example.com/mcp"
+  |       },
+  |       "local": {
+  |         "command": [
+  |           "uv",
+  |           "run",
+  |           "server"
+  |         ],
+  |         "cwd": "$HOME/src/it's server",
+  |         "environment": {
+  |           "API_KEY": "{file:$HOME/key}"
+  |         },
+  |         "timeout": {
+  |           "startup": 30000
+  |         },
+  |         "type": "local"
+  |       },
+  |       "plain": {
+  |         "command": [
+  |           "plain-mcp"
+  |         ],
+  |         "cwd": "$HOME/src",
+  |         "type": "local"
+  |       },
+  |       "secured": {
+  |         "headers": {
+  |           "Authorization": "Bearer {file:$HOME/token}",
+  |           "X-Api-Key": "{file:$HOME/key}",
+  |           "X-Quote": "say \"hi\" 100%"
+  |         },
+  |         "oauth": false,
+  |         "timeout": {
+  |           "execution": 1500
+  |         },
+  |         "type": "remote",
+  |         "url": "https://secure.example.com/mcp"
+  |       }
+  |     }
+  |   }
+  | }
+.opencode-test/config/opencode/service.json 0644
+  | {"disabled":true}
+key 0600
+  | sk-private-key
+token 0600
+  | sk-private-token

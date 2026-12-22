@@ -10,6 +10,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"time"
 	"unicode"
 	"unicode/utf8"
 
@@ -33,13 +34,26 @@ type MCPServer struct {
 	URL string `yaml:"url,omitempty"`
 	// BearerTokenFile is the absolute path of an http server's token file.
 	BearerTokenFile string `yaml:"bearerTokenFile,omitempty"`
-	// Command, Args and Env are set for a stdio server.
+	// Headers are set for an http server, keyed by header name.
+	Headers map[string]MCPEnvValue `yaml:"headers,omitempty"`
+	// Command, Args, Cwd and Env are set for a stdio server. Cwd is absolute.
 	Command string                 `yaml:"command,omitempty"`
 	Args    []string               `yaml:"args,omitempty"`
+	Cwd     string                 `yaml:"cwd,omitempty"`
 	Env     map[string]MCPEnvValue `yaml:"env,omitempty"`
+	// StartupTimeout and ToolTimeout are nil unless declared.
+	StartupTimeout *time.Duration `yaml:"startupTimeout,omitempty"`
+	ToolTimeout    *time.Duration `yaml:"toolTimeout,omitempty"`
 }
 
-// MCPEnvValue is a stdio server's env value, either a literal or a file path.
+// HasFileHeader reports whether a header value of server comes from a file,
+// bearerTokenFile included.
+func (server MCPServer) HasFileHeader() bool {
+	return len(server.BearerTokenFile) > 0 || slices.ContainsFunc(slices.Collect(maps.Values(server.Headers)), func(v MCPEnvValue) bool { return len(v.FromFile) > 0 })
+}
+
+// MCPEnvValue is a stdio server's env value or an http server's header
+// value, either a literal or a file path.
 type MCPEnvValue struct {
 	Literal  string
 	FromFile string
@@ -69,6 +83,9 @@ func (v MCPEnvValue) MarshalYAML() (any, error) {
 
 // envName is a shell variable name safe to use in an assignment.
 var envName = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
+
+// headerName is an HTTP field name: a token of RFC 9110.
+var headerName = regexp.MustCompile("^[!#$%&'*+.^_`|~0-9A-Za-z-]+$")
 
 var runtimeReference = regexp.MustCompile(`(\$\{|\{env:|\{file:)[^}]*\}`)
 
@@ -126,15 +143,25 @@ func checkMCPServer(server *MCPServer, home string) error {
 			}
 			server.BearerTokenFile = path
 		}
-		if len(server.Command) > 0 || len(server.Args) > 0 || len(server.Env) > 0 {
-			return fmt.Errorf("command, args and env: only for type stdio")
+		if len(server.Command) > 0 || len(server.Args) > 0 || len(server.Cwd) > 0 || len(server.Env) > 0 {
+			return fmt.Errorf("command, args, cwd and env: only for type stdio")
+		}
+		if err := checkMCPHeaders(server, home); err != nil {
+			return err
 		}
 	case MCPStdio:
 		if len(server.Command) == 0 {
 			return fmt.Errorf("command: required for type stdio")
 		}
-		if len(server.URL) > 0 || len(server.BearerTokenFile) > 0 {
-			return fmt.Errorf("url and bearerTokenFile: only for type http")
+		if len(server.URL) > 0 || len(server.BearerTokenFile) > 0 || len(server.Headers) > 0 {
+			return fmt.Errorf("url, bearerTokenFile and headers: only for type http")
+		}
+		if len(server.Cwd) > 0 {
+			cwd, err := expandDir(server.Cwd, home)
+			if err != nil {
+				return fmt.Errorf("cwd: %w", err)
+			}
+			server.Cwd = cwd
 		}
 		for _, key := range slices.Sorted(maps.Keys(server.Env)) {
 			value := server.Env[key]
@@ -160,6 +187,50 @@ func checkMCPServer(server *MCPServer, home string) error {
 		return fmt.Errorf("type: required")
 	default:
 		return fmt.Errorf("type: unsupported %q, want http or stdio", server.Type)
+	}
+	if server.StartupTimeout != nil && *server.StartupTimeout <= 0 {
+		return fmt.Errorf("startupTimeout: must be positive")
+	}
+	// Claude's per-server timeout is at least 1000 ms.
+	if server.ToolTimeout != nil && *server.ToolTimeout < time.Second {
+		return fmt.Errorf("toolTimeout: must be at least 1s")
+	}
+	return nil
+}
+
+// checkMCPHeaders checks an http server's headers and replaces each file
+// path with its absolute form.
+func checkMCPHeaders(server *MCPServer, home string) error {
+	seen := map[string]string{}
+	if len(server.BearerTokenFile) > 0 {
+		seen["authorization"] = "bearerTokenFile"
+	}
+	for _, name := range slices.Sorted(maps.Keys(server.Headers)) {
+		value := server.Headers[name]
+		if !headerName.MatchString(name) {
+			return fmt.Errorf("header %q: not a valid header name", name)
+		}
+		if other, ok := seen[strings.ToLower(name)]; ok {
+			return fmt.Errorf("header %q: already set by %s", name, other)
+		}
+		seen[strings.ToLower(name)] = fmt.Sprintf("header %q", name)
+		if value.invalid {
+			return fmt.Errorf("header %q: must be a string or {fromFile: path}; quote a number or bool to make it a string", name)
+		}
+		if len(value.FromFile) == 0 {
+			if strings.IndexFunc(value.Literal, unicode.IsControl) >= 0 {
+				return fmt.Errorf("header %q: literal must not contain control characters", name)
+			}
+			if runtimeReference.MatchString(value.Literal) {
+				return fmt.Errorf("header %q: literal must not contain runtime references", name)
+			}
+			continue
+		}
+		path, err := mcpSecretFile(value.FromFile, home)
+		if err != nil {
+			return fmt.Errorf("header %q: fromFile: %w", name, err)
+		}
+		server.Headers[name] = MCPEnvValue{FromFile: path}
 	}
 	return nil
 }

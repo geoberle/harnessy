@@ -1,0 +1,2 @@
+$ harnessy check
+error: mcp file $CONFIG/catalog/mcp.yaml: mcp server "api": header "X-Tenant": literal must not contain control characters
