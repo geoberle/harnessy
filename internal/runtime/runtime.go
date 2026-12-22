@@ -22,17 +22,17 @@
 // MCP servers are entries in a native file each runtime shares with its own
 // state, keyed by server name:
 //   - Claude and Codex run a header helper for http and a shell wrapper
-//     for stdio when a server needs a secret from a file. The helper prints
-//     every header of the server, since neither documents how its output
-//     merges with static headers. Claude (2.1.353) has no per-server cwd,
-//     so its wrapper also changes dir, and no per-server startup timeout,
-//     which is dropped and reported; its per-server timeout is the tool
-//     timeout in ms. Codex (0.177.3) takes cwd, startup_timeout_sec and
-//     tool_timeout_sec.
+//     for stdio when a server needs a secret from a file. The helper
+//     prints every header, since neither documents how its output merges
+//     with static headers.
+//   - Claude 2.1.353 has no per-server cwd, so its wrapper changes dir,
+//     and no per-server startup timeout, which is dropped and reported. Its
+//     per-server timeout, in ms, is the tool timeout.
+//   - Codex 0.177.3 takes cwd, startup_timeout_sec and tool_timeout_sec.
 //   - OpenCode v2.0.32 expands {file:path} in both headers and environment
-//     (packages/core/src/config/variable.ts), takes cwd and timeout.startup
-//     and timeout.execution in ms, and gets oauth: false for a server with
-//     headers so that static auth never falls back to OAuth.
+//     (packages/core/src/config/variable.ts), and takes cwd and
+//     timeout.startup and timeout.execution in ms. A server with headers
+//     gets oauth: false, so that static auth never falls back to OAuth.
 //
 // A source skill that uses ${CLAUDE_PLUGIN_ROOT} is copied into the skills
 // dir with the variable rewritten, instead of linked.
@@ -385,8 +385,12 @@ func shellMCPServer(server config.MCPServer, headersKey, helperKey string, nativ
 	switch server.Type {
 	case config.MCPHTTP:
 		value["url"] = server.URL
+		fileHeader := len(server.BearerTokenFile) > 0
+		for _, v := range server.Headers {
+			fileHeader = fileHeader || len(v.FromFile) > 0
+		}
 		switch {
-		case server.HasFileHeader():
+		case fileHeader:
 			value[helperKey] = headersHelper(server)
 		case len(server.Headers) > 0:
 			headers := map[string]string{}
@@ -438,10 +442,10 @@ func shellMCPServer(server config.MCPServer, headersKey, helperKey string, nativ
 func headersHelper(server config.MCPServer) string {
 	headers := maps.Clone(server.Headers)
 	if headers == nil {
-		headers = map[string]config.MCPEnvValue{}
+		headers = map[string]config.MCPValue{}
 	}
 	if len(server.BearerTokenFile) > 0 {
-		headers["Authorization"] = config.MCPEnvValue{FromFile: server.BearerTokenFile}
+		headers["Authorization"] = config.MCPValue{FromFile: server.BearerTokenFile}
 	}
 	var reads, fields, args []string
 	for _, name := range slices.Sorted(maps.Keys(headers)) {
@@ -454,8 +458,6 @@ func headersHelper(server config.MCPServer) string {
 		}
 		variable, prefix := fmt.Sprintf("h%d", len(reads)), ""
 		if len(server.BearerTokenFile) > 0 && name == "Authorization" {
-			// The helper of a server with only a bearer token stays as
-			// it was before headers existed.
 			variable, prefix = "token", "Bearer "
 		}
 		reads = append(reads, fmt.Sprintf("%s=$(cat %s)", variable, shellQuote(v.FromFile)))

@@ -547,9 +547,9 @@ func TestCheck(t *testing.T) {
 			},
 		},
 		{
-			name: "mcp startup timeout that is not positive is rejected",
+			name: "mcp startup timeout under one millisecond is rejected",
 			config: map[string]string{
-				"catalog/mcp.yaml": "local:\n  type: stdio\n  command: local-mcp\n  startupTimeout: 0s\n",
+				"catalog/mcp.yaml": "local:\n  type: stdio\n  command: local-mcp\n  startupTimeout: 500us\n",
 			},
 		},
 		{

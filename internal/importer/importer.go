@@ -732,10 +732,10 @@ func convert(raw json.RawMessage) (config.MCPServer, string) {
 		}
 		server := config.MCPServer{Type: config.MCPStdio, Command: e.Command, Args: e.Args}
 		if len(e.Env) > 0 {
-			server.Env = map[string]config.MCPEnvValue{}
+			server.Env = map[string]config.MCPValue{}
 		}
 		for name, value := range e.Env {
-			server.Env[name] = config.MCPEnvValue{Literal: value}
+			server.Env[name] = config.MCPValue{Literal: value}
 		}
 		return server, ""
 	case e.Type == "http" || e.Type == "streamable-http":

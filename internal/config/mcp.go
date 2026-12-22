@@ -35,26 +35,20 @@ type MCPServer struct {
 	// BearerTokenFile is the absolute path of an http server's token file.
 	BearerTokenFile string `yaml:"bearerTokenFile,omitempty"`
 	// Headers are set for an http server, keyed by header name.
-	Headers map[string]MCPEnvValue `yaml:"headers,omitempty"`
+	Headers map[string]MCPValue `yaml:"headers,omitempty"`
 	// Command, Args, Cwd and Env are set for a stdio server. Cwd is absolute.
 	Command string                 `yaml:"command,omitempty"`
 	Args    []string               `yaml:"args,omitempty"`
 	Cwd     string                 `yaml:"cwd,omitempty"`
-	Env     map[string]MCPEnvValue `yaml:"env,omitempty"`
+	Env     map[string]MCPValue `yaml:"env,omitempty"`
 	// StartupTimeout and ToolTimeout are nil unless declared.
 	StartupTimeout *time.Duration `yaml:"startupTimeout,omitempty"`
 	ToolTimeout    *time.Duration `yaml:"toolTimeout,omitempty"`
 }
 
-// HasFileHeader reports whether a header value of server comes from a file,
-// bearerTokenFile included.
-func (server MCPServer) HasFileHeader() bool {
-	return len(server.BearerTokenFile) > 0 || slices.ContainsFunc(slices.Collect(maps.Values(server.Headers)), func(v MCPEnvValue) bool { return len(v.FromFile) > 0 })
-}
-
-// MCPEnvValue is a stdio server's env value or an http server's header
-// value, either a literal or a file path.
-type MCPEnvValue struct {
+// MCPValue is a stdio server's env value or an http server's header value,
+// either a literal or a file path.
+type MCPValue struct {
 	Literal  string
 	FromFile string
 	// invalid marks a value that is neither, reported by checkMCPServer so
@@ -62,7 +56,7 @@ type MCPEnvValue struct {
 	invalid bool
 }
 
-func (v *MCPEnvValue) UnmarshalYAML(node *yaml.Node) error {
+func (v *MCPValue) UnmarshalYAML(node *yaml.Node) error {
 	switch {
 	case node.Kind == yaml.ScalarNode && node.Tag == "!!str":
 		v.Literal = node.Value
@@ -74,7 +68,7 @@ func (v *MCPEnvValue) UnmarshalYAML(node *yaml.Node) error {
 	return nil
 }
 
-func (v MCPEnvValue) MarshalYAML() (any, error) {
+func (v MCPValue) MarshalYAML() (any, error) {
 	if len(v.FromFile) > 0 {
 		return map[string]string{"fromFile": v.FromFile}, nil
 	}
@@ -165,31 +159,23 @@ func checkMCPServer(server *MCPServer, home string) error {
 		}
 		for _, key := range slices.Sorted(maps.Keys(server.Env)) {
 			value := server.Env[key]
-			if value.invalid {
-				return fmt.Errorf("env %q: must be a string or {fromFile: path}; quote a number or bool to make it a string", key)
-			}
-			if len(value.FromFile) == 0 {
-				if err := CheckMCPEnvLiteral(key, value.Literal); err != nil {
-					return err
-				}
-				continue
-			}
-			if !envName.MatchString(key) {
+			if len(value.FromFile) > 0 && !envName.MatchString(key) {
 				return fmt.Errorf("env %q: fromFile needs an env var name", key)
 			}
-			path, err := mcpSecretFile(value.FromFile, home)
+			value, err := checkMCPValue(fmt.Sprintf("env %q", key), value, home)
 			if err != nil {
-				return fmt.Errorf("env %q: fromFile: %w", key, err)
+				return err
 			}
-			server.Env[key] = MCPEnvValue{FromFile: path}
+			server.Env[key] = value
 		}
 	case "":
 		return fmt.Errorf("type: required")
 	default:
 		return fmt.Errorf("type: unsupported %q, want http or stdio", server.Type)
 	}
-	if server.StartupTimeout != nil && *server.StartupTimeout <= 0 {
-		return fmt.Errorf("startupTimeout: must be positive")
+	// OpenCode takes timeouts in whole ms.
+	if server.StartupTimeout != nil && *server.StartupTimeout < time.Millisecond {
+		return fmt.Errorf("startupTimeout: must be at least 1ms")
 	}
 	// Claude's per-server timeout is at least 1000 ms.
 	if server.ToolTimeout != nil && *server.ToolTimeout < time.Second {
@@ -214,25 +200,35 @@ func checkMCPHeaders(server *MCPServer, home string) error {
 			return fmt.Errorf("header %q: already set by %s", name, other)
 		}
 		seen[strings.ToLower(name)] = fmt.Sprintf("header %q", name)
-		if value.invalid {
-			return fmt.Errorf("header %q: must be a string or {fromFile: path}; quote a number or bool to make it a string", name)
+		if strings.IndexFunc(value.Literal, unicode.IsControl) >= 0 {
+			return fmt.Errorf("header %q: literal must not contain control characters", name)
 		}
-		if len(value.FromFile) == 0 {
-			if strings.IndexFunc(value.Literal, unicode.IsControl) >= 0 {
-				return fmt.Errorf("header %q: literal must not contain control characters", name)
-			}
-			if runtimeReference.MatchString(value.Literal) {
-				return fmt.Errorf("header %q: literal must not contain runtime references", name)
-			}
-			continue
-		}
-		path, err := mcpSecretFile(value.FromFile, home)
+		value, err := checkMCPValue(fmt.Sprintf("header %q", name), value, home)
 		if err != nil {
-			return fmt.Errorf("header %q: fromFile: %w", name, err)
+			return err
 		}
-		server.Headers[name] = MCPEnvValue{FromFile: path}
+		server.Headers[name] = value
 	}
 	return nil
+}
+
+// checkMCPValue checks an env or header value, labelled for errors, and
+// returns it with a file path in its absolute form.
+func checkMCPValue(label string, value MCPValue, home string) (MCPValue, error) {
+	if value.invalid {
+		return MCPValue{}, fmt.Errorf("%s: must be a string or {fromFile: path}; quote a number or bool to make it a string", label)
+	}
+	if len(value.FromFile) == 0 {
+		if runtimeReference.MatchString(value.Literal) {
+			return MCPValue{}, fmt.Errorf("%s: literal must not contain runtime references", label)
+		}
+		return value, nil
+	}
+	path, err := mcpSecretFile(value.FromFile, home)
+	if err != nil {
+		return MCPValue{}, fmt.Errorf("%s: fromFile: %w", label, err)
+	}
+	return MCPValue{FromFile: path}, nil
 }
 
 // mcpSecretFile returns only the path. The header helper inserts the

@@ -61,7 +61,6 @@ func TestMCPCommandsRun(t *testing.T) {
 				t.Fatal(err)
 			}
 			servers := tt.servers(doc)
-			env := []string{"PATH=/usr/bin:/bin"}
 
 			out, err := exec.Command("/bin/sh", "-c", servers["secured"].(map[string]any)[tt.helper].(string)).Output()
 			if err != nil {
@@ -81,7 +80,7 @@ func TestMCPCommandsRun(t *testing.T) {
 			for _, arg := range local["args"].([]any) {
 				command.Args = append(command.Args, arg.(string))
 			}
-			command.Env = env
+			command.Env = []string{"PATH=/usr/bin:/bin"}
 			if cwd, ok := local["cwd"].(string); ok {
 				command.Dir = cwd
 			}
