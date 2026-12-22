@@ -440,7 +440,7 @@ func TestRollout(t *testing.T) {
 			modes:   map[string]os.FileMode{"it's private": 0600, "key": 0600},
 			secrets: []string{"sk-private-token", "sk-private-key"},
 			hashedJSON: []string{
-				`{"headersHelper":"token=$(cat '$HOME/it'\\''s private') \u0026\u0026 printf '{\"Authorization\":\"Bearer %s\"}\\n' \"$token\"","type":"http","url":"https://api.example.com/mcp"}`,
+				`{"headersHelper":"h0=$(cat '$HOME/it'\\''s private') \u0026\u0026 printf '{\"Authorization\":\"Bearer %s\"}\\n' \"$h0\"","type":"http","url":"https://api.example.com/mcp"}`,
 				`{"args":["-c","GITHUB_TOKEN=$(cat '$HOME/it'\\''s private') || exit 1; export GITHUB_TOKEN; exec \"$0\" \"$@\"","local-mcp"],"command":"/bin/sh","type":"stdio"}`,
 				`{"args":["-c","API_KEY=$(cat '$HOME/key') || exit 1; export API_KEY; GITHUB_TOKEN=$(cat '$HOME/it'\\''s private') || exit 1; export GITHUB_TOKEN; exec \"$0\" \"$@\"","mixed-mcp","--verbose","hello world"],"command":"/bin/sh","env":{"LOG_LEVEL":"debug"},"type":"stdio"}`,
 			},
@@ -456,7 +456,7 @@ func TestRollout(t *testing.T) {
 			modes:   map[string]os.FileMode{"it's private": 0600, "key": 0600},
 			secrets: []string{"sk-private-token", "sk-private-key"},
 			hashedJSON: []string{
-				`{"http_headers_helper":"token=$(cat '$HOME/it'\\''s private') \u0026\u0026 printf '{\"Authorization\":\"Bearer %s\"}\\n' \"$token\"","url":"https://api.example.com/mcp"}`,
+				`{"http_headers_helper":"h0=$(cat '$HOME/it'\\''s private') \u0026\u0026 printf '{\"Authorization\":\"Bearer %s\"}\\n' \"$h0\"","url":"https://api.example.com/mcp"}`,
 				`{"args":["-c","GITHUB_TOKEN=$(cat '$HOME/it'\\''s private') || exit 1; export GITHUB_TOKEN; exec \"$0\" \"$@\"","local-mcp"],"command":"/bin/sh"}`,
 				`{"args":["-c","API_KEY=$(cat '$HOME/key') || exit 1; export API_KEY; GITHUB_TOKEN=$(cat '$HOME/it'\\''s private') || exit 1; export GITHUB_TOKEN; exec \"$0\" \"$@\"","mixed-mcp","--verbose","hello world"],"command":"/bin/sh","env":{"LOG_LEVEL":"debug"}}`,
 			},
@@ -490,7 +490,7 @@ func TestRollout(t *testing.T) {
 			hashedJSON: []string{
 				`{"args":["-c","cd '$HOME/src/it'\\''s server' || exit 1; API_KEY=$(cat '$HOME/key') || exit 1; export API_KEY; exec \"$0\" \"$@\"","uv","run","server"],"command":"/bin/sh","type":"stdio"}`,
 				`{"args":["-c","cd '$HOME/src' || exit 1; exec \"$0\" \"$@\"","plain-mcp"],"command":"/bin/sh","type":"stdio"}`,
-				`{"headersHelper":"token=$(cat '$HOME/token') \u0026\u0026 h1=$(cat '$HOME/key') \u0026\u0026 printf '{\"Authorization\":\"Bearer %s\",\"X-Api-Key\":\"%s\",\"X-Quote\":%s}\\n' \"$token\" \"$h1\" '\"say \\\"hi\\\" 100%\"'","timeout":1500,"type":"http","url":"https://secure.example.com/mcp"}`,
+				`{"headersHelper":"h0=$(cat '$HOME/token') \u0026\u0026 h1=$(cat '$HOME/key') \u0026\u0026 printf '{\"Authorization\":\"Bearer %s\",\"X-Api-Key\":\"%s\",\"X-Quote\":%s}\\n' \"$h0\" \"$h1\" '\"say \\\"hi\\\" 100%\"'","timeout":1500,"type":"http","url":"https://secure.example.com/mcp"}`,
 			},
 			commands: [][]string{{"apply"}, {"plan"}},
 		},
@@ -506,7 +506,7 @@ func TestRollout(t *testing.T) {
 			hashedJSON: []string{
 				`{"args":["-c","API_KEY=$(cat '$HOME/key') || exit 1; export API_KEY; exec \"$0\" \"$@\"","uv","run","server"],"command":"/bin/sh","cwd":"$HOME/src/it's server","startup_timeout_sec":30}`,
 				`{"command":"plain-mcp","cwd":"$HOME/src"}`,
-				`{"http_headers_helper":"token=$(cat '$HOME/token') \u0026\u0026 h1=$(cat '$HOME/key') \u0026\u0026 printf '{\"Authorization\":\"Bearer %s\",\"X-Api-Key\":\"%s\",\"X-Quote\":%s}\\n' \"$token\" \"$h1\" '\"say \\\"hi\\\" 100%\"'","tool_timeout_sec":1.5,"url":"https://secure.example.com/mcp"}`,
+				`{"http_headers_helper":"h0=$(cat '$HOME/token') \u0026\u0026 h1=$(cat '$HOME/key') \u0026\u0026 printf '{\"Authorization\":\"Bearer %s\",\"X-Api-Key\":\"%s\",\"X-Quote\":%s}\\n' \"$h0\" \"$h1\" '\"say \\\"hi\\\" 100%\"'","tool_timeout_sec":1.5,"url":"https://secure.example.com/mcp"}`,
 			},
 			commands: [][]string{{"apply"}, {"plan"}},
 		},

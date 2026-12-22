@@ -30,9 +30,9 @@ An `env` or `headers` value is a literal string or a `fromFile` reference. Quote
 
 - a literal containing `${...}`, `{env:...}` or `{file:...}` anywhere in the string, because runtimes expand them differently;
 - an env key with `fromFile` that is not a shell variable name;
-- a header name that is not a valid HTTP field name, two header names that differ only in case, and a header literal with control characters.
+- a header name that is not a valid HTTP field name, two header names that differ only in case, and a header literal with anything but visible ASCII, spaces and tabs.
 
-`startupTimeout` and `toolTimeout` are durations with a unit, such as `30s` or `5m`. `startupTimeout` must be at least `1ms`, and `toolTimeout` at least `1s`: Claude's per-server timeout has a 1000 ms minimum, and a shorter tool timeout is almost certainly a mistake. Harnessy writes only declared timeouts, so the runtime's default holds for the rest.
+`startupTimeout` and `toolTimeout` are durations with a unit, such as `30s` or `5m`. Both are whole milliseconds. `startupTimeout` must be at least `1ms`, and `toolTimeout` at least `1s`: Claude's per-server timeout has a 1000 ms minimum, and a shorter tool timeout is almost certainly a mistake. Harnessy writes only declared timeouts, so the runtime's default holds for the rest.
 
 ## Secret files
 

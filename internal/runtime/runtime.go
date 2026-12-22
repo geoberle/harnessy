@@ -458,7 +458,7 @@ func headersHelper(server config.MCPServer) string {
 		}
 		variable, prefix := fmt.Sprintf("h%d", len(reads)), ""
 		if len(server.BearerTokenFile) > 0 && name == "Authorization" {
-			variable, prefix = "token", "Bearer "
+			prefix = "Bearer "
 		}
 		reads = append(reads, fmt.Sprintf("%s=$(cat %s)", variable, shellQuote(v.FromFile)))
 		fields = append(fields, field+`"`+prefix+`%s"`)

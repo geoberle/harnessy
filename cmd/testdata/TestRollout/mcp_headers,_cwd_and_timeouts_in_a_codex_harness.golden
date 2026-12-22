@@ -34,7 +34,7 @@ codex-test · ~/.codex-test
   | cwd = '$HOME/src'
   | 
   | [mcp_servers.secured]
-  | http_headers_helper = "token=$(cat '$HOME/token') && h1=$(cat '$HOME/key') && printf '{\"Authorization\":\"Bearer %s\",\"X-Api-Key\":\"%s\",\"X-Quote\":%s}\\n' \"$token\" \"$h1\" '\"say \\\"hi\\\" 100%\"'"
+  | http_headers_helper = "h0=$(cat '$HOME/token') && h1=$(cat '$HOME/key') && printf '{\"Authorization\":\"Bearer %s\",\"X-Api-Key\":\"%s\",\"X-Quote\":%s}\\n' \"$h0\" \"$h1\" '\"say \\\"hi\\\" 100%\"'"
   | tool_timeout_sec = 1.5
   | url = 'https://secure.example.com/mcp'
 .local/ 0755
@@ -76,7 +76,7 @@ codex-test · ~/.codex-test
   |         "mcp_servers",
   |         "secured"
   |       ],
-  |       "hash": "hash({"http_headers_helper":"token=$(cat '$HOME/token') \u0026\u0026 h1=$(cat '$HOME/key') \u0026\u0026 printf '{\"Authorization\":\"Bearer %s\",\"X-Api-Key\":\"%s\",\"X-Quote\":%s}\\n' \"$token\" \"$h1\" '\"say \\\"hi\\\" 100%\"'","tool_timeout_sec":1.5,"url":"https://secure.example.com/mcp"})"
+  |       "hash": "hash({"http_headers_helper":"h0=$(cat '$HOME/token') \u0026\u0026 h1=$(cat '$HOME/key') \u0026\u0026 printf '{\"Authorization\":\"Bearer %s\",\"X-Api-Key\":\"%s\",\"X-Quote\":%s}\\n' \"$h0\" \"$h1\" '\"say \\\"hi\\\" 100%\"'","tool_timeout_sec":1.5,"url":"https://secure.example.com/mcp"})"
   |     }
   |   ]
   | }

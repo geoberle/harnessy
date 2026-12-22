@@ -503,6 +503,18 @@ func TestCheck(t *testing.T) {
 			},
 		},
 		{
+			name: "mcp header literal with non-ascii characters is rejected",
+			config: map[string]string{
+				"catalog/mcp.yaml": "api:\n  type: http\n  url: https://api.example.com/mcp\n  headers:\n    X-Name: Müller\n",
+			},
+		},
+		{
+			name: "mcp tool timeout finer than a millisecond is rejected",
+			config: map[string]string{
+				"catalog/mcp.yaml": "local:\n  type: stdio\n  command: local-mcp\n  toolTimeout: 1500500us\n",
+			},
+		},
+		{
 			name: "mcp header literal with env reference is rejected",
 			config: map[string]string{
 				"catalog/mcp.yaml": "api:\n  type: http\n  url: https://api.example.com/mcp\n  headers:\n    X-Api-Key: '{env:API_KEY}'\n",

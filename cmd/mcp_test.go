@@ -15,7 +15,7 @@ import (
 // entries make the runtime run: the header helper of an http server and
 // the command of a stdio server, in the dir the entry names.
 func TestMCPCommandsRun(t *testing.T) {
-	const catalog = "secured:\n  type: http\n  url: https://secure.example.com/mcp\n  bearerTokenFile: ~/token\n  headers:\n    X-Quote: 'say \"hi\" \\ 100%s'\n    X-Api-Key: {fromFile: ~/key}\n    X-100%s: literal\nlocal:\n  type: stdio\n  command: /bin/sh\n  args: [-c, 'pwd -P && printf %s \"$API_KEY\"']\n  cwd: ~/it's dir\n  env:\n    API_KEY: {fromFile: ~/key}\n"
+	const catalog = "secured:\n  type: http\n  url: https://secure.example.com/mcp\n  bearerTokenFile: ~/token\n  headers:\n    X-Quote: 'say \"hi\" \\ 100%s'\n    X-Api-Key: {fromFile: ~/key}\n    X-100%s: literal\n    X-It's: \"it's\"\nlocal:\n  type: stdio\n  command: /bin/sh\n  args: [-c, 'pwd -P && printf %s \"$API_KEY\"']\n  cwd: ~/it's dir\n  env:\n    API_KEY: {fromFile: ~/key}\n"
 	for _, tt := range []struct {
 		name    string
 		harness string
@@ -70,7 +70,7 @@ func TestMCPCommandsRun(t *testing.T) {
 			if err := json.Unmarshal(out, &headers); err != nil {
 				t.Fatalf("helper output %q: %v", out, err)
 			}
-			want := map[string]string{"Authorization": "Bearer sk-token", "X-Api-Key": "sk-key", "X-Quote": `say "hi" \ 100%s`, "X-100%s": "literal"}
+			want := map[string]string{"Authorization": "Bearer sk-token", "X-Api-Key": "sk-key", "X-Quote": `say "hi" \ 100%s`, "X-100%s": "literal", "X-It's": "it's"}
 			if diff := cmp.Diff(want, headers); len(diff) > 0 {
 				t.Errorf("helper headers (-want +got):\n%s", diff)
 			}

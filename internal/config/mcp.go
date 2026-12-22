@@ -37,9 +37,9 @@ type MCPServer struct {
 	// Headers are set for an http server, keyed by header name.
 	Headers map[string]MCPValue `yaml:"headers,omitempty"`
 	// Command, Args, Cwd and Env are set for a stdio server. Cwd is absolute.
-	Command string                 `yaml:"command,omitempty"`
-	Args    []string               `yaml:"args,omitempty"`
-	Cwd     string                 `yaml:"cwd,omitempty"`
+	Command string              `yaml:"command,omitempty"`
+	Args    []string            `yaml:"args,omitempty"`
+	Cwd     string              `yaml:"cwd,omitempty"`
 	Env     map[string]MCPValue `yaml:"env,omitempty"`
 	// StartupTimeout and ToolTimeout are nil unless declared.
 	StartupTimeout *time.Duration `yaml:"startupTimeout,omitempty"`
@@ -81,12 +81,20 @@ var envName = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 // headerName is an HTTP field name: a token of RFC 9110.
 var headerName = regexp.MustCompile("^[!#$%&'*+.^_`|~0-9A-Za-z-]+$")
 
+// headerLiteral is an HTTP field value of visible ASCII, spaces and tabs,
+// which every runtime's HTTP client accepts.
+var headerLiteral = regexp.MustCompile(`^[\x20-\x7e\t]*$`)
+
 var runtimeReference = regexp.MustCompile(`(\$\{|\{env:|\{file:)[^}]*\}`)
 
 // CheckMCPEnvLiteral rejects references that runtimes expand differently.
 func CheckMCPEnvLiteral(key, value string) error {
+	return checkMCPLiteral(fmt.Sprintf("env %q", key), value)
+}
+
+func checkMCPLiteral(label, value string) error {
 	if runtimeReference.MatchString(value) {
-		return fmt.Errorf("env %q: literal must not contain runtime references", key)
+		return fmt.Errorf("%s: literal must not contain runtime references", label)
 	}
 	return nil
 }
@@ -173,13 +181,13 @@ func checkMCPServer(server *MCPServer, home string) error {
 	default:
 		return fmt.Errorf("type: unsupported %q, want http or stdio", server.Type)
 	}
-	// OpenCode takes timeouts in whole ms.
-	if server.StartupTimeout != nil && *server.StartupTimeout < time.Millisecond {
-		return fmt.Errorf("startupTimeout: must be at least 1ms")
+	// Claude and OpenCode take timeouts in whole ms.
+	if server.StartupTimeout != nil && (*server.StartupTimeout < time.Millisecond || *server.StartupTimeout%time.Millisecond != 0) {
+		return fmt.Errorf("startupTimeout: must be whole milliseconds, at least 1ms")
 	}
 	// Claude's per-server timeout is at least 1000 ms.
-	if server.ToolTimeout != nil && *server.ToolTimeout < time.Second {
-		return fmt.Errorf("toolTimeout: must be at least 1s")
+	if server.ToolTimeout != nil && (*server.ToolTimeout < time.Second || *server.ToolTimeout%time.Millisecond != 0) {
+		return fmt.Errorf("toolTimeout: must be whole milliseconds, at least 1s")
 	}
 	return nil
 }
@@ -200,8 +208,8 @@ func checkMCPHeaders(server *MCPServer, home string) error {
 			return fmt.Errorf("header %q: already set by %s", name, other)
 		}
 		seen[strings.ToLower(name)] = fmt.Sprintf("header %q", name)
-		if strings.IndexFunc(value.Literal, unicode.IsControl) >= 0 {
-			return fmt.Errorf("header %q: literal must not contain control characters", name)
+		if !headerLiteral.MatchString(value.Literal) {
+			return fmt.Errorf("header %q: literal must hold only visible ASCII, spaces and tabs", name)
 		}
 		value, err := checkMCPValue(fmt.Sprintf("header %q", name), value, home)
 		if err != nil {
@@ -219,10 +227,7 @@ func checkMCPValue(label string, value MCPValue, home string) (MCPValue, error) 
 		return MCPValue{}, fmt.Errorf("%s: must be a string or {fromFile: path}; quote a number or bool to make it a string", label)
 	}
 	if len(value.FromFile) == 0 {
-		if runtimeReference.MatchString(value.Literal) {
-			return MCPValue{}, fmt.Errorf("%s: literal must not contain runtime references", label)
-		}
-		return value, nil
+		return value, checkMCPLiteral(label, value.Literal)
 	}
 	path, err := mcpSecretFile(value.FromFile, home)
 	if err != nil {
