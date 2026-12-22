@@ -22,9 +22,17 @@
 // MCP servers are entries in a native file each runtime shares with its own
 // state, keyed by server name:
 //   - Claude and Codex run a header helper for http and a shell wrapper
-//     for stdio when a server needs a secret from a file.
+//     for stdio when a server needs a secret from a file. The helper
+//     prints every header, since neither documents how its output merges
+//     with static headers.
+//   - Claude 2.1.353 has no per-server cwd, so its wrapper changes dir,
+//     and no per-server startup timeout, which is dropped and reported. Its
+//     per-server timeout, in ms, is the tool timeout.
+//   - Codex 0.177.3 takes cwd, startup_timeout_sec and tool_timeout_sec.
 //   - OpenCode v2.0.32 expands {file:path} in both headers and environment
-//     (packages/core/src/config/variable.ts).
+//     (packages/core/src/config/variable.ts), and takes cwd and
+//     timeout.startup and timeout.execution in ms. A server with headers
+//     gets oauth: false, so that static auth never falls back to OAuth.
 //
 // A source skill that uses ${CLAUDE_PLUGIN_ROOT} is copied into the skills
 // dir with the variable rewritten, instead of linked.
@@ -56,6 +64,7 @@
 package runtime
 
 import (
+	"encoding/json"
 	"fmt"
 	"io/fs"
 	"maps"
@@ -141,6 +150,9 @@ type State struct {
 	Pending []string
 	// Dropped is sorted by agent.
 	Dropped []DroppedFields
+	// DroppedStartupTimeouts are the MCP servers whose startupTimeout the
+	// runtime has no per-server field for, sorted.
+	DroppedStartupTimeouts []string
 	// Entries are sorted by path, then key.
 	Entries []Entry
 	// T3Entries are the entries in T3 Code's settings file, with paths
@@ -244,8 +256,13 @@ func Desired(harness config.Harness, catalog config.Catalog) (State, error) {
 	sort.Strings(state.Pending)
 	sort.Slice(state.Dropped, func(i, j int) bool { return state.Dropped[i].Agent < state.Dropped[j].Agent })
 	for _, name := range harness.MCP {
-		state.Entries = append(state.Entries, mcpEntry(name, catalog.MCP[name]))
+		server := catalog.MCP[name]
+		state.Entries = append(state.Entries, mcpEntry(name, server))
+		if harness.Runtime == config.Claude && server.StartupTimeout != nil {
+			state.DroppedStartupTimeouts = append(state.DroppedStartupTimeouts, name)
+		}
 	}
+	sort.Strings(state.DroppedStartupTimeouts)
 	state.Entries = appendSettings(state.Entries, settingsFile, nil, harness.Settings)
 	if len(harness.APIKeyFile) > 0 {
 		// Not a setting: dropping apiKeyFile removes the helper, so Claude
@@ -340,29 +357,58 @@ func convertAgent(rt config.Runtime, name string, agent config.Agent) (File, err
 }
 
 func claudeMCPEntry(name string, server config.MCPServer) Entry {
-	value := shellMCPServer(server, "headersHelper")
+	value := shellMCPServer(server, "headers", "headersHelper", false)
 	value["type"] = string(server.Type)
+	// Claude has no per-server startup timeout; Desired reports it dropped.
+	if server.ToolTimeout != nil {
+		value["timeout"] = server.ToolTimeout.Milliseconds()
+	}
 	return Entry{Path: ".claude.json", Key: []string{"mcpServers", name}, Value: value}
 }
 
 func codexMCPEntry(name string, server config.MCPServer) Entry {
-	value := shellMCPServer(server, "http_headers_helper")
+	value := shellMCPServer(server, "http_headers", "http_headers_helper", true)
+	if server.StartupTimeout != nil {
+		value["startup_timeout_sec"] = server.StartupTimeout.Seconds()
+	}
+	if server.ToolTimeout != nil {
+		value["tool_timeout_sec"] = server.ToolTimeout.Seconds()
+	}
 	return Entry{Path: "config.toml", Key: []string{"mcp_servers", name}, Value: value}
 }
 
 // shellMCPServer keeps the command and its arguments out of the shell
-// script. The shell receives them as $0 and "$@".
-func shellMCPServer(server config.MCPServer, helperKey string) map[string]any {
+// script. The shell receives them as $0 and "$@". A runtime without a
+// native cwd field gets the cd in that script.
+func shellMCPServer(server config.MCPServer, headersKey, helperKey string, nativeCwd bool) map[string]any {
 	value := map[string]any{}
 	switch server.Type {
 	case config.MCPHTTP:
 		value["url"] = server.URL
-		if len(server.BearerTokenFile) > 0 {
-			value[helperKey] = "token=$(cat " + shellQuote(server.BearerTokenFile) + `) && printf '{"Authorization":"Bearer %s"}\n' "$token"`
+		fileHeader := len(server.BearerTokenFile) > 0
+		for _, v := range server.Headers {
+			fileHeader = fileHeader || len(v.FromFile) > 0
+		}
+		switch {
+		case fileHeader:
+			value[helperKey] = headersHelper(server)
+		case len(server.Headers) > 0:
+			headers := map[string]string{}
+			for name, v := range server.Headers {
+				headers[name] = v.Literal
+			}
+			value[headersKey] = headers
 		}
 	case config.MCPStdio:
 		env := map[string]string{}
 		var script strings.Builder
+		if len(server.Cwd) > 0 {
+			if nativeCwd {
+				value["cwd"] = server.Cwd
+			} else {
+				fmt.Fprintf(&script, "cd %s || exit 1; ", shellQuote(server.Cwd))
+			}
+		}
 		for _, name := range slices.Sorted(maps.Keys(server.Env)) {
 			v := server.Env[name]
 			if len(v.FromFile) == 0 {
@@ -387,16 +433,73 @@ func shellMCPServer(server config.MCPServer, helperKey string) map[string]any {
 	return value
 }
 
+// headersHelper returns a shell command that prints every header of server,
+// the bearer token included, as one JSON object: a runtime that runs a
+// helper needs no rule for merging its output with static headers. A name
+// is a token, which JSON never escapes, so it goes into printf's format
+// with only % doubled. A literal is JSON-encoded here and reaches printf as
+// an argument; a file holds nothing JSON would escape, which config checks.
+func headersHelper(server config.MCPServer) string {
+	headers := maps.Clone(server.Headers)
+	if headers == nil {
+		headers = map[string]config.MCPValue{}
+	}
+	if len(server.BearerTokenFile) > 0 {
+		headers["Authorization"] = config.MCPValue{FromFile: server.BearerTokenFile}
+	}
+	var reads, fields, args []string
+	for _, name := range slices.Sorted(maps.Keys(headers)) {
+		v := headers[name]
+		field := `"` + strings.ReplaceAll(name, "%", "%%") + `":`
+		if len(v.FromFile) == 0 {
+			fields = append(fields, field+"%s")
+			args = append(args, shellQuote(jsonString(v.Literal)))
+			continue
+		}
+		variable, prefix := fmt.Sprintf("h%d", len(reads)), ""
+		if len(server.BearerTokenFile) > 0 && name == "Authorization" {
+			prefix = "Bearer "
+		}
+		reads = append(reads, fmt.Sprintf("%s=$(cat %s)", variable, shellQuote(v.FromFile)))
+		fields = append(fields, field+`"`+prefix+`%s"`)
+		args = append(args, `"$`+variable+`"`)
+	}
+	format := shellQuote("{" + strings.Join(fields, ",") + `}\n`)
+	return strings.Join(reads, " && ") + " && printf " + format + " " + strings.Join(args, " ")
+}
+
+// jsonString renders s as a JSON string.
+func jsonString(s string) string {
+	data, _ := json.Marshal(s)
+	return string(data)
+}
+
 func openCodeMCPEntry(name string, server config.MCPServer) Entry {
 	var value map[string]any
 	switch server.Type {
 	case config.MCPHTTP:
 		value = map[string]any{"type": "remote", "url": server.URL}
+		headers := map[string]any{}
+		for name, v := range server.Headers {
+			if len(v.FromFile) > 0 {
+				headers[name] = "{file:" + v.FromFile + "}"
+			} else {
+				headers[name] = v.Literal
+			}
+		}
 		if len(server.BearerTokenFile) > 0 {
-			value["headers"] = map[string]any{"Authorization": "Bearer {file:" + server.BearerTokenFile + "}"}
+			headers["Authorization"] = "Bearer {file:" + server.BearerTokenFile + "}"
+		}
+		if len(headers) > 0 {
+			value["headers"] = headers
+			// Static auth must never fall back to OAuth.
+			value["oauth"] = false
 		}
 	case config.MCPStdio:
 		value = map[string]any{"type": "local", "command": append([]string{server.Command}, server.Args...)}
+		if len(server.Cwd) > 0 {
+			value["cwd"] = server.Cwd
+		}
 		if len(server.Env) > 0 {
 			env := map[string]string{}
 			for key, v := range server.Env {
@@ -408,6 +511,16 @@ func openCodeMCPEntry(name string, server config.MCPServer) Entry {
 			}
 			value["environment"] = env
 		}
+	}
+	timeout := map[string]any{}
+	if server.StartupTimeout != nil {
+		timeout["startup"] = server.StartupTimeout.Milliseconds()
+	}
+	if server.ToolTimeout != nil {
+		timeout["execution"] = server.ToolTimeout.Milliseconds()
+	}
+	if len(timeout) > 0 {
+		value["timeout"] = timeout
 	}
 	return Entry{Path: filepath.Join(openCodeConfigDir, "opencode", "opencode.json"), Key: []string{"mcp", "servers", name}, Value: value}
 }

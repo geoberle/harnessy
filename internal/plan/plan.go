@@ -45,6 +45,9 @@ type Harness struct {
 	Pending []string
 	// Dropped reports the agent fields the runtime's conversion leaves out.
 	Dropped []runtime.DroppedFields
+	// DroppedStartupTimeouts reports the MCP servers whose startupTimeout
+	// the runtime has no field for.
+	DroppedStartupTimeouts []string
 	// EntryOps are the operations on entries in native files.
 	EntryOps []EntryOp
 	// BackupDir keeps a copy of every existing file the rollout replaces,
@@ -236,15 +239,16 @@ func makeHarness(harness config.Harness, catalog config.Catalog, configDir, stat
 		return Harness{}, fmt.Errorf("rollout record %s is owned by config dir %s, not %s", recordPath, record.ConfigDir, configDir)
 	}
 	planned := Harness{
-		Harness:     harness,
-		Rewritten:   desired.Rewritten,
-		Pending:     desired.Pending,
-		Dropped:     desired.Dropped,
-		BackupDir:   filepath.Join(stateDir, "backups", harness.Name),
-		T3Dir:       t3Dir,
-		T3BackupDir: filepath.Join(stateDir, "t3", "backups"),
-		RecordPath:  recordPath,
-		Record:      Record{ConfigDir: configDir, Dir: harness.Dir, Links: desired.Links, CopyDirs: desired.CopyDirs},
+		Harness:                harness,
+		Rewritten:              desired.Rewritten,
+		Pending:                desired.Pending,
+		Dropped:                desired.Dropped,
+		DroppedStartupTimeouts: desired.DroppedStartupTimeouts,
+		BackupDir:              filepath.Join(stateDir, "backups", harness.Name),
+		T3Dir:                  t3Dir,
+		T3BackupDir:            filepath.Join(stateDir, "t3", "backups"),
+		RecordPath:             recordPath,
+		Record:                 Record{ConfigDir: configDir, Dir: harness.Dir, Links: desired.Links, CopyDirs: desired.CopyDirs},
 	}
 	if record != nil && record.Dir != harness.Dir && !sameDir(record.Dir, harness.Dir) {
 		planned.PreviousDir = record.Dir

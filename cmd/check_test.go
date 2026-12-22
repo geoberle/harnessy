@@ -469,6 +469,108 @@ func TestCheck(t *testing.T) {
 			},
 		},
 		{
+			name: "mcp headers, cwd and timeouts pass",
+			config: map[string]string{
+				"catalog/mcp.yaml": "api:\n  type: http\n  url: https://api.example.com/mcp\n  headers:\n    X-Tenant: hearth\n    X-Api-Key: {fromFile: ~/key}\n  startupTimeout: 30s\n  toolTimeout: 5m\nlocal:\n  type: stdio\n  command: uv\n  args: [run, server]\n  cwd: ~/src/server\n  toolTimeout: 1s\n",
+			},
+			home:  map[string]string{"key": "sk-key\n"},
+			modes: map[string]os.FileMode{"key": 0600},
+		},
+		{
+			name: "mcp bearer token file with an authorization header is rejected",
+			config: map[string]string{
+				"catalog/mcp.yaml": "github:\n  type: http\n  url: https://api.example.com/mcp\n  bearerTokenFile: ~/token\n  headers:\n    authorization: Basic abc\n",
+			},
+			home:  map[string]string{"token": "token"},
+			modes: map[string]os.FileMode{"token": 0600},
+		},
+		{
+			name: "mcp headers that differ only in case are rejected",
+			config: map[string]string{
+				"catalog/mcp.yaml": "api:\n  type: http\n  url: https://api.example.com/mcp\n  headers:\n    X-Tenant: one\n    x-tenant: two\n",
+			},
+		},
+		{
+			name: "mcp header with an invalid name is rejected",
+			config: map[string]string{
+				"catalog/mcp.yaml": "api:\n  type: http\n  url: https://api.example.com/mcp\n  headers:\n    \"X Tenant\": hearth\n",
+			},
+		},
+		{
+			name: "mcp header literal with a control character is rejected",
+			config: map[string]string{
+				"catalog/mcp.yaml": "api:\n  type: http\n  url: https://api.example.com/mcp\n  headers:\n    X-Tenant: \"one\\r\\nX-Injected: two\"\n",
+			},
+		},
+		{
+			name: "mcp header literal with non-ascii characters is rejected",
+			config: map[string]string{
+				"catalog/mcp.yaml": "api:\n  type: http\n  url: https://api.example.com/mcp\n  headers:\n    X-Name: Müller\n",
+			},
+		},
+		{
+			name: "mcp tool timeout finer than a millisecond is rejected",
+			config: map[string]string{
+				"catalog/mcp.yaml": "local:\n  type: stdio\n  command: local-mcp\n  toolTimeout: 1500500us\n",
+			},
+		},
+		{
+			name: "mcp header literal with env reference is rejected",
+			config: map[string]string{
+				"catalog/mcp.yaml": "api:\n  type: http\n  url: https://api.example.com/mcp\n  headers:\n    X-Api-Key: '{env:API_KEY}'\n",
+			},
+		},
+		{
+			name: "mcp header value from a group readable file is rejected",
+			config: map[string]string{
+				"catalog/mcp.yaml": "api:\n  type: http\n  url: https://api.example.com/mcp\n  headers:\n    X-Api-Key: {fromFile: ~/key}\n",
+			},
+			home:  map[string]string{"key": "sk-key"},
+			modes: map[string]os.FileMode{"key": 0640},
+		},
+		{
+			name: "mcp header value that is a number is rejected",
+			config: map[string]string{
+				"catalog/mcp.yaml": "api:\n  type: http\n  url: https://api.example.com/mcp\n  headers:\n    X-Retries: 3\n",
+			},
+		},
+		{
+			name: "stdio mcp server with headers is rejected",
+			config: map[string]string{
+				"catalog/mcp.yaml": "local:\n  type: stdio\n  command: local-mcp\n  headers:\n    X-Tenant: hearth\n",
+			},
+		},
+		{
+			name: "http mcp server with a cwd is rejected",
+			config: map[string]string{
+				"catalog/mcp.yaml": "api:\n  type: http\n  url: https://api.example.com/mcp\n  cwd: ~/src\n",
+			},
+		},
+		{
+			name: "stdio mcp server with a relative cwd is rejected",
+			config: map[string]string{
+				"catalog/mcp.yaml": "local:\n  type: stdio\n  command: local-mcp\n  cwd: src/server\n",
+			},
+		},
+		{
+			name: "mcp tool timeout under one second is rejected",
+			config: map[string]string{
+				"catalog/mcp.yaml": "local:\n  type: stdio\n  command: local-mcp\n  toolTimeout: 500ms\n",
+			},
+		},
+		{
+			name: "mcp startup timeout under one millisecond is rejected",
+			config: map[string]string{
+				"catalog/mcp.yaml": "local:\n  type: stdio\n  command: local-mcp\n  startupTimeout: 500us\n",
+			},
+		},
+		{
+			name: "mcp timeout without a unit is rejected",
+			config: map[string]string{
+				"catalog/mcp.yaml": "local:\n  type: stdio\n  command: local-mcp\n  toolTimeout: 300\n",
+			},
+		},
+		{
 			name: "unknown mcp server field is rejected",
 			config: map[string]string{
 				"catalog/mcp.yaml": "github:\n  type: http\n  url: https://api.example.com/mcp\n  token: secret\n",

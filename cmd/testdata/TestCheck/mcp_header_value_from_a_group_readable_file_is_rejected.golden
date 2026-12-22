@@ -1,0 +1,2 @@
+$ harnessy check
+error: mcp file $CONFIG/catalog/mcp.yaml: mcp server "api": header "X-Api-Key": fromFile: $HOME/key has mode 0640 and is open to group or others, want 0600 or stricter

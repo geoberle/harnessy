@@ -62,6 +62,9 @@ func (o *CompletedOptions) printPlan(out io.Writer) error {
 		for _, field := range slices.Sorted(maps.Keys(agents)) {
 			fmt.Fprintf(&p, "  ! %s omitted for %s\n", printable(field), printable(strings.Join(agents[field], ", ")))
 		}
+		if len(h.DroppedStartupTimeouts) > 0 {
+			fmt.Fprintf(&p, "  ! startupTimeout omitted for mcp %s: %s has no per-server startup timeout\n", printable(strings.Join(h.DroppedStartupTimeouts, ", ")), h.Runtime)
+		}
 		if warn := install.Warning(h.Harness, o.Home); len(warn) > 0 {
 			fmt.Fprintf(&p, "  ! %s\n", printable(warn))
 		}

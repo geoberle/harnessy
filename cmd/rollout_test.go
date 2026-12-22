@@ -440,7 +440,7 @@ func TestRollout(t *testing.T) {
 			modes:   map[string]os.FileMode{"it's private": 0600, "key": 0600},
 			secrets: []string{"sk-private-token", "sk-private-key"},
 			hashedJSON: []string{
-				`{"headersHelper":"token=$(cat '$HOME/it'\\''s private') \u0026\u0026 printf '{\"Authorization\":\"Bearer %s\"}\\n' \"$token\"","type":"http","url":"https://api.example.com/mcp"}`,
+				`{"headersHelper":"h0=$(cat '$HOME/it'\\''s private') \u0026\u0026 printf '{\"Authorization\":\"Bearer %s\"}\\n' \"$h0\"","type":"http","url":"https://api.example.com/mcp"}`,
 				`{"args":["-c","GITHUB_TOKEN=$(cat '$HOME/it'\\''s private') || exit 1; export GITHUB_TOKEN; exec \"$0\" \"$@\"","local-mcp"],"command":"/bin/sh","type":"stdio"}`,
 				`{"args":["-c","API_KEY=$(cat '$HOME/key') || exit 1; export API_KEY; GITHUB_TOKEN=$(cat '$HOME/it'\\''s private') || exit 1; export GITHUB_TOKEN; exec \"$0\" \"$@\"","mixed-mcp","--verbose","hello world"],"command":"/bin/sh","env":{"LOG_LEVEL":"debug"},"type":"stdio"}`,
 			},
@@ -456,7 +456,7 @@ func TestRollout(t *testing.T) {
 			modes:   map[string]os.FileMode{"it's private": 0600, "key": 0600},
 			secrets: []string{"sk-private-token", "sk-private-key"},
 			hashedJSON: []string{
-				`{"http_headers_helper":"token=$(cat '$HOME/it'\\''s private') \u0026\u0026 printf '{\"Authorization\":\"Bearer %s\"}\\n' \"$token\"","url":"https://api.example.com/mcp"}`,
+				`{"http_headers_helper":"h0=$(cat '$HOME/it'\\''s private') \u0026\u0026 printf '{\"Authorization\":\"Bearer %s\"}\\n' \"$h0\"","url":"https://api.example.com/mcp"}`,
 				`{"args":["-c","GITHUB_TOKEN=$(cat '$HOME/it'\\''s private') || exit 1; export GITHUB_TOKEN; exec \"$0\" \"$@\"","local-mcp"],"command":"/bin/sh"}`,
 				`{"args":["-c","API_KEY=$(cat '$HOME/key') || exit 1; export API_KEY; GITHUB_TOKEN=$(cat '$HOME/it'\\''s private') || exit 1; export GITHUB_TOKEN; exec \"$0\" \"$@\"","mixed-mcp","--verbose","hello world"],"command":"/bin/sh","env":{"LOG_LEVEL":"debug"}}`,
 			},
@@ -472,9 +472,57 @@ func TestRollout(t *testing.T) {
 			modes:   map[string]os.FileMode{"it's private": 0600, "key": 0600},
 			secrets: []string{"sk-private-token", "sk-private-key"},
 			hashedJSON: []string{
-				`{"headers":{"Authorization":"Bearer {file:$HOME/it's private}"},"type":"remote","url":"https://api.example.com/mcp"}`,
+				`{"headers":{"Authorization":"Bearer {file:$HOME/it's private}"},"oauth":false,"type":"remote","url":"https://api.example.com/mcp"}`,
 				`{"command":["local-mcp"],"environment":{"GITHUB_TOKEN":"{file:$HOME/it's private}"},"type":"local"}`,
 				`{"command":["mixed-mcp","--verbose","hello world"],"environment":{"API_KEY":"{file:$HOME/key}","GITHUB_TOKEN":"{file:$HOME/it's private}","LOG_LEVEL":"debug"},"type":"local"}`,
+			},
+			commands: [][]string{{"apply"}, {"plan"}},
+		},
+		{
+			name: "mcp headers, cwd and timeouts in a claude harness",
+			config: map[string]string{
+				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nmcp: [api, secured, local, plain]\n",
+				"catalog/mcp.yaml":           "api:\n  type: http\n  url: https://api.example.com/mcp\n  headers:\n    X-Tenant: hearth\n  startupTimeout: 30s\n  toolTimeout: 10m\nsecured:\n  type: http\n  url: https://secure.example.com/mcp\n  bearerTokenFile: ~/token\n  headers:\n    X-Quote: 'say \"hi\" 100%'\n    X-Api-Key: {fromFile: ~/key}\n  toolTimeout: 1500ms\nlocal:\n  type: stdio\n  command: uv\n  args: [run, server]\n  cwd: ~/src/it's server\n  env:\n    API_KEY: {fromFile: ~/key}\n  startupTimeout: 30s\nplain:\n  type: stdio\n  command: plain-mcp\n  cwd: ~/src\n",
+			},
+			home:    map[string]string{"token": "sk-private-token\n", "key": "sk-private-key"},
+			modes:   map[string]os.FileMode{"token": 0600, "key": 0600},
+			secrets: []string{"sk-private-token", "sk-private-key"},
+			hashedJSON: []string{
+				`{"args":["-c","cd '$HOME/src/it'\\''s server' || exit 1; API_KEY=$(cat '$HOME/key') || exit 1; export API_KEY; exec \"$0\" \"$@\"","uv","run","server"],"command":"/bin/sh","type":"stdio"}`,
+				`{"args":["-c","cd '$HOME/src' || exit 1; exec \"$0\" \"$@\"","plain-mcp"],"command":"/bin/sh","type":"stdio"}`,
+				`{"headersHelper":"h0=$(cat '$HOME/token') \u0026\u0026 h1=$(cat '$HOME/key') \u0026\u0026 printf '{\"Authorization\":\"Bearer %s\",\"X-Api-Key\":\"%s\",\"X-Quote\":%s}\\n' \"$h0\" \"$h1\" '\"say \\\"hi\\\" 100%\"'","timeout":1500,"type":"http","url":"https://secure.example.com/mcp"}`,
+			},
+			commands: [][]string{{"apply"}, {"plan"}},
+		},
+		{
+			name: "mcp headers, cwd and timeouts in a codex harness",
+			config: map[string]string{
+				"harnesses/codex-test.yaml": "runtime: codex\ndir: ~/.codex-test\nmcp: [api, secured, local, plain]\n",
+				"catalog/mcp.yaml":          "api:\n  type: http\n  url: https://api.example.com/mcp\n  headers:\n    X-Tenant: hearth\n  startupTimeout: 30s\n  toolTimeout: 10m\nsecured:\n  type: http\n  url: https://secure.example.com/mcp\n  bearerTokenFile: ~/token\n  headers:\n    X-Quote: 'say \"hi\" 100%'\n    X-Api-Key: {fromFile: ~/key}\n  toolTimeout: 1500ms\nlocal:\n  type: stdio\n  command: uv\n  args: [run, server]\n  cwd: ~/src/it's server\n  env:\n    API_KEY: {fromFile: ~/key}\n  startupTimeout: 30s\nplain:\n  type: stdio\n  command: plain-mcp\n  cwd: ~/src\n",
+			},
+			home:    map[string]string{"token": "sk-private-token\n", "key": "sk-private-key"},
+			modes:   map[string]os.FileMode{"token": 0600, "key": 0600},
+			secrets: []string{"sk-private-token", "sk-private-key"},
+			hashedJSON: []string{
+				`{"args":["-c","API_KEY=$(cat '$HOME/key') || exit 1; export API_KEY; exec \"$0\" \"$@\"","uv","run","server"],"command":"/bin/sh","cwd":"$HOME/src/it's server","startup_timeout_sec":30}`,
+				`{"command":"plain-mcp","cwd":"$HOME/src"}`,
+				`{"http_headers_helper":"h0=$(cat '$HOME/token') \u0026\u0026 h1=$(cat '$HOME/key') \u0026\u0026 printf '{\"Authorization\":\"Bearer %s\",\"X-Api-Key\":\"%s\",\"X-Quote\":%s}\\n' \"$h0\" \"$h1\" '\"say \\\"hi\\\" 100%\"'","tool_timeout_sec":1.5,"url":"https://secure.example.com/mcp"}`,
+			},
+			commands: [][]string{{"apply"}, {"plan"}},
+		},
+		{
+			name: "mcp headers, cwd and timeouts in an opencode harness",
+			config: map[string]string{
+				"harnesses/opencode-test.yaml": "runtime: opencode\ndir: ~/.opencode-test\nmcp: [api, secured, local, plain]\n",
+				"catalog/mcp.yaml":             "api:\n  type: http\n  url: https://api.example.com/mcp\n  headers:\n    X-Tenant: hearth\n  startupTimeout: 30s\n  toolTimeout: 10m\nsecured:\n  type: http\n  url: https://secure.example.com/mcp\n  bearerTokenFile: ~/token\n  headers:\n    X-Quote: 'say \"hi\" 100%'\n    X-Api-Key: {fromFile: ~/key}\n  toolTimeout: 1500ms\nlocal:\n  type: stdio\n  command: uv\n  args: [run, server]\n  cwd: ~/src/it's server\n  env:\n    API_KEY: {fromFile: ~/key}\n  startupTimeout: 30s\nplain:\n  type: stdio\n  command: plain-mcp\n  cwd: ~/src\n",
+			},
+			home:    map[string]string{"token": "sk-private-token\n", "key": "sk-private-key"},
+			modes:   map[string]os.FileMode{"token": 0600, "key": 0600},
+			secrets: []string{"sk-private-token", "sk-private-key"},
+			hashedJSON: []string{
+				`{"command":["uv","run","server"],"cwd":"$HOME/src/it's server","environment":{"API_KEY":"{file:$HOME/key}"},"timeout":{"startup":30000},"type":"local"}`,
+				`{"command":["plain-mcp"],"cwd":"$HOME/src","type":"local"}`,
+				`{"headers":{"Authorization":"Bearer {file:$HOME/token}","X-Api-Key":"{file:$HOME/key}","X-Quote":"say \"hi\" 100%"},"oauth":false,"timeout":{"execution":1500},"type":"remote","url":"https://secure.example.com/mcp"}`,
 			},
 			commands: [][]string{{"apply"}, {"plan"}},
 		},

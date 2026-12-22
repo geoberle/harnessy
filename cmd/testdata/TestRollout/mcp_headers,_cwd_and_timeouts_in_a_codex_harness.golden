@@ -1,0 +1,86 @@
+$ harnessy apply
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+codex-test · ~/.codex-test
+  + dir
+  config.toml
+  + mcp_servers.api  <redacted>
+  + mcp_servers.local  <redacted>
+  + mcp_servers.plain  <redacted>
+  + mcp_servers.secured  <redacted>
+$ harnessy plan
+codex-test · ~/.codex-test
+  no changes
+--- home
+.codex-test/ 0755
+.codex-test/config.toml 0600
+  | [mcp_servers]
+  | [mcp_servers.api]
+  | startup_timeout_sec = 30.0
+  | tool_timeout_sec = 600.0
+  | url = 'https://api.example.com/mcp'
+  | 
+  | [mcp_servers.api.http_headers]
+  | X-Tenant = 'hearth'
+  | 
+  | [mcp_servers.local]
+  | args = ['-c', "API_KEY=$(cat '$HOME/key') || exit 1; export API_KEY; exec \"$0\" \"$@\"", 'uv', 'run', 'server']
+  | command = '/bin/sh'
+  | cwd = "$HOME/src/it's server"
+  | startup_timeout_sec = 30.0
+  | 
+  | [mcp_servers.plain]
+  | command = 'plain-mcp'
+  | cwd = '$HOME/src'
+  | 
+  | [mcp_servers.secured]
+  | http_headers_helper = "h0=$(cat '$HOME/token') && h1=$(cat '$HOME/key') && printf '{\"Authorization\":\"Bearer %s\",\"X-Api-Key\":\"%s\",\"X-Quote\":%s}\\n' \"$h0\" \"$h1\" '\"say \\\"hi\\\" 100%\"'"
+  | tool_timeout_sec = 1.5
+  | url = 'https://secure.example.com/mcp'
+.local/ 0755
+.local/state/ 0755
+.local/state/harnessy/ 0755
+.local/state/harnessy/records/ 0755
+.local/state/harnessy/records/codex-test.json 0600
+  | {
+  |   "configDir": "$CONFIG",
+  |   "dir": "$HOME/.codex-test",
+  |   "entries": [
+  |     {
+  |       "path": "config.toml",
+  |       "key": [
+  |         "mcp_servers",
+  |         "api"
+  |       ],
+  |       "hash": "sha256:97adec90f739fde9315b283f42fa2a27fb38a93e15905b200fedc3ec6f823231"
+  |     },
+  |     {
+  |       "path": "config.toml",
+  |       "key": [
+  |         "mcp_servers",
+  |         "local"
+  |       ],
+  |       "hash": "hash({"args":["-c","API_KEY=$(cat '$HOME/key') || exit 1; export API_KEY; exec \"$0\" \"$@\"","uv","run","server"],"command":"/bin/sh","cwd":"$HOME/src/it's server","startup_timeout_sec":30})"
+  |     },
+  |     {
+  |       "path": "config.toml",
+  |       "key": [
+  |         "mcp_servers",
+  |         "plain"
+  |       ],
+  |       "hash": "hash({"command":"plain-mcp","cwd":"$HOME/src"})"
+  |     },
+  |     {
+  |       "path": "config.toml",
+  |       "key": [
+  |         "mcp_servers",
+  |         "secured"
+  |       ],
+  |       "hash": "hash({"http_headers_helper":"h0=$(cat '$HOME/token') \u0026\u0026 h1=$(cat '$HOME/key') \u0026\u0026 printf '{\"Authorization\":\"Bearer %s\",\"X-Api-Key\":\"%s\",\"X-Quote\":%s}\\n' \"$h0\" \"$h1\" '\"say \\\"hi\\\" 100%\"'","tool_timeout_sec":1.5,"url":"https://secure.example.com/mcp"})"
+  |     }
+  |   ]
+  | }
+key 0600
+  | sk-private-key
+token 0600
+  | sk-private-token
