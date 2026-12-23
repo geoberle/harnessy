@@ -51,7 +51,7 @@ type MCPServer struct {
 type MCPValue struct {
 	Literal  string
 	FromFile string
-	// invalid marks a value that is neither, reported by checkMCPServer so
+	// invalid marks a value that is neither, reported by CheckMCPServer so
 	// the error can name its server and key.
 	invalid bool
 }
@@ -121,7 +121,7 @@ func loadMCP(file, home string) (map[string]MCPServer, error) {
 			return nil, fmt.Errorf("mcp server name: must not be empty")
 		}
 		server := servers[name]
-		if err := checkMCPServer(&server, home); err != nil {
+		if err := CheckMCPServer(&server, home); err != nil {
 			return nil, fmt.Errorf("mcp server %q: %w", name, err)
 		}
 		servers[name] = server
@@ -132,7 +132,9 @@ func loadMCP(file, home string) (map[string]MCPServer, error) {
 	return servers, nil
 }
 
-func checkMCPServer(server *MCPServer, home string) error {
+// CheckMCPServer checks a server as catalog/mcp.yaml declares it, and
+// replaces each of its paths with its absolute form.
+func CheckMCPServer(server *MCPServer, home string) error {
 	switch server.Type {
 	case MCPHTTP:
 		if len(server.URL) == 0 {

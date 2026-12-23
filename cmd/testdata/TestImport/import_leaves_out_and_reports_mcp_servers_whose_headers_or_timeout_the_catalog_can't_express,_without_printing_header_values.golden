@@ -1,0 +1,23 @@
+$ harnessy import file://$REPO ci
+imported plugin ci from file://$REPO at ref $COMMIT0, commit $COMMIT0
+mcp server ci-ok: http https://ci.example.com/mcp
+not imported: mcp server ci-header-ascii (header "X-Key": literal must hold only visible ASCII, spaces and tabs)
+not imported: mcp server ci-header-case (header "x-key": already set by header "X-Key")
+not imported: mcp server ci-header-env (header "X-Key": literal must not contain runtime references)
+not imported: mcp server ci-header-name (header "X Key": not a valid header name)
+not imported: mcp server ci-header-var (header "Authorization": literal must not contain runtime references)
+not imported: mcp server ci-helper (headersHelper is not supported)
+not imported: mcp server ci-timeout-fraction (timeout: must be a whole number of milliseconds)
+not imported: mcp server ci-timeout-huge (timeout: must be a whole number of milliseconds)
+not imported: mcp server ci-timeout-low (toolTimeout: must be whole milliseconds, at least 1s)
+not imported: mcp server ci-timeout-negative (timeout: must be a whole number of milliseconds)
+not imported: mcp server ci-timeout-string (json: cannot unmarshal string into Go struct field mcpEntry.timeout of type float64)
+$ harnessy check
+--- config
+catalog/ 0755
+catalog/mcp.yaml 0644
+  | ci-ok:
+  |   type: http
+  |   url: https://ci.example.com/mcp
+  |   headers:
+  |     X-Team: ci

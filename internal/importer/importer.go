@@ -13,12 +13,14 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"math"
 	"os"
 	"path"
 	"path/filepath"
 	"slices"
 	"sort"
 	"strings"
+	"time"
 	"unicode"
 
 	"go.yaml.in/yaml/v3"
@@ -100,6 +102,8 @@ type mcpEntry struct {
 	Command       string            `json:"command"`
 	Args          []string          `json:"args"`
 	Env           map[string]string `json:"env"`
+	// Timeout is the tool call timeout in milliseconds.
+	Timeout *float64 `json:"timeout"`
 }
 
 // ignoredAgentFields are the frontmatter fields Claude ignores in a
@@ -706,7 +710,8 @@ func decodeServers(data []byte, entries map[string]json.RawMessage) error {
 }
 
 // convert maps a server to its catalog entry, or says why the catalog
-// can't express it.
+// can't express it. A reason never holds a header value, which may be a
+// secret.
 func convert(raw json.RawMessage) (config.MCPServer, string) {
 	var e mcpEntry
 	decoder := json.NewDecoder(bytes.NewReader(raw))
@@ -714,6 +719,7 @@ func convert(raw json.RawMessage) (config.MCPServer, string) {
 	if err := decoder.Decode(&e); err != nil {
 		return config.MCPServer{}, err.Error()
 	}
+	var server config.MCPServer
 	switch {
 	case e.Type == "stdio" || (len(e.Type) == 0 && len(e.Command) > 0):
 		if len(e.Command) == 0 {
@@ -730,14 +736,13 @@ func convert(raw json.RawMessage) (config.MCPServer, string) {
 		if slices.ContainsFunc(values, func(v string) bool { return strings.Contains(v, "${") }) {
 			return config.MCPServer{}, "its command, args or env use ${...} substitution, which catalog/mcp.yaml can't express"
 		}
-		server := config.MCPServer{Type: config.MCPStdio, Command: e.Command, Args: e.Args}
+		server = config.MCPServer{Type: config.MCPStdio, Command: e.Command, Args: e.Args}
 		if len(e.Env) > 0 {
 			server.Env = map[string]config.MCPValue{}
 		}
 		for name, value := range e.Env {
 			server.Env[name] = config.MCPValue{Literal: value}
 		}
-		return server, ""
 	case e.Type == "http" || e.Type == "streamable-http":
 		if len(e.URL) == 0 {
 			return config.MCPServer{}, "no url"
@@ -748,15 +753,32 @@ func convert(raw json.RawMessage) (config.MCPServer, string) {
 		if len(e.HeadersHelper) > 0 {
 			return config.MCPServer{}, "headersHelper is not supported"
 		}
+		server = config.MCPServer{Type: config.MCPHTTP, URL: e.URL}
 		if len(e.Headers) > 0 {
-			return config.MCPServer{}, "headers are not supported"
+			server.Headers = map[string]config.MCPValue{}
 		}
-		return config.MCPServer{Type: config.MCPHTTP, URL: e.URL}, ""
+		for name, value := range e.Headers {
+			server.Headers[name] = config.MCPValue{Literal: value}
+		}
 	case len(e.Type) == 0:
 		return config.MCPServer{}, "neither a command nor a type"
 	default:
 		return config.MCPServer{}, fmt.Sprintf("type %s is not supported", e.Type)
 	}
+	if e.Timeout != nil {
+		ms := *e.Timeout
+		// The bound keeps the conversion to a Duration from overflowing.
+		if ms != math.Trunc(ms) || ms < 0 || ms > float64(math.MaxInt64/int64(time.Millisecond)) {
+			return config.MCPServer{}, "timeout: must be a whole number of milliseconds"
+		}
+		timeout := time.Duration(ms) * time.Millisecond
+		server.ToolTimeout = &timeout
+	}
+	// The catalog's own checks; with literals only, no home is needed.
+	if err := config.CheckMCPServer(&server, ""); err != nil {
+		return config.MCPServer{}, err.Error()
+	}
+	return server, ""
 }
 
 // addServers returns the YAML node tree of the mcp file with the servers
