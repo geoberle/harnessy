@@ -2,9 +2,8 @@ $ harnessy import file://$REPO ci
 imported plugin ci from file://$REPO at ref $COMMIT0, commit $COMMIT0
 mcp server ci-ok: http https://ci.example.com/mcp
 not imported: mcp server ci-env-ref (env "TOKEN": literal must not contain runtime references)
-not imported: mcp server ci-env-var (env "TOKEN": literal must not contain runtime references)
+not imported: mcp server ci-env-var (its command, args or env use ${...} substitution, which catalog/mcp.yaml can't express)
 not imported: mcp server ci-file-ref (env "TOKEN": literal must not contain runtime references)
-not imported: mcp server ci-header (headers are not supported)
 not imported: mcp server ci-sse (type sse is not supported)
 not imported: mcp server ci-url-var (its url uses ${...} substitution, which catalog/mcp.yaml can't express)
 $ harnessy check

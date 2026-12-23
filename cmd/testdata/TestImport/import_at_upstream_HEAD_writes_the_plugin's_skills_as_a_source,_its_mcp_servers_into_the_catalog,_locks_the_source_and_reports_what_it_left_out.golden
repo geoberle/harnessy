@@ -4,7 +4,7 @@ skill ci-fix: path plugins/ci/skills/ci-fix
 skill ci-status: path plugins/ci/skills/ci-status
 agent ci-reviewer
 mcp server ci-local: stdio ci-mcp --stdio
-not imported: mcp server ci-api (headers are not supported)
+not imported: mcp server ci-api (header "Authorization": literal must not contain runtime references)
 not imported: commands (commands)
 not imported: hooks (hooks/hooks.json)
 not imported: lsp servers (.lsp.json)

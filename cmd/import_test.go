@@ -1,14 +1,18 @@
 package cmd_test
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
 
 // TestImport imports a plugin from a marketplace repo created in the test
 // and fetched over file://. Its last commit is upstream HEAD. Each case
-// compares the command output plus the resulting config dir with a golden
-// fixture.
+// compares the command output plus the resulting config dir, and the
+// rendered home file if it names one, with a golden fixture. The
+// pseudo-command "reconfigure" writes the next entry of reconfigure into
+// the config dir. No command may print a value of secrets.
 func TestImport(t *testing.T) {
 	for _, tt := range []struct {
 		name string
@@ -19,6 +23,13 @@ func TestImport(t *testing.T) {
 		config   map[string]string
 		home     map[string]string
 		commands [][]string
+		// reconfigure holds the config dir files each "reconfigure" writes,
+		// in order.
+		reconfigure []map[string]string
+		// rendered is a file below the home dir shown after the config dir.
+		rendered string
+		// secrets lists values that no command may print.
+		secrets []string
 	}{
 		{
 			name: "import at upstream HEAD writes the plugin's skills as a source, its mcp servers into the catalog, locks the source and reports what it left out",
@@ -110,7 +121,6 @@ func TestImport(t *testing.T) {
 				".claude-plugin/marketplace.json": `{"name": "market", "owner": {"name": "test"}, "plugins": [{"name": "ci", "source": "./plugins/ci"}]}`,
 				"plugins/ci/.mcp.json": `{"mcpServers": {` +
 					`"ci-sse": {"type": "sse", "url": "https://ci.example.com/sse"}, ` +
-					`"ci-header": {"type": "http", "url": "https://ci.example.com/mcp", "headers": {"X-Team": "ci"}}, ` +
 					`"ci-url-var": {"type": "http", "url": "https://${CI_HOST}/mcp"}, ` +
 					`"ci-env-ref": {"command": "ci-mcp", "env": {"TOKEN": "Bearer {env:CI_TOKEN}"}}, ` +
 					`"ci-file-ref": {"command": "ci-mcp", "env": {"TOKEN": "prefix-{file:/private/token}"}}, ` +
@@ -118,6 +128,43 @@ func TestImport(t *testing.T) {
 					`"ci-ok": {"type": "streamable-http", "url": "https://ci.example.com/mcp"}}}`,
 			}},
 			commands: [][]string{{"import", "file://$REPO", "ci"}, {"check"}},
+		},
+		{
+			name: "import maps the headers and timeout of mcp servers to the catalog, and a claude harness renders them",
+			upstream: []map[string]string{{
+				".claude-plugin/marketplace.json": `{"name": "market", "owner": {"name": "test"}, "plugins": [{"name": "ci", "source": "./plugins/ci"}]}`,
+				"plugins/ci/.mcp.json": `{"mcpServers": {` +
+					`"ci-api": {"type": "http", "url": "https://ci.example.com/mcp", "headers": {"X-Api-Key": "sk-api-secret", "X-Team": "ci"}, "timeout": 600000}, ` +
+					`"ci-local": {"command": "ci-mcp", "timeout": 1500}}}`,
+			}},
+			reconfigure: []map[string]string{{
+				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nmcp: [ci-api, ci-local]\n",
+			}},
+			commands: [][]string{{"import", "file://$REPO", "ci"}, {"reconfigure"}, {"check"}, {"apply"}},
+			rendered: ".claude-test/.claude.json",
+			secrets:  []string{"sk-api-secret"},
+		},
+		{
+			name: "import leaves out and reports mcp servers whose headers or timeout the catalog can't express, without printing header values",
+			upstream: []map[string]string{{
+				".claude-plugin/marketplace.json": `{"name": "market", "owner": {"name": "test"}, "plugins": [{"name": "ci", "source": "./plugins/ci"}]}`,
+				"plugins/ci/.mcp.json": `{"mcpServers": {` +
+					`"ci-header-var": {"type": "http", "url": "https://ci.example.com/mcp", "headers": {"Authorization": "Bearer sk-var-secret ${CI_TOKEN}"}}, ` +
+					`"ci-header-env": {"type": "http", "url": "https://ci.example.com/mcp", "headers": {"X-Key": "sk-env-secret {env:KEY}"}}, ` +
+					`"ci-header-name": {"type": "http", "url": "https://ci.example.com/mcp", "headers": {"X Key": "sk-name-secret"}}, ` +
+					`"ci-header-case": {"type": "http", "url": "https://ci.example.com/mcp", "headers": {"X-Key": "sk-case-secret", "x-key": "sk-case-secret"}}, ` +
+					`"ci-header-ascii": {"type": "http", "url": "https://ci.example.com/mcp", "headers": {"X-Key": "sk-ascii-secret-\u00fc"}}, ` +
+					`"ci-helper": {"type": "http", "url": "https://ci.example.com/mcp", "headersHelper": "echo sk-helper-secret"}, ` +
+					`"ci-stdio-header": {"command": "ci-mcp", "headers": {"X-Key": "sk-stdio-secret"}}, ` +
+					`"ci-timeout-low": {"command": "ci-mcp", "timeout": 999}, ` +
+					`"ci-timeout-fraction": {"command": "ci-mcp", "timeout": 1500.5}, ` +
+					`"ci-timeout-negative": {"command": "ci-mcp", "timeout": -1000}, ` +
+					`"ci-timeout-huge": {"command": "ci-mcp", "timeout": 1e300}, ` +
+					`"ci-timeout-string": {"command": "ci-mcp", "timeout": "600000"}, ` +
+					`"ci-ok": {"type": "http", "url": "https://ci.example.com/mcp", "headers": {"X-Team": "ci"}}}}`,
+			}},
+			commands: [][]string{{"import", "file://$REPO", "ci"}, {"check"}},
+			secrets:  []string{"sk-var-secret", "sk-env-secret", "sk-name-secret", "sk-case-secret", "sk-ascii-secret", "sk-helper-secret", "sk-stdio-secret"},
 		},
 		{
 			name: "import into a catalog keeps the comments of sources.yaml and mcp.yaml, and extends the entry of a repo already declared at its ref",
@@ -350,14 +397,32 @@ func TestImport(t *testing.T) {
 			s.populate(tt.home)
 			var out strings.Builder
 			for _, args := range tt.commands {
+				if len(args) == 1 && args[0] == "reconfigure" {
+					s.configure(tt.reconfigure[0])
+					tt.reconfigure = tt.reconfigure[1:]
+					out.WriteString("$ reconfigure\n")
+					continue
+				}
 				var expanded []string
 				for _, arg := range args {
 					expanded = append(expanded, s.expand(arg))
 				}
 				out.WriteString(s.run(expanded...))
 			}
+			for _, secret := range tt.secrets {
+				if strings.Contains(out.String(), secret) {
+					t.Errorf("a command printed %q", secret)
+				}
+			}
 			out.WriteString("--- config\n")
 			out.WriteString(s.treeOf(s.config))
+			if len(tt.rendered) > 0 {
+				data, err := os.ReadFile(filepath.Join(s.home, tt.rendered))
+				if err != nil {
+					t.Fatal(err)
+				}
+				out.WriteString("--- " + tt.rendered + "\n" + string(data))
+			}
 			assertGolden(t, out.String())
 		})
 	}

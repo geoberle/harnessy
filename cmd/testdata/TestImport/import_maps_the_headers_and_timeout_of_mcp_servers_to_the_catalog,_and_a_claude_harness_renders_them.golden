@@ -1,0 +1,53 @@
+$ harnessy import file://$REPO ci
+imported plugin ci from file://$REPO at ref $COMMIT0, commit $COMMIT0
+mcp server ci-api: http https://ci.example.com/mcp
+mcp server ci-local: stdio ci-mcp
+$ reconfigure
+$ harnessy check
+harness claude-test: ok
+$ harnessy apply
++ create   - remove   ~ update   = claim (already matches)   ! warning
+
+claude-test · ~/.claude-test
+  + dir
+  .claude.json
+  + mcpServers.ci-api  <redacted>
+  + mcpServers.ci-local  <redacted>
+--- config
+catalog/ 0755
+catalog/mcp.yaml 0644
+  | ci-api:
+  |   type: http
+  |   url: https://ci.example.com/mcp
+  |   headers:
+  |     X-Api-Key: sk-api-secret
+  |     X-Team: ci
+  |   toolTimeout: 10m0s
+  | ci-local:
+  |   type: stdio
+  |   command: ci-mcp
+  |   toolTimeout: 1.5s
+harnesses/ 0755
+harnesses/claude-test.yaml 0644
+  | runtime: claude
+  | dir: ~/.claude-test
+  | mcp: [ci-api, ci-local]
+--- .claude-test/.claude.json
+{
+  "mcpServers": {
+    "ci-api": {
+      "headers": {
+        "X-Api-Key": "sk-api-secret",
+        "X-Team": "ci"
+      },
+      "timeout": 600000,
+      "type": "http",
+      "url": "https://ci.example.com/mcp"
+    },
+    "ci-local": {
+      "command": "ci-mcp",
+      "timeout": 1500,
+      "type": "stdio"
+    }
+  }
+}
