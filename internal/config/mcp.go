@@ -87,11 +87,6 @@ var headerLiteral = regexp.MustCompile(`^[\x20-\x7e\t]*$`)
 
 var runtimeReference = regexp.MustCompile(`(\$\{|\{env:|\{file:)[^}]*\}`)
 
-// CheckMCPEnvLiteral rejects references that runtimes expand differently.
-func CheckMCPEnvLiteral(key, value string) error {
-	return checkMCPLiteral(fmt.Sprintf("env %q", key), value)
-}
-
 func checkMCPLiteral(label, value string) error {
 	if runtimeReference.MatchString(value) {
 		return fmt.Errorf("%s: literal must not contain runtime references", label)

@@ -9,8 +9,10 @@ import (
 
 // TestImport imports a plugin from a marketplace repo created in the test
 // and fetched over file://. Its last commit is upstream HEAD. Each case
-// compares the command output plus the resulting config dir with a golden
-// fixture.
+// compares the command output plus the resulting config dir, and the
+// rendered home file if it names one, with a golden fixture. The
+// pseudo-command "reconfigure" writes the next entry of reconfigure into
+// the config dir. No command may print a value of secrets.
 func TestImport(t *testing.T) {
 	for _, tt := range []struct {
 		name string
@@ -21,9 +23,9 @@ func TestImport(t *testing.T) {
 		config   map[string]string
 		home     map[string]string
 		commands [][]string
-		// afterImport holds config files written after the first command,
-		// such as a harness that lists what it imported.
-		afterImport map[string]string
+		// reconfigure holds the config dir files each "reconfigure" writes,
+		// in order.
+		reconfigure []map[string]string
 		// rendered is a file below the home dir shown after the config dir.
 		rendered string
 		// secrets lists values that no command may print.
@@ -135,10 +137,10 @@ func TestImport(t *testing.T) {
 					`"ci-api": {"type": "http", "url": "https://ci.example.com/mcp", "headers": {"X-Api-Key": "sk-api-secret", "X-Team": "ci"}, "timeout": 600000}, ` +
 					`"ci-local": {"command": "ci-mcp", "timeout": 1500}}}`,
 			}},
-			afterImport: map[string]string{
+			reconfigure: []map[string]string{{
 				"harnesses/claude-test.yaml": "runtime: claude\ndir: ~/.claude-test\nmcp: [ci-api, ci-local]\n",
-			},
-			commands: [][]string{{"import", "file://$REPO", "ci"}, {"check"}, {"apply"}},
+			}},
+			commands: [][]string{{"import", "file://$REPO", "ci"}, {"reconfigure"}, {"check"}, {"apply"}},
 			rendered: ".claude-test/.claude.json",
 			secrets:  []string{"sk-api-secret"},
 		},
@@ -153,6 +155,7 @@ func TestImport(t *testing.T) {
 					`"ci-header-case": {"type": "http", "url": "https://ci.example.com/mcp", "headers": {"X-Key": "sk-case-secret", "x-key": "sk-case-secret"}}, ` +
 					`"ci-header-ascii": {"type": "http", "url": "https://ci.example.com/mcp", "headers": {"X-Key": "sk-ascii-secret-\u00fc"}}, ` +
 					`"ci-helper": {"type": "http", "url": "https://ci.example.com/mcp", "headersHelper": "echo sk-helper-secret"}, ` +
+					`"ci-stdio-header": {"command": "ci-mcp", "headers": {"X-Key": "sk-stdio-secret"}}, ` +
 					`"ci-timeout-low": {"command": "ci-mcp", "timeout": 999}, ` +
 					`"ci-timeout-fraction": {"command": "ci-mcp", "timeout": 1500.5}, ` +
 					`"ci-timeout-negative": {"command": "ci-mcp", "timeout": -1000}, ` +
@@ -161,7 +164,7 @@ func TestImport(t *testing.T) {
 					`"ci-ok": {"type": "http", "url": "https://ci.example.com/mcp", "headers": {"X-Team": "ci"}}}}`,
 			}},
 			commands: [][]string{{"import", "file://$REPO", "ci"}, {"check"}},
-			secrets:  []string{"sk-var-secret", "sk-env-secret", "sk-name-secret", "sk-case-secret", "sk-ascii-secret", "sk-helper-secret"},
+			secrets:  []string{"sk-var-secret", "sk-env-secret", "sk-name-secret", "sk-case-secret", "sk-ascii-secret", "sk-helper-secret", "sk-stdio-secret"},
 		},
 		{
 			name: "import into a catalog keeps the comments of sources.yaml and mcp.yaml, and extends the entry of a repo already declared at its ref",
@@ -393,9 +396,12 @@ func TestImport(t *testing.T) {
 			s.configure(tt.config)
 			s.populate(tt.home)
 			var out strings.Builder
-			for i, args := range tt.commands {
-				if i == 1 {
-					s.configure(tt.afterImport)
+			for _, args := range tt.commands {
+				if len(args) == 1 && args[0] == "reconfigure" {
+					s.configure(tt.reconfigure[0])
+					tt.reconfigure = tt.reconfigure[1:]
+					out.WriteString("$ reconfigure\n")
+					continue
 				}
 				var expanded []string
 				for _, arg := range args {

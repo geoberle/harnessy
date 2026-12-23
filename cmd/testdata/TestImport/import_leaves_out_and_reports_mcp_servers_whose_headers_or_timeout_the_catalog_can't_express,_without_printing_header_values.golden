@@ -7,10 +7,11 @@ not imported: mcp server ci-header-env (header "X-Key": literal must not contain
 not imported: mcp server ci-header-name (header "X Key": not a valid header name)
 not imported: mcp server ci-header-var (header "Authorization": literal must not contain runtime references)
 not imported: mcp server ci-helper (headersHelper is not supported)
+not imported: mcp server ci-stdio-header (url, bearerTokenFile and headers: only for type http)
 not imported: mcp server ci-timeout-fraction (timeout: must be a whole number of milliseconds)
-not imported: mcp server ci-timeout-huge (timeout: must be a whole number of milliseconds)
-not imported: mcp server ci-timeout-low (toolTimeout: must be whole milliseconds, at least 1s)
-not imported: mcp server ci-timeout-negative (timeout: must be a whole number of milliseconds)
+not imported: mcp server ci-timeout-huge (timeout: too large)
+not imported: mcp server ci-timeout-low (timeout: toolTimeout: must be whole milliseconds, at least 1s)
+not imported: mcp server ci-timeout-negative (timeout: toolTimeout: must be whole milliseconds, at least 1s)
 not imported: mcp server ci-timeout-string (json: cannot unmarshal string into Go struct field mcpEntry.timeout of type float64)
 $ harnessy check
 --- config

@@ -2,6 +2,7 @@ $ harnessy import file://$REPO ci
 imported plugin ci from file://$REPO at ref $COMMIT0, commit $COMMIT0
 mcp server ci-api: http https://ci.example.com/mcp
 mcp server ci-local: stdio ci-mcp
+$ reconfigure
 $ harnessy check
 harness claude-test: ok
 $ harnessy apply
